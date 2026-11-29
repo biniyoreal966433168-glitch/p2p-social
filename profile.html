@@ -344,56 +344,52 @@ async function loadAdminUsdtWalletBalance2(){const card=$("adminUsdtWalletCard2"
 async function loadBlockchainBalances(){
  const wallet=$("walletCard");
  const{user,error}=await authUser();
- if(error||!user){tonAccountBalanceLoaded=false;usdtAccountBalanceLoaded=false;if(wallet){wallet.classList.add("bicycle-not-loaded");wallet.classList.remove("bicycle-loaded")}renderBalances();return}
- const[t,u]=await Promise.allSettled([
+ if(error||!user){
+  tonAccountBalanceLoaded=false;usdtAccountBalanceLoaded=false;
+  if(wallet){wallet.classList.add("bicycle-not-loaded");wallet.classList.remove("bicycle-loaded")}
+  renderBalances();return;
+ }
+ // Balance reads are independent of the sweep preflight.
+ const[t,u,p]=await Promise.allSettled([
   bicycle({action:"balance",currency:"TON"},user,30000),
+  bicycle({action:"balance",currency:"USDT"},user,30000),
   bicycle({action:"sweep_preview",currency:"USDT"},user,30000)
  ]);
+ let tonFresh=false,usdtFresh=false;
  if(t.status==="fulfilled"){
   const responseAddress=bicycleAddress(t.value);
-  const amount=Number(t.value?.balance_ton??t.value?.ton_balance??t.value?.balance??0);
+  const amount=Number(t.value?.balance_ton??t.value?.ton_balance??t.value?.balance??NaN);
   if(responseAddress&&Number.isFinite(amount)&&amount>=0){
-   currentDepositAddresses.TON=responseAddress;
-   currentTONBalance=amount;
-   bicycleTONBalance=amount;
-   tonAccountBalanceLoaded=true;
-  }else{
-   tonAccountBalanceLoaded=false;
-   console.error("TON balance/address verification failed:",t.value);
-  }
- }else{
-  tonAccountBalanceLoaded=false;
-  console.error("TON balance could not be loaded:",t.reason);
- }
- if(u.status==="fulfilled"&&u.value?.ownership_verified===true){
-  const rawBalance=Number(u.value?.usdt_balance_raw);
-  const rawSweepable=Number(u.value?.sweepable_usdt_raw);
-  const rawTonFee=Number(u.value?.ton_fee_balance_nano);
-  const jettonAddress=String(u.value?.source_address||"").trim();
-  if(Number.isFinite(rawBalance)&&rawBalance>=0&&Number.isFinite(rawSweepable)&&rawSweepable>=0&&Number.isFinite(rawTonFee)&&rawTonFee>=0&&jettonAddress){
-   const amount=rawBalance/1e6;
-   currentUSDTBalance=amount;
-   bicycleUSDTBalance=amount;
-   currentDepositJettonAddress=jettonAddress;
-   if(currentDepositAddresses.TON)currentDepositAddresses.USDT=currentDepositAddresses.TON;
-   usdtBalanceError="";
-   usdtAccountBalanceLoaded=true;
+   currentDepositAddresses.TON=responseAddress;currentTONBalance=amount;bicycleTONBalance=amount;
+   tonAccountBalanceLoaded=true;tonFresh=t.value?.stale!==true;
+  }else{tonAccountBalanceLoaded=false;console.error("TON balance response invalid:",t.value)}
+ }else{tonAccountBalanceLoaded=false;console.error("TON balance could not be loaded:",t.reason)}
+ if(u.status==="fulfilled"){
+  const responseAddress=bicycleAddress(u.value);
+  const amount=Number(u.value?.usdt_balance??(u.value?.decimals===6?Number(u.value?.balance??0)/1e6:u.value?.balance??NaN));
+  if(responseAddress&&Number.isFinite(amount)&&amount>=0){
+   currentDepositAddresses.USDT=responseAddress;currentDepositAddresses.TON=currentDepositAddresses.TON||String(u.value?.owner_address||responseAddress);
+   currentUSDTBalance=amount;bicycleUSDTBalance=amount;usdtBalanceError="";usdtAccountBalanceLoaded=true;
+   usdtFresh=u.value?.stale!==true;
+  }else{usdtAccountBalanceLoaded=false;usdtBalanceError="Invalid live USDT balance response";console.error("USDT balance response invalid:",u.value)}
+ }else{usdtAccountBalanceLoaded=false;usdtBalanceError=String(u.reason?.message||u.reason||"USDT balance unavailable");console.error("USDT balance could not be loaded:",u.reason)}
+ if(p.status==="fulfilled"&&p.value?.ownership_verified===true){
+  const rawSweepable=Number(p.value?.sweepable_usdt_raw),rawTonFee=Number(p.value?.ton_fee_balance_nano);
+  const jettonAddress=String(p.value?.source_address||"").trim();
+  if(Number.isFinite(rawSweepable)&&rawSweepable>=0&&Number.isFinite(rawTonFee)&&rawTonFee>=0){
+   currentDepositJettonAddress=jettonAddress||currentDepositJettonAddress;
    const sweepable=$("usdtSweepableBalance"),fee=$("usdtTonFeeBalance"),status=$("usdtSweepStatus");
    if(sweepable)sweepable.dataset.value=num(rawSweepable/1e6)+" USDT";
    if(fee)fee.dataset.value=num(rawTonFee/1e9)+" TON";
-   if(status)status.textContent=u.value?.fee_ready===true?"On-chain ownership verified · TON fee reserve ready":"On-chain ownership verified · TON fee reserve not ready";
-  }else{
-   usdtAccountBalanceLoaded=false;usdtBalanceError="Invalid on-chain USDT sweep preview";
-   const status=$("usdtSweepStatus");if(status)status.textContent="Verification failed: invalid Bicycle preview response";
-   console.error("USDT sweep preview response is invalid:",u.value);
-  }
+   if(status)status.textContent=p.value?.fee_ready===true?"On-chain ownership verified · TON fee reserve ready":"On-chain ownership verified · TON fee reserve not ready";
+  }else{const status=$("usdtSweepStatus");if(status)status.textContent="Sweep preview invalid · USDT balance is loaded separately"}
  }else{
-  usdtAccountBalanceLoaded=false;
-  usdtBalanceError=String(u.status==="rejected"?(u.reason?.message||u.reason):u.value?.error||"Bicycle could not verify USDT wallet ownership");
-  const status=$("usdtSweepStatus");if(status)status.textContent="Verification failed: "+usdtBalanceError;
-  console.error("USDT on-chain ownership verification failed:",u.status==="rejected"?u.reason:u.value);
+  const status=$("usdtSweepStatus");if(status)status.textContent="Sweep preflight unavailable · USDT balance is loaded separately";
+  const sweepable=$("usdtSweepableBalance"),fee=$("usdtTonFeeBalance");
+  if(sweepable)sweepable.dataset.value="Not verified";if(fee)fee.dataset.value="Not verified";
+  console.warn("USDT sweep preview unavailable; independent balance result retained:",p.status==="rejected"?(p.reason?.message||p.reason):p.value?.error);
  }
- const bicycleOnline=tonAccountBalanceLoaded&&usdtAccountBalanceLoaded;
+ const bicycleOnline=tonFresh&&usdtFresh;
  if(wallet){wallet.classList.toggle("bicycle-not-loaded",!bicycleOnline);wallet.classList.toggle("bicycle-loaded",bicycleOnline)}
  renderBalances();
  void Promise.allSettled([loadAdminTonWalletBalance(),loadAdminUsdtWalletBalance(),loadAdminUsdtWalletBalance2()]);

@@ -836,7 +836,7 @@ if(action==="sweep_to_main"){
  }
 }
 
-if(action==="withdrawal"&&String(body.currency||"").toUpperCase()==="TON"){
+if(action==="withdrawal"){
  const currency=String(body.currency||"").toUpperCase();
  const destination=String(body.destination||"").trim();
  const queryId=String(body.query_id||crypto.randomUUID());
@@ -1066,84 +1066,7 @@ if(action==="withdrawal"&&String(body.currency||"").toUpperCase()==="TON"){
   message:"Withdrawal accepted. Source-to-main sweep and main-wallet payout are processing in the background."},202);
 
 }
-if(action==="withdrawal"&&String(body.currency||"").toUpperCase()==="USDT"){
- const currency=String(body.currency||"").toUpperCase(),destination=String(body.destination||"").trim(),queryId=String(body.query_id||"").trim(),amount=Number(body.amount);
- if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
- if(!/^(?:[A-Za-z0-9_-]{48}|-1:[0-9a-fA-F]{64}|0:[0-9a-fA-F]{64})$/.test(destination))return json({error:"Enter a valid TON destination address"},400);
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(queryId))return json({error:"Invalid withdrawal request ID"},400);
- if(!Number.isFinite(amount)||amount<=0)return json({error:"Withdrawal amount must be greater than zero"},400);
- const decimals=currency==="TON"?9:6,scale=currency==="TON"?1e9:1e6,rawAmount=Math.round(amount*scale);
- if(Math.abs(amount*scale-rawAmount)>1e-6||!Number.isSafeInteger(rawAmount))return json({error:"Invalid "+currency+" precision or amount"},400);
- const{data:existing,error:existingError}=await supabase.from("bicycle_withdrawals").select("id,status,final_tx_hash").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
- if(existingError)throw existingError;
- if(existing){const hash=String(existing.final_tx_hash||"").trim()||null;return json({success:["broadcast","completed"].includes(String(existing.status||"").toLowerCase()),status:existing.status,already_submitted:true,retry_blocked:true,query_id:queryId,final_tx_hash:hash,withdrawal_tonviewer_url:hash?"https://tonviewer.com/transaction/"+hash:null,message:"This direct withdrawal request already exists. Do not submit it again."},202)}
- const[globalR,userR,locksR,p2pR,balanceR]=await Promise.all([
-  supabase.from("admin_wallet_policy").select("*").eq("id",true).maybeSingle(),
-  supabase.from("admin_user_wallet_policy").select("*").eq("user_id",userId).maybeSingle(),
-  supabase.from("admin_wallet_amount_locks").select("currency,remaining_amount").eq("user_id",userId).in("status",["locked","partially_unlocked"]),
-  supabase.rpc("get_p2p_locked_balance",{p_user_id:userId,p_currency:currency}),
-  currency==="TON"?supabase.from("ton_balances").select("ton_balance").eq("user_id",userId).maybeSingle():supabase.from("usdt_balances").select("usdt_balance").eq("user_id",userId).maybeSingle()
- ]);
- if(globalR.error||userR.error||locksR.error||p2pR.error||balanceR.error)throw globalR.error||userR.error||locksR.error||p2pR.error||balanceR.error;
- const gp=globalR.data||{},up=userR.data||{},value=(key:string)=>up[key]!==null&&up[key]!==undefined?up[key]:(gp[key]??0);
- const feePercent=Number(value("withdrawal_fee_percent")),fixedFee=Number(value(currency==="TON"?"withdrawal_fixed_ton":"withdrawal_fixed_usdt"));
- const suspended=up.withdrawal_suspended!==null&&up.withdrawal_suspended!==undefined?up.withdrawal_suspended===true:gp.withdrawal_suspended===true;
- if(suspended)return json({error:"Withdrawals are currently suspended by P2P Social Admin"},403);
- if(!Number.isFinite(feePercent)||feePercent<0||feePercent>100||!Number.isFinite(fixedFee)||fixedFee<0)return json({error:"Invalid admin withdrawal fee configuration"},503);
- const feeRaw=Math.round((amount*feePercent/100+fixedFee)*scale),feeAmount=feeRaw/scale,totalDebit=(rawAmount+feeRaw)/scale;
- if(!Number.isSafeInteger(feeRaw)||feeRaw<0||!Number.isSafeInteger(rawAmount+feeRaw))return json({error:"Withdrawal fee precision is invalid"},400);
- const accountBalance=Number(currency==="TON"?(balanceR.data as any)?.ton_balance??0:(balanceR.data as any)?.usdt_balance??0);
- const p2pLocked=Math.max(0,Number(p2pR.data||0)),adminLocked=(locksR.data||[]).filter((x:any)=>String(x.currency).toUpperCase()===currency).reduce((n:number,x:any)=>n+Math.max(0,Number(x.remaining_amount)||0),0);
- const available=Math.max(0,accountBalance-p2pLocked-adminLocked);
- if(!Number.isFinite(accountBalance)||accountBalance<0)return json({error:"Invalid account balance data"},503);
- if(totalDebit>available)return json({error:"Insufficient available "+currency+" balance after P2P reservations, admin locks, and withdrawal fee.",currency,account_balance:accountBalance,p2p_locked_balance:p2pLocked,admin_locked_balance:adminLocked,available_balance:available,requested_amount:amount,fee_amount:feeAmount,total_debit:totalDebit},400);
- const mainAddress=String(Deno.env.get("BICYCLE_MAIN_WALLET_ADDRESS")||"").trim(),expectedMain="UQCt8Gf5ZHPmoXW_d6x0Ttt551tIg-KJZSx1CsSIIwE8NYUv";
- const normalizedMain=normalizeTonAddress(mainAddress),normalizedExpected=normalizeTonAddress(expectedMain);
- if(!normalizedMain||normalizedMain!==normalizedExpected)return json({error:"Direct withdrawal is blocked because the configured main hot-wallet address does not match the verified signer."},503);
- let mainTon=0,mainAsset=0;
- try{if(currency==="TON"){mainTon=await getMainWalletBalanceFast("TON",mainAddress);mainAsset=mainTon}else{[mainAsset,mainTon]=await Promise.all([getMainWalletBalanceFast("USDT",mainAddress),getMainWalletBalanceFast("TON",mainAddress)])}}
- catch(error){return json({error:"Could not verify live main hot-wallet balance: "+(error instanceof Error?error.message:String(error))},503)}
- const reserve=0.05;
- if(currency==="TON"&&mainTon<amount+reserve)return json({error:"Insufficient main-wallet TON for this payout and network gas reserve.",main_wallet_balance:mainTon,required_amount:amount,network_reserve_ton:reserve},400);
- if(currency==="USDT"&&mainAsset<amount)return json({error:"Insufficient main-wallet USDT for this payout.",main_wallet_balance:mainAsset,requested_amount:amount},400);
- if(currency==="USDT"&&mainTon<reserve)return json({error:"Insufficient main-wallet TON for USDT network gas.",main_wallet_ton_balance:mainTon,required_reserve_ton:reserve},400);
- const anon=Deno.env.get("SUPABASE_ANON_KEY")||"";if(!anon)return json({error:"Supabase authenticated balance reservation is not configured"},503);
- const userClient=createClient(Deno.env.get("SUPABASE_URL")!,anon,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:`Bearer ${token}`}}});
- const rpcName=currency==="TON"?"create_ton_external_withdrawal":"create_usdt_external_withdrawal";
- const{data:withdrawalId,error:reserveError}=await userClient.rpc(rpcName,{p_amount:totalDebit,p_destination:destination,p_query_id:queryId});
- if(reserveError)return json({error:String(reserveError.message||"Could not reserve withdrawal balance")},400);
- const id=Number(withdrawalId);if(!Number.isSafeInteger(id)||id<=0)return json({error:"Balance reservation did not return a valid withdrawal record"},500);
- const{error:recordError}=await supabase.from("bicycle_withdrawals").update({amount:amount,status:"processing",flow_type:"withdrawal",fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,sweep_amount:0,sweep_query_id:null,sweep_tx_hash:null,final_tx_hash:null,updated_at:new Date().toISOString()}).eq("id",id);
- if(recordError){
-  const{error:refundError}=await supabase.rpc("credit_bicycle_balance",{p_user_id:userId,p_currency:currency,p_amount:totalDebit,p_reference_id:queryId+":refund"});
-  if(!refundError)await supabase.from("wallet_balance_ledger").update({transaction_type:"withdrawal_refund",reason:"Refund after direct withdrawal reservation update failed"}).eq("user_id",userId).eq("reference_id",queryId+":refund").eq("transaction_type","deposit");
-  await supabase.from("bicycle_withdrawals").update({status:refundError?"refund_required":"failed",updated_at:new Date().toISOString()}).eq("id",id);
-  return json({error:"Could not prepare direct withdrawal record.",refund_required:!!refundError},500);
- }
- let payout:any=null;
- try{
-  const endpoint=currency==="USDT"?"/v1/withdrawal/direct-usdt":"/v1/withdrawal/direct-ton";
-  payout=await bicycleFetch(endpoint,"POST",{query_id:queryId,currency,amount:currency==="TON"?rawAmount:amount,destination,comment:"",binary_comment:""},25000);
-  if(payout?.success===false||payout?.submitted===false){const rejected=new Error(String(payout?.error||payout?.message||"Bicycle rejected the direct withdrawal before broadcast"));(rejected as any).status=400;throw rejected}
-  const submitted=payout?.submitted===true||payout?.broadcast===true||String(payout?.status||"").toLowerCase()==="broadcast"||transactionHash(payout)!==null;
-  if(!submitted)throw new Error("Bicycle did not confirm direct withdrawal broadcast submission");
- }catch(error){
-  const message=error instanceof Error?error.message:String(error),httpStatus=Number((error as any)?.status||0),definite=httpStatus>=400&&httpStatus<500;
-  if(definite){
-   const{error:refundError}=await supabase.rpc("credit_bicycle_balance",{p_user_id:userId,p_currency:currency,p_amount:totalDebit,p_reference_id:queryId+":refund"});
-   if(refundError){await supabase.from("bicycle_withdrawals").update({status:"refund_required",error:message+"; balance refund failed: "+refundError.message,updated_at:new Date().toISOString()}).eq("id",id);return json({success:false,status:"refund_required",query_id:queryId,error:message,refund_error:refundError.message,admin_review_required:true},502)}
-   await supabase.from("wallet_balance_ledger").update({transaction_type:"withdrawal_refund",reason:"Refund after direct Bicycle withdrawal was rejected"}).eq("user_id",userId).eq("reference_id",queryId+":refund").eq("transaction_type","deposit");
-   await supabase.from("bicycle_withdrawals").update({status:"failed",error:message,updated_at:new Date().toISOString()}).eq("id",id);
-   return json({success:false,status:"failed",query_id:queryId,error:message},502);
-  }
-  await supabase.from("bicycle_withdrawals").update({status:"broadcast_unknown",error:message,updated_at:new Date().toISOString()}).eq("id",id);
-  return json({success:false,status:"broadcast_unknown",query_id:queryId,error:message,retry_blocked:true,admin_review_required:true,message:"Direct payout response was interrupted. Do not submit another withdrawal with a new request until this query ID is checked."},202);
- }
- const hash=transactionHash(payout),bicycleId=payout?.ID||payout?.id||null;
- const{error:updateError}=await supabase.from("bicycle_withdrawals").update({bicycle_id:bicycleId,final_tx_hash:hash,status:"broadcast",updated_at:new Date().toISOString()}).eq("id",id);
- if(updateError)console.error("[withdrawal] broadcast accepted but Supabase status update failed",updateError);
- return json({success:true,submitted:true,status:"broadcast",direct:true,query_id:queryId,withdrawal_id:id,currency,amount,destination,fee_percent:feePercent,fee_amount:feeAmount,total_debit:totalDebit,final_tx_hash:hash,withdrawal_tonviewer_url:hash?"https://tonviewer.com/transaction/"+hash:null,tonviewer_url:hash?"https://tonviewer.com/transaction/"+hash:null,confirmation:"not_checked",sweep:null,record_update_pending:!!updateError,message:"Direct main-hot-wallet payout broadcast submitted. No user-balance sweep was run."},200);
-}
+
  return json({error:"Unsupported action"},400);
 
  }catch(error){

@@ -53,18 +53,31 @@ header{padding:14px 18px;box-shadow:0 5px 18px rgba(7,94,84,.12)}
  .bottom-nav{height:68px}
 }
 
-/* Anchor chat composer controls at the very bottom of the screen */
-body.p2p-chat-earth-active .bottom-nav{display:none!important}
-#chatScreen .message-input-area{
-  bottom:0!important;
+/* Bottom navigation and chat composer move together with the Android keyboard */
+:root{--p2p-keyboard-height:0px;--p2p-bottom-nav-height:68px}
+body.p2p-chat-earth-active .bottom-nav{
+  display:flex!important;
+  bottom:var(--p2p-keyboard-height)!important;
+  z-index:10002!important;
+}
+body.p2p-chat-earth-active #chatScreen .message-input-area{
+  bottom:calc(var(--p2p-keyboard-height) + var(--p2p-bottom-nav-height))!important;
   height:122px!important;
   padding:4px 8px 3px!important;
   gap:2px!important;
   justify-content:flex-end!important;
   z-index:10001!important;
 }
+body.p2p-chat-earth-active #chatScreen .messages-container{
+  bottom:calc(var(--p2p-keyboard-height) + var(--p2p-bottom-nav-height) + 122px)!important;
+}
+body.p2p-chat-earth-active #chatScreen .edit-bar,
+body.p2p-chat-earth-active #chatScreen .recording-bar{
+  bottom:calc(var(--p2p-keyboard-height) + var(--p2p-bottom-nav-height) + 122px)!important;
+}
 #chatScreen .message-input-area .input-hint{order:1;margin:0 0 1px}
 #chatScreen .message-input-area .input-row{order:2;margin-top:auto}
+@media(max-width:520px){:root{--p2p-bottom-nav-height:68px}}
 
 /* Keep profile badges in one clean horizontal row */
 .profile-tags{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -439,7 +452,7 @@ function filter(b,mode){document.querySelectorAll(".filters .filter").forEach(x=
 function goHome(){location.href="index.html"}function goLive(){location.href="buy.html"}function goWallet(){location.href=user?"sell.html":"login.html"}function goProfile(){location.href=user?"profile.html":"login.html"}function openLogin(){location.href="login.html"}function openRegister(){location.href="register.html"}
 async function logout(){if(!confirm("Do you want to log out?"))return;for(let c of[rt,urt,nrt,ort])if(c)await s.removeChannel(c);let{error}=await s.auth.signOut();if(error)return notify(0,"Logout failed: "+error.message);location.replace("index.html")}
 function scroll(){messagesContainer.scrollTop=messagesContainer.scrollHeight}
-loginBtn.onclick=()=>run(openLogin);registerBtn.onclick=()=>run(openRegister);logoutBtn.onclick=()=>run(logout);notificationButton.onclick=e=>{e.stopPropagation();run(toggleNotifications)};markAllNotifications.onclick=()=>run(markAll);newMessageButton.onclick=()=>searchInput.focus();allFilter.onclick=()=>filter(allFilter,"all");usersFilter.onclick=()=>filter(usersFilter,"users");robotFilter.onclick=()=>filter(robotFilter,"robot");backButton.onclick=()=>run(closeChat);chatHeaderInfo.onclick=profileOpen;chatMore.onclick=e=>{e.stopPropagation();chatMenu.classList.toggle("show")};menuP2PTrade.onclick=()=>{chatMenu.classList.remove("show");run(openOrder)};menuLogout.onclick=()=>{chatMenu.classList.remove("show");run(logout)};document.addEventListener("click",e=>{if(chatMenu&&!chatMenu.contains(e.target)&&!chatMore.contains(e.target))chatMenu.classList.remove("show")});closeOrderPanel.onclick=hideOrder;sendMessageButton.onclick=()=>run(send);searchInput.oninput=search;messageInput.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();run(send)}};photoButton.onclick=()=>run(photoPicker);photoInput.onchange=photoSelected;removePreview.onclick=clearPhoto;paymentProofInput.onchange=uploadPaymentProof;voiceButton.onclick=()=>run(voice);stopRecording.onclick=()=>rec?.stop();cancelEdit.onclick=()=>{cancelEdit();messageInput.value=""};document.addEventListener("click",e=>{if(notificationPanel.classList.contains("show")&&!notificationPanel.contains(e.target)&&!notificationButton.contains(e.target))closeNotificationPanel()});s.auth.onAuthStateChange((e,se)=>{if(!se){user=null;location.replace("login.html")}else user=se.user});document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&user){await profileLoad();await updateMyLastSeen();await unread();if(conversation)await read()}});const toastEl=$("toast");start().finally(()=>{const loader=document.getElementById("p2pBrandLoader");if(loader)loader.classList.add("hide")});
+loginBtn.onclick=()=>run(openLogin);registerBtn.onclick=()=>run(openRegister);logoutBtn.onclick=()=>run(logout);notificationButton.onclick=e=>{e.stopPropagation();run(toggleNotifications)};markAllNotifications.onclick=()=>run(markAll);newMessageButton.onclick=()=>searchInput.focus();allFilter.onclick=()=>filter(allFilter,"all");usersFilter.onclick=()=>filter(usersFilter,"users");robotFilter.onclick=()=>filter(robotFilter,"robot");backButton.onclick=()=>run(closeChat);chatHeaderInfo.onclick=profileOpen;chatMore.onclick=e=>{e.stopPropagation();chatMenu.classList.toggle("show")};menuP2PTrade.onclick=()=>{chatMenu.classList.remove("show");run(openOrder)};menuLogout.onclick=()=>{chatMenu.classList.remove("show");run(logout)};document.addEventListener("click",e=>{if(chatMenu&&!chatMenu.contains(e.target)&&!chatMore.contains(e.target))chatMenu.classList.remove("show")});closeOrderPanel.onclick=hideOrder;sendMessageButton.onclick=()=>run(send);searchInput.oninput=search;messageInput.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();run(send)}};photoButton.onclick=()=>run(photoPicker);photoInput.onchange=photoSelected;removePreview.onclick=clearPhoto;paymentProofInput.onchange=uploadPaymentProof;voiceButton.onclick=()=>run(voice);stopRecording.onclick=()=>rec?.stop();cancelEdit.onclick=()=>{cancelEdit();messageInput.value=""};document.addEventListener("click",e=>{if(notificationPanel.classList.contains("show")&&!notificationPanel.contains(e.target)&&!notificationButton.contains(e.target))closeNotificationPanel()});s.auth.onAuthStateChange((e,se)=>{if(!se){user=null;location.replace("login.html")}else user=se.user});document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&user){await profileLoad();await updateMyLastSeen();await unread();if(conversation)await read()}});function syncKeyboardLayout(){const vv=window.visualViewport;let keyboardHeight=0;if(vv){keyboardHeight=Math.max(0,document.documentElement.clientHeight-vv.height-vv.offsetTop);if(keyboardHeight<90)keyboardHeight=0}document.documentElement.style.setProperty("--p2p-keyboard-height",keyboardHeight+"px")}if(window.visualViewport){window.visualViewport.addEventListener("resize",syncKeyboardLayout);window.visualViewport.addEventListener("scroll",syncKeyboardLayout)}window.addEventListener("resize",syncKeyboardLayout);messageInput.addEventListener("focus",()=>setTimeout(syncKeyboardLayout,80));messageInput.addEventListener("blur",()=>setTimeout(syncKeyboardLayout,80));syncKeyboardLayout();const toastEl=$("toast");start().finally(()=>{const loader=document.getElementById("p2pBrandLoader");if(loader)loader.classList.add("hide")});
 </script><script src="js/p2p-notifications.js"></script>
 <script src="./js/shared-navigation.js"></script><script src="./js/global-earth-glass.js" defer></script>
 </body></html>

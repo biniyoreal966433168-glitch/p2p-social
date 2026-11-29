@@ -696,12 +696,24 @@ if(action==="sync_balance"){
  }
 
  if(action==="withdrawal_status"){
- const queryId=String(body.query_id||"").trim();if(!queryId)return json({error:"Missing query_id"},400);
- const{data:row,error}=await supabase.from("bicycle_withdrawals").select("id,query_id,currency,amount,destination,status,bicycle_id,final_tx_hash,fee_percent,fee_amount,created_at,updated_at").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
- if(error)throw error;if(!row)return json({error:"Withdrawal not found"},404);
- const hash=String(row.final_tx_hash||"").trim()||null;
- return json({local:row,status:row.status,query_id:queryId,final_tx_hash:hash,withdrawal_tonviewer_url:hash?"https://tonviewer.com/transaction/"+hash:null,direct:true,sweep:null});
-}
+ const queryId=String(body.query_id||"").trim();
+ if(!queryId)return json({error:"Missing query_id"},400);
+ const{data:row,error}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
+ if(error)throw error;
+ if(!row)return json({error:"Withdrawal not found"},404);
+ const{data:sweep}=row.sweep_query_id
+  ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",row.sweep_query_id).maybeSingle()
+  :{data:null};
+ return json({
+  local:row,status:row.status,query_id:queryId,
+  sweep:sweep||null,
+  confirmation_unknown:sweep?.status==="unknown"||
+   String(sweep?.bicycle_response?.confirmation_status||"").toLowerCase()==="confirmation_unknown",
+  next_step:sweep?.status==="unknown"
+   ?"Check the existing TON transaction status before any retry. Do not submit another sweep or payout."
+   :null
+ });
+} 
 if(action==="transfer"){
  const currency=String(body.currency||"").toUpperCase();
  const recipientUsername=String(body.recipient_username||"").trim().replace(/^@/,"");
@@ -824,7 +836,237 @@ if(action==="sweep_to_main"){
  }
 }
 
-if(action==="withdrawal"){
+if(action==="withdrawal"&&String(body.currency||"").toUpperCase()==="TON"){
+ const currency=String(body.currency||"").toUpperCase();
+ const destination=String(body.destination||"").trim();
+ const queryId=String(body.query_id||crypto.randomUUID());
+ const numericAmount=Number(body.amount);
+ if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
+ if(!/^(?:[A-Za-z0-9_-]{48}|-1:[0-9a-fA-F]{64}|0:[0-9a-fA-F]{64})$/.test(destination))return json({error:"Enter a valid TON destination address"},400);
+ if(!Number.isFinite(numericAmount)||numericAmount<=0)return json({error:"Withdrawal amount must be greater than zero",minimum_amount:0,currency},400);
+ const decimals=currency==="TON"?9:6;
+ const scale=currency==="TON"?1_000_000_000:1_000_000;
+ if(Math.abs(numericAmount*scale-Math.round(numericAmount*scale))>1e-6)return json({error:currency+" amount supports a maximum of "+decimals+" decimal places"},400);
+ const rawAmount=Math.round(numericAmount*scale);
+ if(!Number.isSafeInteger(rawAmount))return json({error:currency+" amount is too large"},400);
+
+ const[globalPolicyResult,userPolicyResult,locksResult]=await Promise.all([
+  supabase.from("admin_wallet_policy").select("*").eq("id",true).maybeSingle(),
+  supabase.from("admin_user_wallet_policy").select("*").eq("user_id",userId).maybeSingle(),
+  supabase.from("admin_wallet_amount_locks").select("currency,remaining_amount").eq("user_id",userId).in("status",["locked","partially_unlocked"])
+ ]);
+ if(globalPolicyResult.error||userPolicyResult.error||locksResult.error)throw globalPolicyResult.error||userPolicyResult.error||locksResult.error;
+ const globalPolicy=globalPolicyResult.data||{},userPolicy=userPolicyResult.data||{};
+ const policyValue=(key:string)=>userPolicy[key]!==null&&userPolicy[key]!==undefined?userPolicy[key]:(globalPolicy[key]??0);
+ const feePercent=Number(policyValue("withdrawal_fee_percent"));
+ const fixedFee=Number(policyValue(currency==="TON"?"withdrawal_fixed_ton":"withdrawal_fixed_usdt"));
+ const withdrawalSuspended=userPolicy.withdrawal_suspended!==null&&userPolicy.withdrawal_suspended!==undefined?userPolicy.withdrawal_suspended===true:globalPolicy.withdrawal_suspended===true;
+ if(withdrawalSuspended)return json({error:"Withdrawals are currently suspended by P2P Social Admin"},403);
+ if(!Number.isFinite(feePercent)||feePercent<0||feePercent>100||!Number.isFinite(fixedFee)||fixedFee<0)return json({error:"Invalid admin withdrawal fee configuration"},503);
+ const feeRaw=Math.round((numericAmount*feePercent/100+fixedFee)*scale);
+ if(!Number.isSafeInteger(feeRaw)||feeRaw<0)return json({error:"Withdrawal fee is outside supported precision"},400);
+ const feeAmount=feeRaw/scale;
+ const totalDebitRaw=rawAmount+feeRaw;
+ if(!Number.isSafeInteger(totalDebitRaw))return json({error:"Total withdrawal debit is too large"},400);
+ const totalDebit=totalDebitRaw/scale;
+ const lockedAdmin=(locksResult.data||[]).filter((x:any)=>String(x.currency).toUpperCase()===currency).reduce((n:number,x:any)=>n+Math.max(0,Number(x.remaining_amount)||0),0);
+
+ const{data:existing,error:existingError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
+ if(existingError)throw existingError;
+ if(existing){
+  const sweepHash=String(existing.sweep_tx_hash||"").trim()||null;
+  const finalHash=String(existing.final_tx_hash||"").trim()||null;
+  const{data:storedSweep}=existing.sweep_query_id
+   ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",existing.sweep_query_id).maybeSingle()
+   :{data:null};
+  return json({success:false,status:existing.status,already_submitted:true,query_id:queryId,
+   sweep_query_id:existing.sweep_query_id||null,sweep_status:storedSweep?.status||null,
+   sweep_error:storedSweep?.error||null,sweep_response:storedSweep?.bicycle_response||null,
+   sweep_tx_hash:sweepHash,final_tx_hash:finalHash,
+   message:"This withdrawal already exists. Its transaction must be checked before any retry; no duplicate was submitted.",
+   sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null,
+   withdrawal_tonviewer_url:finalHash?"https://tonviewer.com/transaction/"+finalHash:null},202);
+ }
+
+ // Read the user's source wallet and protect P2P-locked funds plus TON sweep gas.
+ await ensureBicycleDepositAddresses(userId);
+  const{data:depositRow,error:depositError}=await supabase.from("bicycle_deposit_addresses")
+  .select("address").eq("user_id",userId).eq("currency",currency).maybeSingle();
+ if(depositError)throw depositError;
+ const sourceAddress=String(depositRow?.address||"").trim();
+ if(!sourceAddress)return json({error:"No registered "+currency+" source address is available for the sweep"},404);
+
+
+ const sweepQueryId=queryId+":sweep";
+ // Link the sweep ID on the withdrawal row immediately, before any external broadcast.
+ const{data:withdrawal,error:insertError}=await supabase.from("bicycle_withdrawals").insert({
+  user_id:userId,query_id:queryId,currency,amount:numericAmount,destination,
+  status:"processing",flow_type:"withdrawal",
+  fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,sweep_amount:totalDebit,
+  sweep_query_id:sweepQueryId
+ }).select().single();
+ if(insertError)throw insertError;
+
+ const{data:sweepRow,error:sweepInsertError}=await supabase.from("bicycle_sweep_requests").insert({
+  user_id:userId,requested_by:userId,currency,amount:totalDebit,
+  source_address:sourceAddress,destination_address:"BICYCLE_MAIN_WALLET",
+  query_id:sweepQueryId,status:"processing",request_origin:"withdrawal"
+ }).select().single();
+ if(sweepInsertError){
+  await supabase.from("bicycle_withdrawals").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+  console.error("[withdrawal] sweep request insert failed",sweepInsertError);
+  return json({success:false,status:"failed",query_id:queryId,sweep_query_id:sweepQueryId,
+   error:"Could not create the source-to-main sweep request: "+sweepInsertError.message},502);
+ }
+
+
+ const runtime=(globalThis as any).EdgeRuntime;
+ if(!runtime||typeof runtime.waitUntil!=="function"){
+  await supabase.from("bicycle_withdrawals").update({status:"failed",error:"Background task runtime unavailable; no sweep submitted",updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+  await supabase.from("bicycle_sweep_requests").update({status:"failed",error:"Background task runtime unavailable; no sweep submitted",updated_at:new Date().toISOString()}).eq("id",sweepRow.id);
+  return json({success:false,status:"failed",query_id:queryId,error:"Background processing is unavailable. No sweep was submitted."},503);
+ }
+ const task=(async()=>{
+  let sweepAttempted=false;
+  try{
+   const[live,lockedResult]=await Promise.all([
+  currency==="TON"?getTonBalance(sourceAddress):getUsdtBalance(sourceAddress),
+  supabase.rpc("get_p2p_locked_balance",{p_user_id:userId,p_currency:currency})
+ ]);
+ if(lockedResult.error)throw lockedResult.error;
+ const locked=Math.max(0,Number(lockedResult.data||0));
+ const feeReserve=currency==="TON"?0.05:0;
+ const available=Math.max(0,Number(live.balance||0)-locked-feeReserve-lockedAdmin);
+ if(totalDebit>available){
+ const reason="Insufficient available "+currency+" balance after P2P reservations, admin withdrawal locks, fee, and network reserve";
+ await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+ await supabase.from("bicycle_sweep_requests").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",sweepRow.id);
+ console.warn("[withdrawal] rejected before sweep",reason,{available,requested:numericAmount});
+ return;
+}
+   sweepAttempted=true;
+   let sweepResponse:any=null;
+ let sweepHash:string|null=null;
+ let sweepConfirmationUnknown=false;
+ try{
+  const formattedSweep=totalDebit.toFixed(decimals).replace(/\.?0+$/,"");
+  const sweepStarted=Date.now();
+  sweepResponse=await bicycleFetch("/v1/admin/sweep-to-main","POST",{
+   source_address:sourceAddress,currency,amount:formattedSweep
+  });
+  console.log("[withdrawal] sweep broadcast response ms",Date.now()-sweepStarted);
+  const submittedValue=String(sweepResponse?.submitted??"").toLowerCase();
+  const confirmationValue=String(sweepResponse?.confirmation_status??"").toLowerCase();
+  const bicycleMessage=String(sweepResponse?.error||sweepResponse?.message||"").trim();
+  const confirmationUnknown=submittedValue==="unknown"||
+   confirmationValue==="confirmation_unknown"||
+   /not confirmed in a given deadline|may still be confirmed later/i.test(bicycleMessage);
+  if(confirmationUnknown){
+   sweepConfirmationUnknown=true;
+   const message=bicycleMessage||"Bicycle did not return a confirmation before its deadline.";
+   await supabase.from("bicycle_sweep_requests").update({
+    status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
+   }).eq("id",sweepRow.id);
+   console.warn("[withdrawal] sweep confirmation unknown; continuing to submit payout as requested",message);
+  }
+  const sweepSubmitted=sweepResponse?.submitted===true||submittedValue==="true"||
+   sweepResponse?.broadcast===true||String(sweepResponse?.status||"").toLowerCase()==="broadcast"||
+   transactionHash(sweepResponse)!==null;
+  if(!sweepConfirmationUnknown&&(sweepResponse?.success===false||!sweepSubmitted)){
+   throw new Error(bicycleMessage||"Bicycle did not acknowledge the source-to-main sweep broadcast");
+  }
+  sweepHash=transactionHash(sweepResponse);
+  const{error:updateSweepError}=await supabase.from("bicycle_sweep_requests").update({
+   status:sweepConfirmationUnknown?"unknown":"broadcast",bicycle_response:sweepResponse,error:sweepConfirmationUnknown?bicycleMessage:null,
+   destination_address:String(sweepResponse?.destination_address||sweepResponse?.destination||"BICYCLE_MAIN_WALLET"),
+   updated_at:new Date().toISOString()
+  }).eq("id",sweepRow.id);
+  if(updateSweepError)throw updateSweepError;
+  const{error:linkError}=await supabase.from("bicycle_withdrawals").update({
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:sweepConfirmationUnknown?"broadcast_unknown":"processing",
+   updated_at:new Date().toISOString()
+  }).eq("id",withdrawal.id);
+  if(linkError)throw linkError;
+ }catch(error){
+  const message=String(sweepResponse?.error||sweepResponse?.message||
+   (error instanceof Error?error.message:String(error)));
+  await supabase.from("bicycle_sweep_requests").update({
+   status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
+  }).eq("id",sweepRow.id);
+  await supabase.from("bicycle_withdrawals").update({
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast_unknown",
+   updated_at:new Date().toISOString()
+  }).eq("id",withdrawal.id);
+  console.error("[withdrawal] source-to-main sweep failed or is uncertain",message,sweepResponse);
+  return json({success:false,status:"broadcast_unknown",query_id:queryId,sweep_query_id:sweepQueryId,
+   sweep_status:"unknown",sweep_tx_hash:sweepHash,error:message,sweep_response:sweepResponse,
+   admin_review_required:true,
+   message:"The sweep outcome is not confirmed. Check the transaction before retrying; no payout was submitted.",
+   sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null},202);
+ }
+
+ // Only start the main-wallet payout after Bicycle acknowledges the source-to-main sweep.
+ const withdrawalPath=currency==="USDT"?"/v1/withdrawal/direct-usdt":"/v1/withdrawal/direct-ton";
+ let payoutResponse:any=null;
+ try{
+  const payoutStarted=Date.now();
+  payoutResponse=await bicycleFetch(withdrawalPath,"POST",{
+   query_id:queryId,currency,amount:currency==="TON"?rawAmount:numericAmount,destination,comment:"",binary_comment:""
+  });
+  console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
+  const payoutSubmitted=payoutResponse?.submitted===true||payoutResponse?.broadcast===true||
+   ["broadcast","processing","completed","confirmed"].includes(String(payoutResponse?.status||"").toLowerCase())||
+   transactionHash(payoutResponse)!==null||payoutResponse?.success===true;
+  if(payoutResponse?.success===false||!payoutSubmitted){
+   throw new Error("Bicycle did not acknowledge the main-wallet payout broadcast");
+  }
+ }catch(error){
+  const message=error instanceof Error?error.message:String(error);
+  await supabase.from("bicycle_withdrawals").update({
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast_partial",
+   updated_at:new Date().toISOString()
+  }).eq("id",withdrawal.id);
+  console.error("[withdrawal] sweep succeeded but payout is uncertain",message);
+  return json({success:false,status:"broadcast_partial",query_id:queryId,sweep_query_id:sweepQueryId,
+   sweep_tx_hash:sweepHash,sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null,
+   withdrawal_error:message,admin_review_required:true},502);
+ }
+
+ const finalHash=transactionHash(payoutResponse);
+ const bicycleId=payoutResponse?.ID||payoutResponse?.id||null;
+ const providerStatus=String(payoutResponse?.status||"").toLowerCase();
+ const payoutStatus=["completed","confirmed"].includes(providerStatus)?"completed":"broadcast";
+ const finalStatus=sweepConfirmationUnknown?"broadcast_partial":payoutStatus;
+ const{error:updateWithdrawalError}=await supabase.from("bicycle_withdrawals").update({
+  bicycle_id:bicycleId,sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,
+  final_tx_hash:finalHash,status:finalStatus,updated_at:new Date().toISOString()
+ }).eq("id",withdrawal.id);
+ if(updateWithdrawalError)throw updateWithdrawalError;
+
+ return json({success:true,status:finalStatus,query_id:queryId,withdrawal_id:withdrawal.id,
+  currency,amount:numericAmount,destination,fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,total_debit:totalDebit,
+  sweep:{query_id:sweepQueryId,status:sweepConfirmationUnknown?"unknown":"broadcast",transaction_hash:sweepHash,response:sweepResponse},
+  withdrawal:{status:finalStatus,transaction_hash:finalHash,response:payoutResponse},
+  sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:tonViewerUrl(sweepResponse),
+  withdrawal_tonviewer_url:finalHash?"https://tonviewer.com/transaction/"+finalHash:tonViewerUrl(payoutResponse),
+  sweep_confirmation_unknown:sweepConfirmationUnknown,
+  confirmation:finalStatus==="completed"&&!sweepConfirmationUnknown?"provider_confirmed":"not_checked",
+  message:sweepConfirmationUnknown?"Payout was submitted without waiting for sweep confirmation. Sweep outcome remains unknown; verify both transactions later.":undefined});
+  }catch(error){
+   const message=error instanceof Error?error.message:String(error);
+   const status=sweepAttempted?"broadcast_unknown":"failed";
+   await supabase.from("bicycle_withdrawals").update({status,error:message,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+   await supabase.from("bicycle_sweep_requests").update({status:sweepAttempted?"unknown":"failed",error:message,updated_at:new Date().toISOString()}).eq("id",sweepRow.id);
+   console.error("[withdrawal] background task error",status,message);
+  }
+ })();
+ runtime.waitUntil(task);
+ return json({success:true,accepted:true,status:"processing",query_id:queryId,withdrawal_id:withdrawal.id,
+  sweep_query_id:sweepQueryId,currency,amount:numericAmount,fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,total_debit:totalDebit,destination,
+  message:"Withdrawal accepted. Source-to-main sweep and main-wallet payout are processing in the background."},202);
+
+}
+if(action==="withdrawal"&&String(body.currency||"").toUpperCase()==="USDT"){
  const currency=String(body.currency||"").toUpperCase(),destination=String(body.destination||"").trim(),queryId=String(body.query_id||"").trim(),amount=Number(body.amount);
  if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
  if(!/^(?:[A-Za-z0-9_-]{48}|-1:[0-9a-fA-F]{64}|0:[0-9a-fA-F]{64})$/.test(destination))return json({error:"Enter a valid TON destination address"},400);

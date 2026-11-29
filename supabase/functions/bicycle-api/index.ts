@@ -27,33 +27,14 @@ const corsHeaders={
  }
  const BICYCLE_API_TOKEN=Deno.env.get("BICYCLE_API_TOKEN")||"";
 
- async function bicycleFetch(path:string,method="GET",body?:unknown){
- const endpoint=String(path||"").trim().replace(/^\/+/,"");
+ async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=0){
+ const endpoint=String(path||"").trim().replace(/^\/+/, "");
  const requestUrl=new URL(endpoint,BICYCLE_API_URL+"/").toString();
- const response=await fetch(requestUrl,{
- method,
- headers:{
- Authorization:`Bearer ${BICYCLE_API_TOKEN}`,
- "Content-Type":"application/json"
- },
- body:body===undefined?undefined:JSON.stringify(body)
- });
-
- const text=await response.text();
- let data:any;
-
- try{data=JSON.parse(text)}
- catch{data=text}
-
- if(!response.ok)
- throw new Error(
- typeof data==="string"
- ?data
- :data?.message||data?.error||`Bicycle HTTP ${response.status}`
- );
-
+ const response=await fetch(requestUrl,{method,headers:{Authorization:`Bearer ${BICYCLE_API_TOKEN}`,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),...(timeoutMs>0?{signal:AbortSignal.timeout(timeoutMs)}:{})});
+ const text=await response.text();let data:any;try{data=JSON.parse(text)}catch{data=text}
+ if(!response.ok){const error=new Error(typeof data==="string"?data:data?.message||data?.error||`Bicycle HTTP ${response.status}`);(error as any).status=response.status;(error as any).endpoint=requestUrl;throw error}
  return data;
- }
+}
 
 
 function transactionHash(data:any):string|null{
@@ -154,6 +135,22 @@ async function getUsdtBalance(address:string){
  }finally{usdtBalanceInflight.delete(address)}
 }
 
+async function getMainWalletBalanceFast(currency:string,address:string){
+ if(currency==="TON"){
+  const response=await fetch("https://toncenter.com/api/v2/getAddressBalance?address="+encodeURIComponent(address),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+  const raw=await response.text();let data:any;try{data=JSON.parse(raw)}catch{throw new Error("Invalid main-wallet TON balance response")}
+  if(!response.ok||data?.ok!==true)throw new Error(data?.error||data?.description||"TON Center HTTP "+response.status);
+  const nano=Number(data?.result);if(!Number.isFinite(nano)||nano<0)throw new Error("Invalid main-wallet TON balance");return nano/1_000_000_000;
+ }
+ const master="0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE",key=Deno.env.get("TONCENTER_API_KEY")||Deno.env.get("TONCENTER_API_TOKEN")||"";
+ const headers:Record<string,string>={Accept:"application/json"};if(key)headers["X-API-Key"]=key;
+ const url="https://toncenter.com/api/v3/jetton/wallets?owner_address="+encodeURIComponent(address)+"&jetton_address="+encodeURIComponent(master)+"&limit=100";
+ const response=await fetch(url,{headers,signal:AbortSignal.timeout(12000)});
+ const raw=await response.text();let data:any;try{data=JSON.parse(raw)}catch{throw new Error("Invalid main-wallet USDT balance response")}
+ if(!response.ok)throw new Error(data?.error||data?.message||"TON Center HTTP "+response.status);
+ const wallet=Array.isArray(data?.jetton_wallets)?data.jetton_wallets[0]:null,units=Number(wallet?.balance??0);
+ if(!Number.isFinite(units)||units<0)throw new Error("Invalid main-wallet USDT balance");return units/1_000_000;
+}
 async function saveBalanceSnapshot(
  userId:string,
  currency:string,
@@ -243,7 +240,9 @@ async function createAndReloadBicycleAddress(userId:string,currency:string,curre
 }
 
 async function ensureBicycleDepositAddresses(userId:string,includeUSDT=true,discoverUSDT=true){
- let current=await listBicycleDepositAddresses(userId);
+ let current:any[]=[];
+ try{current=await listBicycleDepositAddresses(userId)}
+ catch(error){console.warn("[address] Bicycle address listing unavailable; using saved registrations",error instanceof Error?error.message:String(error));}
  const{data:savedRows,error:savedError}=await supabase.from("bicycle_deposit_addresses").select("currency,address,jetton_wallet_address").eq("user_id",userId);
  if(savedError)throw savedError;
  const savedEntry=(currency:string)=>((savedRows||[]).find((item:any)=>String(item.currency||"").toUpperCase()===currency&&String(item.address||"").trim())||null);
@@ -277,7 +276,12 @@ async function ensureBicycleDepositAddresses(userId:string,includeUSDT=true,disc
  // The TON owner address is the public deposit address for both assets.
  // The USDT Jetton wallet may not appear in TON Center until it is deployed/used.
  // Keep the owner address registered and retry Jetton discovery on later requests.
- let usdtJettonAddress=String(usdtEntry?.jetton_wallet_address||savedEntry("USDT")?.jetton_wallet_address||"").trim();
+ let usdtJettonAddress=String(
+  usdtEntry?.jetton_wallet_address||
+  savedEntry("USDT")?.jetton_wallet_address||
+  (String(usdtEntry?.address||"").trim()!==tonAddress?usdtEntry?.address:"")||
+  ""
+ ).trim();
  if(discoverUSDT){
   try{
    const chainUsdt=await getUsdtBalance(tonAddress);
@@ -358,7 +362,7 @@ if(action==="available_balance"){
  if(action==="address"){
  const currency=String(body.currency||"").toUpperCase();
  if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
- const addresses=await ensureBicycleDepositAddresses(userId,currency==="USDT");
+ const addresses=await ensureBicycleDepositAddresses(userId,currency==="USDT",false);
  const address=String(addresses[currency as "TON"|"USDT"]||"").trim();
  if(!address)throw new Error(`No ${currency} deposit address available after provisioning`);
  return json({address,currency,user_id:userId,saved:true,network:"TON",provisioned:true,owner_address:addresses.owner_address,jetton_wallet_address:currency==="USDT"?(addresses.USDT_JETTON||null):null,usdt_registered:currency==="USDT"?addresses.usdt_registered:false,jetton_status:currency==="USDT"?(addresses.USDT_JETTON?"available":"pending"):"not_applicable"});
@@ -371,16 +375,29 @@ if(action==="balance"){
  const address=String(addresses[currency as "TON"|"USDT"]||"").trim();
  if(!address)return json({error:"No registered "+currency+" deposit address is available."},404);
  if(currency==="TON"){
-  const ton=await getTonBalance(address);
-  await saveBalanceSnapshot(userId,"TON",address,ton.balance,ton.balance_raw);
-  return json({currency:"TON",network:"TON",address,balance:ton.balance_raw,balance_ton:ton.balance});
+  try{
+   const ton=await getTonBalance(address);
+   await saveBalanceSnapshot(userId,"TON",address,ton.balance,ton.balance_raw);
+   return json({currency:"TON",network:"TON",address,balance:ton.balance_raw,balance_ton:ton.balance,stale:false});
+  }catch(error){
+   const{data:snapshot,error:snapshotError}=await supabase.from("bicycle_balance_snapshots")
+    .select("balance,balance_raw,checked_at").eq("user_id",userId).eq("currency","TON")
+    .order("checked_at",{ascending:false}).limit(1).maybeSingle();
+   if(snapshotError)throw snapshotError;
+   const previous=Number(snapshot?.balance);
+   if(snapshot&&Number.isFinite(previous)&&previous>=0)return json({
+    currency:"TON",network:"TON",address,balance:String(snapshot.balance_raw??0),
+    balance_ton:previous,stale:true,balance_checked_at:snapshot.checked_at
+   });
+   throw error;
+  }
  }
  const ownerAddress=String(addresses.owner_address||address).trim();
  let usdt:any;
  try{usdt=await getUsdtBalance(ownerAddress)}
  catch(error){
   const message=error instanceof Error?error.message:String(error);
-  if(message.includes("429")||message.toLowerCase().includes("rate")){
+  {
    const{data:snapshot,error:snapshotError}=await supabase.from("bicycle_balance_snapshots")
     .select("balance,balance_raw,checked_at").eq("user_id",userId).eq("currency","USDT")
     .order("checked_at",{ascending:false}).limit(1).maybeSingle();
@@ -413,6 +430,51 @@ if(action==="balance"){
   jetton_wallet_address:jettonAddress||null,usdt_registered:!!jettonAddress,
   jetton_status:jettonAddress?"available":"pending",jetton_wallet:jettonAddress||null,
   jetton_master:usdt.jetton_master,balance:usdt.balance_raw,usdt_balance:usdt.balance,decimals:6,stale:false
+ });
+}
+
+if(action==="sweep_preview"){
+ const currency=String(body.currency||"USDT").toUpperCase();
+ if(currency!=="USDT")return json({error:"Currency must be USDT"},400);
+
+ // Resolve the user's USDT Jetton wallet server-side. The browser cannot
+ // choose an arbitrary signing source address for this preview.
+ const addresses=await ensureBicycleDepositAddresses(userId,true,true);
+ // Bicycle resolves the USDT signing Jetton wallet from the registered TON owner.
+  // Never pass the raw workchain:hash Jetton address here: Bicycle expects the owner address.
+  const sourceAddress=String(addresses.owner_address||addresses.TON||"").trim();
+ if(!sourceAddress)return json({
+  success:false,
+  ownership_verified:false,
+  error:"No USDT Jetton wallet address is available for this account yet"
+ },409);
+
+ const preview=await bicycleFetch("/v1/admin/sweep-preview","POST",{
+  currency:"USDT",
+  source_address:sourceAddress
+ });
+ if(preview?.ownership_verified!==true){
+  return json({
+   success:false,
+   ownership_verified:false,
+   registered:preview?.registered===true,
+   status:String(preview?.status||"verification_failed"),
+   error:"Bicycle did not verify this USDT signing wallet on-chain"
+  },409);
+ }
+ return json({
+  success:true,
+  currency:"USDT",
+  source_address:sourceAddress,
+  ownership_verified:true,
+  // This is informational only; database registration is not the signing proof.
+  registered:preview.registered===true,
+  usdt_balance_raw:String(preview.usdt_balance??"0"),
+  sweepable_usdt_raw:String(preview.sweepable_usdt??"0"),
+  ton_fee_balance_nano:String(preview.ton_fee_balance??"0"),
+  ton_fee_reserve_nano:String(preview.ton_fee_reserve??"0"),
+  fee_ready:preview.fee_ready===true,
+  status:String(preview.status||"verification_failed")
  });
 }
 
@@ -613,24 +675,12 @@ if(action==="sync_balance"){
  }
 
  if(action==="withdrawal_status"){
- const queryId=String(body.query_id||"").trim();
- if(!queryId)return json({error:"Missing query_id"},400);
- const{data:row,error}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
- if(error)throw error;
- if(!row)return json({error:"Withdrawal not found"},404);
- const{data:sweep}=row.sweep_query_id
-  ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",row.sweep_query_id).maybeSingle()
-  :{data:null};
- return json({
-  local:row,status:row.status,query_id:queryId,
-  sweep:sweep||null,
-  confirmation_unknown:sweep?.status==="unknown"||
-   String(sweep?.bicycle_response?.confirmation_status||"").toLowerCase()==="confirmation_unknown",
-  next_step:sweep?.status==="unknown"
-   ?"Check the existing TON transaction status before any retry. Do not submit another sweep or payout."
-   :null
- });
-} 
+ const queryId=String(body.query_id||"").trim();if(!queryId)return json({error:"Missing query_id"},400);
+ const{data:row,error}=await supabase.from("bicycle_withdrawals").select("id,query_id,currency,amount,destination,status,bicycle_id,final_tx_hash,fee_percent,fee_amount,created_at,updated_at").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
+ if(error)throw error;if(!row)return json({error:"Withdrawal not found"},404);
+ const hash=String(row.final_tx_hash||"").trim()||null;
+ return json({local:row,status:row.status,query_id:queryId,final_tx_hash:hash,withdrawal_tonviewer_url:hash?"https://tonviewer.com/transaction/"+hash:null,direct:true,sweep:null});
+}
 if(action==="transfer"){
  const currency=String(body.currency||"").toUpperCase();
  const recipientUsername=String(body.recipient_username||"").trim().replace(/^@/,"");

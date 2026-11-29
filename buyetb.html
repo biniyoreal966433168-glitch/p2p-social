@@ -560,7 +560,7 @@ body.night-mode{background:radial-gradient(ellipse at 50% 0%,#123d4a 0%,#081b2b 
 
 </style>
 </head><body>
-<div class="market-3d-backdrop" aria-hidden="true"><span class="market-3d-stars"></span></div>
+<div class="market-3d-backdrop" aria-hidden="true"><div id="marketEarth"></div><span class="market-3d-stars"></span></div>
  </div>
 
 <header><div class="brand"><img class="brand-logo" src="./p2p-logo.svg" alt="P2P Social Logo"><div class="brand-name">P2P <span>Social</span></div></div><div class="security"> Buy Market</div></header>
@@ -792,52 +792,70 @@ body:not(.night-mode) .market-3d-backdrop .market-3d-stars{opacity:.18!important
 
 
 
-/* Realistic rotating Earth — follows the shared P2P Social day/night theme. */
+/* The same real, textured 3D Earth used on Buy.html and Sell.html. */
 .market-3d-backdrop{
-  background:radial-gradient(ellipse at 50% 42%,rgba(40,130,145,.12),transparent 54%),linear-gradient(160deg,#071b2a,#0a2533 58%,#061522)!important;
+  position:fixed!important;inset:0!important;z-index:-1!important;overflow:hidden!important;
+  pointer-events:none!important;
+  background:radial-gradient(ellipse at 50% 43%,rgba(46,142,159,.18),transparent 58%),linear-gradient(160deg,#071b2a,#0a2533 58%,#061522)!important;
   transition:background .45s ease!important;
 }
-.market-3d-backdrop:before{
-  content:""!important;position:absolute!important;
-  width:min(62vw,540px)!important;aspect-ratio:1!important;
-  left:50%!important;top:43%!important;
-  transform:translate(-50%,-50%)!important;
-  translate:0 0!important;rotate:none!important;
-  border-radius:50%!important;
-  background-image:
-    radial-gradient(circle at 29% 23%,rgba(255,255,255,.52) 0%,rgba(255,255,255,.12) 25%,rgba(0,0,0,.12) 59%,rgba(0,0,0,.72) 100%),
-    url("https://eoimages.gsfc.nasa.gov/images/imagerecords/74000/74017/world.200412.3x5400x2700.jpg")!important;
-  background-size:100% 100%,auto 100%!important;
-  background-position:center,0% center!important;
-  background-repeat:no-repeat!important;
-  box-shadow:inset -25px -28px 55px rgba(0,0,0,.48),inset 12px 10px 28px rgba(255,255,255,.18),0 22px 75px rgba(0,0,0,.24),0 0 65px rgba(46,173,183,.14)!important;
-  opacity:.94!important;filter:saturate(1.05) brightness(.96)!important;
-  animation:earthTextureRotate 90s linear infinite!important;
-  transition:filter .45s ease,box-shadow .45s ease!important;
-  will-change:background-position;
-}
-@keyframes earthTextureRotate{
-  from{background-position:center,0% center}
-  to{background-position:center,100% center}
-}
-.market-3d-backdrop:after,.market-3d-backdrop .market-3d-stars{display:none!important;animation:none!important}
+.market-3d-backdrop:before,.market-3d-backdrop:after,
+.market-3d-backdrop .market-3d-stars{display:none!important;animation:none!important}
+#marketEarth{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:pan-y}
+#marketEarth canvas{display:block;width:100%;height:100%;outline:none;touch-action:pan-y}
 body:not(.night-mode) .market-3d-backdrop{
-  background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.96),rgba(221,244,244,.62) 44%,transparent 72%),linear-gradient(160deg,#eaf8f7,#cfe7ec 65%,#c0dce7)!important;
+  background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.9),rgba(221,244,244,.46) 44%,transparent 72%),linear-gradient(160deg,#eaf8f7,#cfe7ec 65%,#c0dce7)!important;
 }
-body:not(.night-mode) .market-3d-backdrop:before{
-  filter:saturate(1.08) brightness(1.08)!important;
-  box-shadow:inset -22px -26px 48px rgba(0,36,56,.32),inset 14px 12px 30px rgba(255,255,255,.5),0 22px 70px rgba(39,99,115,.18),0 0 70px rgba(65,180,185,.2)!important;
-}
-body.night-mode .market-3d-backdrop:before{
-  filter:saturate(.86) brightness(.68)!important;
-  box-shadow:inset -28px -32px 62px rgba(0,0,0,.72),inset 10px 8px 24px rgba(124,205,218,.12),0 24px 80px rgba(0,0,0,.46),0 0 54px rgba(23,131,147,.13)!important;
-}
-@media(max-width:520px){
-  .market-3d-backdrop:before{width:min(78vw,420px)!important;top:40%!important}
+body.night-mode .market-3d-backdrop{
+  background:radial-gradient(ellipse at 50% 42%,rgba(40,130,145,.12),transparent 54%),linear-gradient(160deg,#071b2a,#0a2533 58%,#061522)!important;
 }
 @media(prefers-reduced-motion:reduce){
-  .market-3d-backdrop,.market-3d-backdrop:before{transition:none!important;animation:none!important}
+  #marketEarth{pointer-events:none}
 }
 
 </style>
+<script src="https://unpkg.com/globe.gl"></script>
+<script>
+(function(){
+  const host=document.getElementById("marketEarth");
+  if(!host||typeof Globe!=="function")return;
+  try{
+    const globe=Globe()(host)
+      .width(window.innerWidth)
+      .height(window.innerHeight)
+      .backgroundColor("rgba(0,0,0,0)")
+      .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-night.jpg")
+      .showAtmosphere(true)
+      .atmosphereColor("#42c9b0")
+      .atmosphereAltitude(.16);
+    const syncEarthTheme=()=>{
+      globe.globeImageUrl(document.body.classList.contains("night-mode")
+        ?"https://unpkg.com/three-globe/example/img/earth-night.jpg"
+        :"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
+    };
+    syncEarthTheme();
+    new MutationObserver(syncEarthTheme).observe(document.body,{attributes:true,attributeFilter:["class"]});
+    const controls=globe.controls();
+    controls.autoRotate=true;
+    controls.autoRotateSpeed=.38;
+    controls.enableRotate=true;
+    controls.enableZoom=true;
+    controls.enablePan=false;
+    controls.enableDamping=true;
+    controls.dampingFactor=.075;
+    controls.rotateSpeed=.7;
+    controls.zoomSpeed=.8;
+    globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
+    globe.renderer().setClearColor(0x000000,0);
+    globe.pointOfView({lat:15,lng:12,altitude:3.35});
+    let resizeFrame=0;
+    const resize=()=>{
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame=requestAnimationFrame(()=>globe.width(window.innerWidth).height(window.innerHeight));
+    };
+    window.addEventListener("resize",resize,{passive:true});
+    document.addEventListener("visibilitychange",()=>{controls.autoRotate=!document.hidden;});
+  }catch(error){console.error("Market Earth failed to initialize:",error);}
+})();
+</script>
 </body></html>

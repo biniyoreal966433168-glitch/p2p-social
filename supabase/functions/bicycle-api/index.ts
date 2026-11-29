@@ -135,6 +135,27 @@ async function getUsdtBalance(address:string){
  }finally{usdtBalanceInflight.delete(address)}
 }
 
+function normalizeTonAddress(input:string):string|null{
+ const value=String(input||"").trim();
+ const raw=value.match(/^(-1|0):([0-9a-fA-F]{64})$/);
+ if(raw)return raw[1]+":"+raw[2].toLowerCase();
+ if(!/^[A-Za-z0-9_-]{48}$/.test(value))return null;
+ try{
+  let encoded=value.replace(/-/g,"+").replace(/_/g,"/");
+  encoded+="=".repeat((4-encoded.length%4)%4);
+  const binary=atob(encoded);if(binary.length!==36)return null;
+  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  if((bytes[0]&0x80)!==0)return null;
+  if((bytes[0]&0x3f)!==0x11)return null;
+  const wc=bytes[1]>127?bytes[1]-256:bytes[1];
+  if(wc!==-1&&wc!==0)return null;
+  let crc=0;
+  for(let i=0;i<34;i++){crc^=bytes[i]<<8;for(let bit=0;bit<8;bit++)crc=(crc&0x8000)?((crc<<1)^0x1021)&0xffff:(crc<<1)&0xffff;}
+  if(bytes[34]!==((crc>>8)&255)||bytes[35]!== (crc&255))return null;
+  const hash=Array.from(bytes.slice(2,34),b=>b.toString(16).padStart(2,"0")).join("");
+  return wc+":"+hash;
+ }catch{return null}
+}
 async function getMainWalletBalanceFast(currency:string,address:string){
  if(currency==="TON"){
   const response=await fetch("https://toncenter.com/api/v2/getAddressBalance?address="+encodeURIComponent(address),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
@@ -835,7 +856,8 @@ if(action==="withdrawal"){
  if(!Number.isFinite(accountBalance)||accountBalance<0)return json({error:"Invalid account balance data"},503);
  if(totalDebit>available)return json({error:"Insufficient available "+currency+" balance after P2P reservations, admin locks, and withdrawal fee.",currency,account_balance:accountBalance,p2p_locked_balance:p2pLocked,admin_locked_balance:adminLocked,available_balance:available,requested_amount:amount,fee_amount:feeAmount,total_debit:totalDebit},400);
  const mainAddress=String(Deno.env.get("BICYCLE_MAIN_WALLET_ADDRESS")||"").trim(),expectedMain="UQCt8Gf5ZHPmoXW_d6x0Ttt551tIg-KJZSx1CsSIIwE8NYUv";
- if(mainAddress!==expectedMain)return json({error:"Direct withdrawal is blocked because the configured main hot-wallet address does not match the verified signer."},503);
+ const normalizedMain=normalizeTonAddress(mainAddress),normalizedExpected=normalizeTonAddress(expectedMain);
+ if(!normalizedMain||normalizedMain!==normalizedExpected)return json({error:"Direct withdrawal is blocked because the configured main hot-wallet address does not match the verified signer."},503);
  let mainTon=0,mainAsset=0;
  try{if(currency==="TON"){mainTon=await getMainWalletBalanceFast("TON",mainAddress);mainAsset=mainTon}else{[mainAsset,mainTon]=await Promise.all([getMainWalletBalanceFast("USDT",mainAddress),getMainWalletBalanceFast("TON",mainAddress)])}}
  catch(error){return json({error:"Could not verify live main hot-wallet balance: "+(error instanceof Error?error.message:String(error))},503)}

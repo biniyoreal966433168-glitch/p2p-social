@@ -174,17 +174,34 @@ body.night-mode .chat-preview,body.night-mode .notification-time,body.night-mode
 <style>
 
 
-/* Show the rotating Earth behind the open user-to-user conversation */
-body:has(#chatScreen[style*="display: block"]) #p2pGlobalEarthBackdrop{
+/* Premium rotating Earth backdrop, enabled only while a user conversation is open */
+body.p2p-chat-earth-active #p2pGlobalEarthBackdrop{
   z-index:4999!important;
   opacity:1!important;
   visibility:visible!important;
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(19,103,133,.28),transparent 52%),
+    radial-gradient(ellipse at 50% 100%,rgba(4,35,57,.72),transparent 66%),
+    linear-gradient(155deg,#020b18 0%,#071c2d 52%,#03111f 100%)!important;
+}
+body.p2p-chat-earth-active #p2pGlobalEarthBackdrop::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  opacity:.52;
+  background-image:
+    radial-gradient(1px 1px at 8% 17%,rgba(225,247,255,.9) 98%,transparent),
+    radial-gradient(1px 1px at 19% 73%,rgba(225,247,255,.75) 98%,transparent),
+    radial-gradient(1.5px 1.5px at 31% 29%,rgba(225,247,255,.8) 98%,transparent),
+    radial-gradient(1px 1px at 43% 84%,rgba(225,247,255,.65) 98%,transparent),
+    radial-gradient(1px 1px at 57% 12%,rgba(225,247,255,.8) 98%,transparent),
+    radial-gradient(1.5px 1.5px at 68% 62%,rgba(225,247,255,.75) 98%,transparent),
+    radial-gradient(1px 1px at 81% 24%,rgba(225,247,255,.8) 98%,transparent),
+    radial-gradient(1px 1px at 93% 79%,rgba(225,247,255,.7) 98%,transparent);
+  background-size:100% 100%;
 }
 #chatScreen.chat-screen{
-  background:transparent!important;
-  background-color:transparent!important;
-}
-#chatScreen .messages-container{
   background:transparent!important;
   background-color:transparent!important;
 }
@@ -298,7 +315,7 @@ async function conversationItem(c,oid){let p=await getProfile(oid),badgeEligibil
 function search(){clearTimeout(timer);let q=searchInput.value.trim();if(!q){searchResults.style.display="none";return}timer=setTimeout(async()=>{if(!user)return;let clean=q.replace(/^@/,""),{data,error}=await s.from("profiles").select("*").ilike("username","%"+clean+"%").neq("id",user.id).limit(10);if(error){searchResults.innerHTML='<div class="loading">Search failed.</div>';searchResults.style.display="block";return}searchResults.innerHTML=data?.length?data.map(p=>`<div class="search-user" data-id="${esc(p.id)}"><img src="${esc(profileAvatar(p))}"><div class="search-info">${userDetail(p)}</div></div>`).join(""):'<div class="loading">No users found.</div>';searchResults.style.display="block";searchResults.querySelectorAll(".search-user").forEach(x=>x.onclick=()=>run(()=>searchUser(x.dataset.id)))},300)}
 async function searchUser(id){let p=await getProfile(id);searchInput.value="";searchResults.style.display="none";location.href="user_profile.html?user_id="+encodeURIComponent(id)}
 async function startConversation(p){if(!user||!p?.id)return;let a=user.id<p.id?user.id:p.id,b=user.id<p.id?p.id:user.id,{data:c,error}=await s.from("conversations").select("*").eq("user_one",a).eq("user_two",b).maybeSingle();if(error)return notify(0,"Conversation error");if(!c){let r=await s.from("conversations").insert({user_one:a,user_two:b}).select().single();if(r.error)return notify(0,"Could not create conversation");c=r.data}searchInput.value="";searchResults.style.display="none";await open(c,p)}
-async function open(c,p){if(!c)return;conversation=c;other={...p,username:norm(p?.username)||"User"};chatName.textContent=displayProfileName(p);chatAvatar.src=profileAvatar(p);chatHeaderInfo.dataset.username=other.username;chatHeaderStatus.textContent=userDetail(p).includes("Online")?"Online":"Messages";chatScreen.style.display="block";closeNotificationPanel();cancelEdit();clearPhoto();hideOrder();await messagesLoad();await read();await conversationOrder();subscribe();orderRT();setTimeout(()=>messageInput.focus(),100)}
+async function open(c,p){if(!c)return;conversation=c;other={...p,username:norm(p?.username)||"User"};chatName.textContent=displayProfileName(p);chatAvatar.src=profileAvatar(p);chatHeaderInfo.dataset.username=other.username;chatHeaderStatus.textContent=userDetail(p).includes("Online")?"Online":"Messages";document.body.classList.add("p2p-chat-earth-active");chatScreen.style.display="block";closeNotificationPanel();cancelEdit();clearPhoto();hideOrder();await messagesLoad();await read();await conversationOrder();subscribe();orderRT();setTimeout(()=>messageInput.focus(),100)}
 async function urlOpen(){let q=new URLSearchParams(location.search),cid=q.get("conversation_id"),uid=q.get("user_id"),un=norm(q.get("username")),tid=q.get("trade_id")||q.get("order_id");if(tid){let{data:t}=await s.from("p2p_trades").select("*").eq("id",tid).maybeSingle();if(t){let oid=String(t.buyer_id)===user.id?t.seller_id:t.buyer_id;if(String(oid)!==user.id){let p=await getProfile(oid);await startConversation(p);if(conversation){let{data:existing,error:existingError}=await s.from("messages").select("id").eq("conversation_id",conversation.id).eq("sender_id",user.id).eq("message_type","order").eq("order_id",t.id).order("created_at",{ascending:false}).limit(1);if(existingError)throw existingError;if(!existing?.length){let{error:insertError}=await s.from("messages").insert({conversation_id:conversation.id,sender_id:user.id,content:"P2P Trade #"+t.id,message_type:"order",order_id:t.id});if(insertError)throw insertError}await messagesLoad();await loadOrder(t.id);openOrder()}history.replaceState({},"","message.html");return}}}if(cid){let{data:c}=await s.from("conversations").select("*").eq("id",cid).maybeSingle();if(!c||![c.user_one,c.user_two].includes(user.id))return notify(0,"Conversation not available");let oid=c.user_one===user.id?c.user_two:c.user_one;await open(c,await getProfile(oid));history.replaceState({},"","message.html");return}if(uid&&uid!==user.id){let p=await getProfile(uid);if(p?.id)await startConversation(p);history.replaceState({},"","message.html");return}if(un&&un!==norm(profile?.username)){let{data:p}=await s.from("profiles").select("*").eq("username",un).maybeSingle();if(p)await startConversation(p);history.replaceState({},"","message.html")}}
 function profileOpen(){let id=other?.id||other?.user_id;if(id)location.href="user_profile.html?user_id="+encodeURIComponent(id);else{let u=norm(chatHeaderInfo.dataset.username);if(u)location.href="user_profile.html?username="+encodeURIComponent(u)}}
 async function messagesLoad(){if(!conversation)return;let{data,error}=await s.from("messages").select("*").eq("conversation_id",conversation.id).order("created_at",{ascending:true});if(error){messagesContainer.innerHTML='<div class="loading">'+esc(error.message)+"</div>";return}messagesContainer.innerHTML="";if(!data?.length){messagesContainer.innerHTML='<div class="loading">No messages yet 👋</div>';return}await Promise.all(data.filter(m=>m.message_type==="order"&&m.order_id).map(async m=>{try{let{data:t,error:te}=await s.from("p2p_trades").select("*").eq("id",m.order_id).maybeSingle();if(te)throw te;if(!t){let{data:byOrderId,error:be}=await s.from("p2p_trades").select("*").eq("order_id",m.order_id).order("created_at",{ascending:false}).limit(1).maybeSingle();if(be)throw be;t=byOrderId}if(t){let linkedOrder=null;const linkedOrderId=t.order_id||m.order_id;let{data:o,error:oe}=await s.from("p2p_orders").select("*").eq("id",linkedOrderId).maybeSingle();if(oe)throw oe;linkedOrder=o;m._previewOrder={...t,_order:linkedOrder}}}catch(e){console.warn("Could not load P2P trade preview:",m.order_id,e)}}));data.forEach(render);scroll()}
@@ -380,7 +397,7 @@ function notifBadge(a){let n=a.filter(x=>!x.is_read).length;notificationBadge.te
 async function markAll(){if(!user)return;let{error}=await s.from("notifications").update({is_read:true}).eq("user_id",user.id).or("is_read.eq.false,is_read.is.null");if(error)return notify(0,error.message);await notifications();notify(1,"All notifications marked as read")}
 function notificationRT(){if(!user)return;if(nrt)s.removeChannel(nrt);nrt=s.channel("notifications-"+user.id+"-"+Date.now()).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"user_id=eq."+user.id},async p=>{await notifications();notify(1,p.new?.title||"New notification")}).subscribe()}
 function closeNotificationPanel(){notificationPanel.classList.remove("show")}function toggleNotifications(){if(!user)return openLogin();notificationPanel.classList.toggle("show");if(notificationPanel.classList.contains("show"))notifications()}
-function closeChat(){[rt,ort].forEach(x=>x&&s.removeChannel(x));rt=ort=conversation=other=order=null;cancelEdit();clearPhoto();if(rec?.state==="recording")rec.stop();chatScreen.style.display="none";messageInput.value="";conversationsLoad();unread()}
+function closeChat(){[rt,ort].forEach(x=>x&&s.removeChannel(x));rt=ort=conversation=other=order=null;cancelEdit();clearPhoto();if(rec?.state==="recording")rec.stop();chatScreen.style.display="none";document.body.classList.remove("p2p-chat-earth-active");messageInput.value="";conversationsLoad();unread()}
 function filter(b,mode){document.querySelectorAll(".filters .filter").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelectorAll(".chat-item").forEach(x=>{const unread=Number(x.dataset.unread||0)>0,kind=x.dataset.kind||"user";const visible=mode==="unread"?unread:mode==="users"?kind==="user":mode==="robot"?kind==="robot":true;x.style.display=visible?"flex":"none"})}
 function goHome(){location.href="index.html"}function goLive(){location.href="buy.html"}function goWallet(){location.href=user?"sell.html":"login.html"}function goProfile(){location.href=user?"profile.html":"login.html"}function openLogin(){location.href="login.html"}function openRegister(){location.href="register.html"}
 async function logout(){if(!confirm("Do you want to log out?"))return;for(let c of[rt,urt,nrt,ort])if(c)await s.removeChannel(c);let{error}=await s.auth.signOut();if(error)return notify(0,"Logout failed: "+error.message);location.replace("index.html")}

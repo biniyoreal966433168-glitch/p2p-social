@@ -30,9 +30,23 @@ const corsHeaders={
  async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=0){
  const endpoint=String(path||"").trim().replace(/^\/+/, "");
  const requestUrl=new URL(endpoint,BICYCLE_API_URL+"/").toString();
- const response=await fetch(requestUrl,{method,headers:{Authorization:`Bearer ${BICYCLE_API_TOKEN}`,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),...(timeoutMs>0?{signal:AbortSignal.timeout(timeoutMs)}:{})});
+ let response:Response;
+ try{
+  response=await fetch(requestUrl,{method,headers:{Authorization:`Bearer ${BICYCLE_API_TOKEN}`,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),...(timeoutMs>0?{signal:AbortSignal.timeout(timeoutMs)}:{})});
+ }catch(cause){
+  const reason=cause instanceof Error?cause.message:String(cause);
+  const timedOut=timeoutMs>0&&((cause as any)?.name==="TimeoutError"||(cause as any)?.name==="AbortError");
+  const error=new Error(timedOut?`Bicycle request timed out after ${timeoutMs} ms: ${requestUrl}`:`Bicycle request failed at ${requestUrl}: ${reason}`);
+  (error as any).endpoint=requestUrl;
+  throw error;
+ }
  const text=await response.text();let data:any;try{data=JSON.parse(text)}catch{data=text}
- if(!response.ok){const error=new Error(typeof data==="string"?data:data?.message||data?.error||`Bicycle HTTP ${response.status}`);(error as any).status=response.status;(error as any).endpoint=requestUrl;throw error}
+ if(!response.ok){
+  const raw=typeof data==="string"?data:String(data?.message||data?.error||`Bicycle HTTP ${response.status}`);
+  const cloudflareCode=(raw.match(/Error code\\s*(\\d{3})/i)||raw.match(/\\b(502|520|521|522|523|524|1033|1016)\\b/i)||[])[1];
+  const message=cloudflareCode?`Cloudflare ${cloudflareCode} from Bicycle origin at ${requestUrl}`:raw.slice(0,1000);
+  const error=new Error(message);(error as any).status=response.status;(error as any).endpoint=requestUrl;throw error;
+ }
  return data;
 }
 
@@ -338,6 +352,87 @@ if(authError||!authData?.user)return json({error:"Invalid or expired session"},4
 const userId=authData.user.id;
 if(body?.user_id&&String(body.user_id)!==userId)return json({error:"User ID does not match authenticated session"},403);
 
+if(action==="admin_blockchain_status"){
+ const{data:adminProfile,error:adminProfileError}=await supabase
+  .from("profiles").select("username,is_admin,role").eq("id",userId).maybeSingle();
+ if(adminProfileError)throw adminProfileError;
+ const adminUsername=String(adminProfile?.username||"").replace(/^@/,"").toLowerCase();
+ if(adminProfile?.is_admin!==true&&String(adminProfile?.role||"").toLowerCase()!=="admin"&&adminUsername!=="p2p_social_admin"){
+  return json({success:false,error:"Admin access required"},403);
+ }
+
+ const probePost=async(path:string)=>{
+  try{
+   await bicycleFetch(path,"POST",{},7000);
+   return {status:"unexpected_success",http_status:200,detail:"Empty probe was accepted; no transaction was intentionally requested."};
+  }catch(error){
+   const status=Number((error as any)?.status||0);
+   const message=error instanceof Error?error.message:String(error);
+   if(status===400||status===422)return {status:"available",http_status:status,detail:"Route responded to a safe validation-only request; no sweep was submitted."};
+   if(status===404)return {status:"not_found",http_status:status,detail:message};
+   if(status===401||status===403)return {status:"auth_error",http_status:status,detail:message};
+   return {status:"unavailable",http_status:status||null,detail:message};
+  }
+ };
+ const probeGet=async(path:string)=>{
+  try{
+   const data=await bicycleFetch(path,"GET",undefined,7000);
+   return {status:"available",http_status:200,data};
+  }catch(error){
+   const status=Number((error as any)?.status||0);
+   return {status:status===404?"not_found":"unavailable",http_status:status||null,detail:error instanceof Error?error.message:String(error)};
+  }
+ };
+
+ const[systemSync,metrics,tonSweepRoute,usdtSweepRoute,sweepsResult,withdrawalsResult]=await Promise.all([
+  probeGet("/v1/system/sync"),
+  probeGet("/v1/metrics"),
+  probePost("/v1/admin/sweep-to-main"),
+  probePost("/v1/admin/usdt-sweep-to-main"),
+  supabase.from("bicycle_sweep_requests").select("*").order("created_at",{ascending:false}).limit(10),
+  supabase.from("bicycle_withdrawals").select("*").order("created_at",{ascending:false}).limit(10)
+ ]);
+ if(sweepsResult.error)throw sweepsResult.error;
+ if(withdrawalsResult.error)throw withdrawalsResult.error;
+
+ const routes=[
+  {method:"GET",path:"/v1/system/sync",purpose:"Bicycle mainnet synchronization and node health",status:systemSync.status,probe:"live safe GET"},
+  {method:"GET",path:"/v1/metrics",purpose:"Processor metrics and runtime counters",status:metrics.status,probe:"live safe GET"},
+  {method:"GET",path:"/v1/address/all",purpose:"List generated deposit addresses for a user",status:"integration_configured",probe:"not called by diagnostics"},
+  {method:"POST",path:"/v1/address/new",purpose:"Create or retrieve a TON/USDT deposit address",status:"integration_configured",probe:"not called; may create an address"},
+  {method:"POST",path:"/v1/admin/sweep-preview",purpose:"Read-only USDT ownership, sweepable amount and TON fee preflight",status:"integration_configured",probe:"not called by diagnostics"},
+  {method:"POST",path:"/v1/admin/sweep-to-main",purpose:"TON source-wallet sweep to the main wallet",status:tonSweepRoute.status,probe:"safe validation-only POST"},
+  {method:"POST",path:"/v1/admin/usdt-sweep-to-main",purpose:"USDT Jetton source-wallet sweep to the main wallet",status:usdtSweepRoute.status,probe:"safe validation-only POST"},
+  {method:"GET",path:"/v1/deposit/history",purpose:"Deposit transaction history",status:"integration_configured",probe:"not called by diagnostics"},
+  {method:"GET",path:"/v1/deposit/income",purpose:"Deposit income records",status:"integration_configured",probe:"not called by diagnostics"},
+  {method:"GET",path:"/v1/income",purpose:"Income and credit history",status:"integration_configured",probe:"not called by diagnostics"},
+  {method:"POST",path:"/v1/withdrawal/direct-ton",purpose:"Broadcast TON withdrawal from main wallet",status:"integration_configured",probe:"not called; would move funds"},
+  {method:"POST",path:"/v1/withdrawal/direct-usdt",purpose:"Broadcast USDT withdrawal from main wallet",status:"integration_configured",probe:"not called; would move funds"}
+ ];
+
+ const sweepRows=sweepsResult.data||[];
+ const sweepActivity={
+  submitted:sweepRows.filter((x:any)=>String(x.status||"").toLowerCase()==="submitted").length,
+  broadcast:sweepRows.filter((x:any)=>String(x.status||"").toLowerCase()==="broadcast").length,
+  confirmed:sweepRows.filter((x:any)=>["confirmed","transaction_confirmed","completed","settled"].includes(String(x.status||"").toLowerCase())).length,
+  unknown:sweepRows.filter((x:any)=>["unknown","broadcast_unknown","broadcast_partial","processing","pending"].includes(String(x.status||"").toLowerCase())).length,
+  failed:sweepRows.filter((x:any)=>["failed","rejected","error","cancelled","canceled"].includes(String(x.status||"").toLowerCase())).length,
+  records_checked:sweepRows.length,
+  window:"latest 10 recorded sweep requests"
+ };
+ return json({
+  success:true,
+  checked_at:new Date().toISOString(),
+  bicycle_api_base:BICYCLE_API_URL,
+  sweep_activity:sweepActivity,
+  diagnostics_note:"Sweep routes are tested with empty validation-only requests. A route marked available means its handler responded to validation; it does not mean a real transfer was broadcast.",
+  health:{system_sync:systemSync,metrics},
+  routes,
+  latest_sweeps:sweepsResult.data||[],
+  latest_withdrawals:withdrawalsResult.data||[]
+ });
+}
+
 if(action==="withdrawal_policy"){
  const[globalResult,userResult,locksResult]=await Promise.all([
   supabase.from("admin_wallet_policy").select("*").eq("id",true).maybeSingle(),
@@ -473,7 +568,7 @@ if(action==="sweep_preview"){
  const preview=await bicycleFetch("/v1/admin/sweep-preview","POST",{
   currency:"USDT",
   source_address:sourceAddress
- });
+ },30_000);
  if(preview?.ownership_verified!==true){
   return json({
    success:false,
@@ -816,11 +911,14 @@ if(action==="sweep_to_main"){
  try{
  const amountDecimals=currency==="TON"?9:6;
  const bicycleAmount=amount.toFixed(amountDecimals).replace(/\.?0+$/,"");
- const bicycle=await bicycleFetch("/v1/admin/sweep-to-main","POST",{
+ const bicycle=await bicycleFetch(currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main","POST",{
  source_address:sourceAddress,currency,amount:bicycleAmount
  });
- if(bicycle?.success!==true||bicycle?.submitted!==true){
-  throw new Error("Bicycle did not confirm that the sweep was broadcast");
+ if(bicycle?.success!==true||bicycle?.submitted!==true||
+  (currency==="USDT"&&String(bicycle?.confirmation_status||"").toLowerCase()!=="broadcast_submitted")){
+  throw new Error(currency==="USDT"
+   ?"Bicycle did not explicitly acknowledge the USDT sweep broadcast"
+   :"Bicycle did not confirm that the sweep was broadcast");
  }
  const destination=String(bicycle?.destination_address||bicycle?.destination||"BICYCLE_MAIN_WALLET");
  const txHash=transactionHash(bicycle);
@@ -927,6 +1025,7 @@ if(action==="withdrawal"){
   return json({success:false,status:"failed",query_id:queryId,error:"Background processing is unavailable. No sweep was submitted."},503);
  }
  const task=(async()=>{
+  console.info("[withdrawal] background task started",{query_id:queryId,currency,sweep_query_id:sweepQueryId});
   let sweepAttempted=false;
   try{
    const[live,lockedResult]=await Promise.all([
@@ -937,6 +1036,7 @@ if(action==="withdrawal"){
  const locked=Math.max(0,Number(lockedResult.data||0));
  const feeReserve=currency==="TON"?0.05:0;
  const available=Math.max(0,Number(live.balance||0)-locked-feeReserve-lockedAdmin);
+ console.info("[withdrawal] live balance checked",{query_id:queryId,currency,live_balance:Number(live.balance||0),locked_balance:locked,available_balance:available,requested_debit:totalDebit});
  if(totalDebit>available){
  const reason="Insufficient available "+currency+" balance after P2P reservations, admin withdrawal locks, fee, and network reserve";
  await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
@@ -950,17 +1050,40 @@ if(action==="withdrawal"){
  let sweepConfirmationUnknown=false;
  try{
   const formattedSweep=totalDebit.toFixed(decimals).replace(/\.?0+$/,"");
+  const sweepEndpoint=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
   const sweepStarted=Date.now();
-  sweepResponse=await bicycleFetch("/v1/admin/sweep-to-main","POST",{
+  console.info("[withdrawal] source-to-main sweep request starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
+  sweepResponse=await bicycleFetch(sweepEndpoint,"POST",{
    source_address:sourceAddress,currency,amount:formattedSweep
-  });
-  console.log("[withdrawal] sweep broadcast response ms",Date.now()-sweepStarted);
+  },currency==="USDT"?45_000:0);
+  console.info("[withdrawal] source-to-main sweep response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,success:sweepResponse?.success,submitted:sweepResponse?.submitted,confirmation_status:sweepResponse?.confirmation_status,transaction_hash:transactionHash(sweepResponse)});
   const submittedValue=String(sweepResponse?.submitted??"").toLowerCase();
   const confirmationValue=String(sweepResponse?.confirmation_status??"").toLowerCase();
   const bicycleMessage=String(sweepResponse?.error||sweepResponse?.message||"").trim();
   const confirmationUnknown=submittedValue==="unknown"||
    confirmationValue==="confirmation_unknown"||
    /not confirmed in a given deadline|may still be confirmed later/i.test(bicycleMessage);
+
+  // USDT now uses Bicycle's broadcast-only sweep response. Never start the
+  // hot-wallet payout unless that response explicitly confirms broadcast.
+  // Keep the existing TON handling below unchanged.
+  if(currency==="USDT"&&(
+   confirmationUnknown||
+   sweepResponse?.success!==true||
+   sweepResponse?.submitted!==true||
+   confirmationValue!=="broadcast_submitted"
+  )){
+   const message=bicycleMessage||"Bicycle did not return an explicit USDT broadcast acknowledgement.";
+   await supabase.from("bicycle_sweep_requests").update({
+    status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
+   }).eq("id",sweepRow.id);
+   await supabase.from("bicycle_withdrawals").update({
+    sweep_query_id:sweepQueryId,status:"broadcast_unknown",error:message,updated_at:new Date().toISOString()
+   }).eq("id",withdrawal.id);
+   console.warn("[withdrawal] USDT sweep broadcast is not explicitly acknowledged; payout withheld",message,sweepResponse);
+   return;
+  }
+
   if(confirmationUnknown){
    sweepConfirmationUnknown=true;
    const message=bicycleMessage||"Bicycle did not return a confirmation before its deadline.";
@@ -994,7 +1117,7 @@ if(action==="withdrawal"){
    status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
   }).eq("id",sweepRow.id);
   await supabase.from("bicycle_withdrawals").update({
-   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast_unknown",
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast_unknown",error:message,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
   console.error("[withdrawal] source-to-main sweep failed or is uncertain",message,sweepResponse);
@@ -1012,7 +1135,7 @@ if(action==="withdrawal"){
   const payoutStarted=Date.now();
   payoutResponse=await bicycleFetch(withdrawalPath,"POST",{
    query_id:queryId,currency,amount:currency==="TON"?rawAmount:numericAmount,destination,comment:"",binary_comment:""
-  });
+  },currency==="USDT"?45_000:0);
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
   const payoutSubmitted=payoutResponse?.submitted===true||payoutResponse?.broadcast===true||
    ["broadcast","processing","completed","confirmed"].includes(String(payoutResponse?.status||"").toLowerCase())||
@@ -1023,7 +1146,7 @@ if(action==="withdrawal"){
  }catch(error){
   const message=error instanceof Error?error.message:String(error);
   await supabase.from("bicycle_withdrawals").update({
-   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast_partial",
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast_partial",error:message,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
   console.error("[withdrawal] sweep succeeded but payout is uncertain",message);

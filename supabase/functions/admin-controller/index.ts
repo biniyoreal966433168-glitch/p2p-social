@@ -66,7 +66,7 @@ function normalizeTonAddress(input: string): string | null {
     return workchain + ":" + hash;
   } catch { return null; }
 }
-async function liveWalletBalance(currency: string, sourceAddress: string) {
+async function liveWalletBalance(currency: string, sourceAddress: string, expectedJettonAddress?: string) {
   if (currency === "TON") {
     const response = await fetch("https://toncenter.com/api/v2/getAddressBalance?address=" + encodeURIComponent(sourceAddress), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
     const raw = await response.text(); let data: any = {};
@@ -81,6 +81,11 @@ async function liveWalletBalance(currency: string, sourceAddress: string) {
   try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("Invalid TON Center balance response"); }
   if (!response.ok) throw new Error(data?.error || data?.message || "Could not read live USDT balance");
   const wallet = Array.isArray(data?.jetton_wallets) ? data.jetton_wallets[0] : null;
+  if (expectedJettonAddress) {
+    const liveJettonAddress = normalizeTonAddress(String(wallet?.address || ""));
+    const expected = normalizeTonAddress(expectedJettonAddress);
+    if (!liveJettonAddress || !expected || liveJettonAddress !== expected) throw new Error("Registered USDT Jetton wallet does not match the live on-chain Jetton wallet for this TON owner.");
+  }
   const rawBalance = Number(wallet?.balance ?? 0);
   if (!Number.isFinite(rawBalance) || rawBalance < 0) throw new Error("Invalid USDT balance returned by TON Center");
   return rawBalance / 1_000_000;
@@ -443,30 +448,48 @@ Deno.serve(async (req: Request) => {
       const requestedAmount = body.amount === undefined || body.amount === null || body.amount === "" ? null : Number(body.amount);
       const queryId = String(body.query_id || crypto.randomUUID());
       const normalizedInputAddress = normalizeTonAddress(userAddress);
-      if (!normalizedInputAddress || !["TON", "USDT"].includes(currency)) return reply({ error: "Enter a valid TON address with a correct friendly-address checksum, and select TON or USDT" }, 400);
+      if (!normalizedInputAddress || !["TON", "USDT"].includes(currency)) return reply({ error: "Enter a valid TON-format address and select TON or USDT" }, 400);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(queryId)) return reply({ error: "Invalid sweep request ID" }, 400);
       if (requestedAmount === null) return reply({ error: "Enter the exact amount to sweep; automatic full-balance sweep is disabled" }, 400);
       const amountScale = currency === "TON" ? 1_000_000_000 : 1_000_000;
       if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || Math.abs(requestedAmount * amountScale - Math.round(requestedAmount * amountScale)) > 0.0001) return reply({ error: "Sweep amount must be positive and use valid precision" }, 400);
 
+      // TON sweeps are keyed by the TON owner address. USDT sweeps accept the
+      // actual Jetton wallet address shown in Address Control, then resolve its
+      // registered TON owner because Bicycle's existing USDT signer derives the
+      // Jetton subwallet from that owner address.
       const { data: registeredWallets, error: walletError } = await admin.from("bicycle_deposit_addresses")
-        .select("user_id,address,currency").eq("currency", currency);
+        .select("user_id,address,currency,jetton_wallet_address").eq("currency", currency);
       if (walletError) return reply({ error: "Could not verify the registered deposit address" }, 500);
-      const wallets = (registeredWallets || []).filter((item: any) => normalizeTonAddress(String(item.address || "")) === normalizedInputAddress);
-      if (wallets.length === 0) return reply({ error: "This address is not registered as a user's " + currency + " deposit address" }, 404);
+      const wallets = (registeredWallets || []).filter((item: any) => {
+        if (currency === "TON") return normalizeTonAddress(String(item.address || "")) === normalizedInputAddress;
+        const registeredJetton = normalizeTonAddress(String(item.jetton_wallet_address || ""));
+        const registeredOwner = normalizeTonAddress(String(item.address || ""));
+        return registeredJetton === normalizedInputAddress || registeredOwner === normalizedInputAddress;
+      });
+      if (wallets.length === 0) {
+        return reply({ error: currency === "USDT"
+          ? "This address is not registered as a user's USDT Jetton wallet or TON owner address. Copy the USDT JETTON WALLET ADDRESS from Address Control."
+          : "This address is not registered as a user's TON deposit address" }, 404);
+      }
       if (wallets.length !== 1) return reply({ error: "This deposit address is linked to multiple accounts; sweep blocked" }, 409);
       const wallet = wallets[0];
       const userId = String(wallet.user_id || "");
-      const sourceAddress = String(wallet.address || "").trim();
+      const sourceAddress = String(wallet.address || "").trim(); // TON owner address required by current Bicycle USDT signer.
+      const sourceJettonAddress = currency === "USDT" ? String(wallet.jetton_wallet_address || "").trim() : "";
       if (!userId || !sourceAddress) return reply({ error: "Registered address ownership could not be verified" }, 409);
+      if (currency === "USDT" && !normalizeTonAddress(sourceJettonAddress)) return reply({ error: "This user has no valid registered USDT Jetton wallet. Initialize or repair it in Address Control first." }, 409);
+      if (currency === "USDT" && normalizedInputAddress !== normalizeTonAddress(sourceJettonAddress) && normalizedInputAddress !== normalizeTonAddress(sourceAddress)) {
+        return reply({ error: "The supplied USDT address does not match this user's registered Jetton wallet." }, 409);
+      }
 
       const { data: prior, error: priorError } = await admin.from("bicycle_sweep_requests").select("*").eq("query_id", queryId).maybeSingle();
       if (priorError) return reply({ error: "Could not check sweep idempotency" }, 500);
       if (prior) {
         if (prior.user_id !== userId || prior.currency !== currency || prior.source_address !== sourceAddress) return reply({ error: "Sweep request ID already belongs to a different address" }, 409);
-        return reply(prior, prior.status === "submitted" || prior.status === "confirmed" ? 200 : 202);
+        return reply({ ...prior, source_jetton_wallet: sourceJettonAddress || null }, prior.status === "submitted" || prior.status === "confirmed" ? 200 : 202);
       }
-      const liveBalance = await liveWalletBalance(currency, sourceAddress);
+      const liveBalance = await liveWalletBalance(currency, sourceAddress, currency === "USDT" ? sourceJettonAddress : undefined);
       const { data: lockedData, error: lockedError } = await admin.rpc("get_p2p_locked_balance", { p_user_id: userId, p_currency: currency });
       if (lockedError) return reply({ error: "Could not verify P2P-locked funds" }, 500);
       const lockedBalance = Math.max(0, Number(lockedData || 0));
@@ -496,22 +519,23 @@ Deno.serve(async (req: Request) => {
         }).eq("id", created.id).select().single();
         if (updateError) throw updateError;
         try {
-          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, { currency, amount, query_id: queryId, status: "submitted" });
+          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, {
+            currency, amount, query_id: queryId, status: "submitted",
+            source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
+            supplied_address: userAddress,
+          });
         } catch (auditError) {
           console.error("Sweep was submitted but audit logging failed", auditError);
         }
-        return reply({ ...updated, live_balance: liveBalance, locked_balance: lockedBalance, available_balance: availableBalance }, 202);
+        return reply({ ...updated, source_jetton_wallet: sourceJettonAddress || null, live_balance: liveBalance, locked_balance: lockedBalance, available_balance: availableBalance }, 202);
       } catch (error) {
         const rawMessage = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;
         const endpoint = error instanceof BicycleHttpError ? error.endpoint : null;
-        // A 404 means the running Bicycle processor has no registered sweep route.
-        // It is a definitive rejection: no sweep transaction was broadcast.
         const routeMissing = httpStatus === 404;
         const message = routeMissing
           ? "Bicycle processor returned 404 for the sweep route. POST /v1/admin/sweep-to-main is not available on the running processor. No sweep was broadcast; deploy the Bicycle processor with this route before retrying."
           : rawMessage;
-        // Definitive 4xx rejections did not execute a sweep; network/5xx outcomes remain uncertain.
         const requestStatus = httpStatus !== null && httpStatus >= 400 && httpStatus < 500 ? "failed" : "unknown";
         await admin.from("bicycle_sweep_requests").update({
           status: requestStatus, error: message, updated_at: new Date().toISOString(),
@@ -519,14 +543,16 @@ Deno.serve(async (req: Request) => {
         try {
           await logAction(admin, authData.user.id, "user_balance_sweep_failed", "user", userId, {
             currency, amount, query_id: queryId, error: message, http_status: httpStatus, endpoint,
-            transaction_broadcast: routeMissing ? false : null,
+            source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
+            supplied_address: userAddress, transaction_broadcast: routeMissing ? false : null,
           });
         } catch (auditError) {
           console.error("Sweep failure audit log could not be saved", auditError);
         }
         return reply({
           error: message, status: requestStatus, query_id: queryId, http_status: httpStatus,
-          endpoint, transaction_broadcast: routeMissing ? false : null,
+          endpoint, source_jetton_wallet: sourceJettonAddress || null,
+          transaction_broadcast: routeMissing ? false : null,
         }, routeMissing ? 503 : 502);
       }
     }

@@ -259,7 +259,7 @@ async function checkAddressControlSweepSource(){
  button.disabled=true;button.textContent="Checking…";out.className="notice show";out.textContent="Checking registration and live on-chain wallet details…";
  try{
   const rows=Array.isArray(statusData.recent?.bicycle_deposit_addresses)?statusData.recent.bicycle_deposit_addresses:[];
-  let ownerAddress="",registeredJetton="";
+  let ownerAddress="",registeredJetton="",enteredJetton=false;
   if(currency==="TON"){
    const row=rows.find(x=>String(x.currency||"").toUpperCase()==="TON"&&normalizeAddressForMatch(x.address)===normalizeAddressForMatch(input));
    if(!row)throw new Error("TON owner address is not registered in bicycle_deposit_addresses.");
@@ -267,7 +267,8 @@ async function checkAddressControlSweepSource(){
   }else{
    const byJetton=rows.filter(x=>String(x.currency||"").toUpperCase()==="USDT"&&normalizeAddressForMatch(x.jetton_wallet_address)===normalizeAddressForMatch(input));
    const byOwner=rows.filter(x=>String(x.currency||"").toUpperCase()==="USDT"&&normalizeAddressForMatch(x.address)===normalizeAddressForMatch(input));
-   const matches=byJetton.length?byJetton:byOwner;
+   enteredJetton=byJetton.length>0;
+   const matches=enteredJetton?byJetton:byOwner;
    const owners=[...new Set(matches.map(x=>normalizeAddressForMatch(x.address)).filter(Boolean))];
    if(!matches.length)throw new Error("USDT source address is not registered. Enter the registered TON owner or its saved USDT Jetton wallet.");
    if(owners.length!==1)throw new Error("USDT source address maps to multiple TON owners. Address check blocked.");
@@ -280,7 +281,7 @@ async function checkAddressControlSweepSource(){
   if(currency==="USDT"){
    if(!checked.usdt?.on_chain_deployed||!actualJetton)throw new Error("No deployed on-chain USDT Jetton wallet was found for this TON owner. No sweep was attempted.");
    if(normalizeAddressForMatch(actualJetton)!==normalizeAddressForMatch(registeredJetton))throw new Error("Registered USDT Jetton wallet does not match the deployed on-chain wallet. No sweep was attempted.");
-   if(byInputIsJetton(input)&&normalizeAddressForMatch(input)!==normalizeAddressForMatch(actualJetton))throw new Error("Entered USDT source address does not match the deployed on-chain Jetton wallet. No sweep was attempted.");
+   if(enteredJetton&&normalizeAddressForMatch(input)!==normalizeAddressForMatch(actualJetton))throw new Error("Entered USDT source address does not match the deployed on-chain Jetton wallet. No sweep was attempted.");
   }
   const source=currency==="USDT"?actualJetton:ownerAddress;
   addressControlSweepCheck={currency,input,ownerAddress,source,checkedAt:Date.now()};
@@ -300,7 +301,6 @@ async function checkAddressControlSweepSource(){
  }finally{button.disabled=false;button.textContent="Check Address"}
 }
 function normalizeAddressForMatch(value){const v=String(value||"").trim();return validTonAddress(v)?v.toLowerCase():v.toLowerCase()}
-function byInputIsJetton(input){return normalizeAddressForMatch(input)!==normalizeAddressForMatch(addressControlSweepCheck?.ownerAddress||"")}
 async function sweepFromAddressControl(){
  const check=addressControlSweepCheck,currency=$("addressSweepCurrency").value,source=$("addressSweepSource").value.trim(),amount=$("addressSweepAmount").value.trim(),decimals=currency==="TON"?9:6;
  const pattern=new RegExp("^(?:0|[1-9]\\d*)(?:\\.\\d{1,"+decimals+"})?$");

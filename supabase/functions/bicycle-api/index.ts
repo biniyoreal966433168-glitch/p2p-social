@@ -306,26 +306,55 @@ async function ensureBicycleDepositAddresses(userId:string,includeUSDT=true,disc
   if(listedUsdt)usdtEntry=listedUsdt;
   else if(!usdtEntry)usdtEntry=savedEntry("USDT");
  }
- // Resolve the USDT Jetton wallet from the TON owner. Bicycle's USDT row
- // identifies registration; the chain-derived Jetton address is authoritative.
- // The TON owner address is the public deposit address for both assets.
- // The USDT Jetton wallet may not appear in TON Center until it is deployed/used.
- // Keep the owner address registered and retry Jetton discovery on later requests.
+ // Always obtain the deterministic USDT Jetton wallet from Bicycle when the
+ // saved row has no Jetton address. Do not guess from a generic USDT row address:
+ // that field may contain the TON owner/proxy address instead of the Jetton wallet.
  let usdtJettonAddress=String(
   usdtEntry?.jetton_wallet_address||
   savedEntry("USDT")?.jetton_wallet_address||
-  (String(usdtEntry?.address||"").trim()!==tonAddress?usdtEntry?.address:"")||
   ""
  ).trim();
+ if(!normalizeTonAddress(usdtJettonAddress)||normalizeTonAddress(usdtJettonAddress)===normalizeTonAddress(tonAddress)){
+  const generatedUsdt=await bicycleFetch("/v1/address/new","POST",{user_id:userId,currency:"USDT"});
+  const generatedAddress=String(
+   generatedUsdt?.jetton_wallet_address||
+   generatedUsdt?.jetton_wallet||
+   generatedUsdt?.address||
+   generatedUsdt?.deposit_address||
+   generatedUsdt?.wallet_address||
+   ""
+  ).trim();
+  const normalizedGenerated=normalizeTonAddress(generatedAddress);
+  const generatedOwner=normalizeTonAddress(String(generatedUsdt?.owner_address||generatedUsdt?.ton_owner_address||""));
+  if(!normalizedGenerated||normalizedGenerated===normalizeTonAddress(tonAddress)){
+   throw new Error("Bicycle did not return a valid USDT Jetton wallet address distinct from the TON owner.");
+  }
+  if(generatedOwner&&generatedOwner!==normalizeTonAddress(tonAddress)){
+   throw new Error("Bicycle returned a USDT Jetton wallet for a different TON owner.");
+  }
+  usdtJettonAddress=generatedAddress;
+ }
  if(discoverUSDT){
   try{
    const chainUsdt=await getUsdtBalance(tonAddress);
-   usdtJettonAddress=String(chainUsdt.jetton_wallet||usdtJettonAddress||"").trim();
+   const chainJetton=String(chainUsdt.jetton_wallet||"").trim();
+   if(chainJetton){
+    const normalizedChain=normalizeTonAddress(chainJetton);
+    const normalizedSaved=normalizeTonAddress(usdtJettonAddress);
+    if(!normalizedChain||normalizedChain!==normalizedSaved){
+     throw new Error("Bicycle-derived USDT Jetton wallet does not match the deployed on-chain Jetton wallet.");
+    }
+    usdtJettonAddress=chainJetton;
+   }
   }catch(error){
-   console.warn("[address] USDT Jetton discovery deferred; TON owner address remains usable",error instanceof Error?error.message:String(error));
+   const message=error instanceof Error?error.message:String(error);
+   if(message.includes("does not match the deployed on-chain"))throw error;
+   console.warn("[address] USDT on-chain deployment check deferred; deterministic Bicycle Jetton address retained",message);
   }
  }
- if(usdtJettonAddress===tonAddress)usdtJettonAddress="";
+ if(!normalizeTonAddress(usdtJettonAddress)||normalizeTonAddress(usdtJettonAddress)===normalizeTonAddress(tonAddress)){
+  throw new Error("USDT Jetton wallet address failed validation; refusing to save it.");
+ }
  const{error}=await supabase.from("bicycle_deposit_addresses").upsert([
   {user_id:userId,currency:"TON",address:tonAddress,jetton_wallet_address:null},
   {user_id:userId,currency:"USDT",address:tonAddress,jetton_wallet_address:usdtJettonAddress||null}
@@ -1055,7 +1084,7 @@ if(action==="withdrawal"){
   console.info("[withdrawal] source-to-main sweep request starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
   sweepResponse=await bicycleFetch(sweepEndpoint,"POST",{
    source_address:sourceAddress,currency,amount:formattedSweep
-  },currency==="USDT"?45_000:0);
+  },currency==="USDT"?120_000:0);
   console.info("[withdrawal] source-to-main sweep response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,success:sweepResponse?.success,submitted:sweepResponse?.submitted,confirmation_status:sweepResponse?.confirmation_status,transaction_hash:transactionHash(sweepResponse)});
   const submittedValue=String(sweepResponse?.submitted??"").toLowerCase();
   const confirmationValue=String(sweepResponse?.confirmation_status??"").toLowerCase();
@@ -1135,7 +1164,7 @@ if(action==="withdrawal"){
   const payoutStarted=Date.now();
   payoutResponse=await bicycleFetch(withdrawalPath,"POST",{
    query_id:queryId,currency,amount:currency==="TON"?rawAmount:numericAmount,destination,comment:"",binary_comment:""
-  },currency==="USDT"?45_000:0);
+  },currency==="USDT"?120_000:0);
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
   const payoutSubmitted=payoutResponse?.submitted===true||payoutResponse?.broadcast===true||
    ["broadcast","processing","completed","confirmed"].includes(String(payoutResponse?.status||"").toLowerCase())||

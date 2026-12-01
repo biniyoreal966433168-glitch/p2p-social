@@ -137,6 +137,8 @@ Deno.serve(async (req: Request) => {
 
     const claims = claimsFrom(token);
     const aal = String(claims.aal || "aal1");
+    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const action = String(body.action || "");
 
     if (action === "get_usdt_main_wallet") {
       const { data, error } = await admin.from("admin_runtime_settings")
@@ -257,8 +259,6 @@ Deno.serve(async (req: Request) => {
     }
 
     if (aal !== "aal2") return reply({ error: "Complete MFA verification before using admin controls" }, 403);
-    const body = await req.json().catch(() => ({}));
-    const action = String(body.action || "");
 
     if (action === "check_wallet_address") {
       const address = String(body.address || "").trim();
@@ -899,7 +899,8 @@ Deno.serve(async (req: Request) => {
     }
 
     return reply({ error: "Unsupported admin action" }, 400);
-  } catch {
+  } catch (error) {
+    console.error("[admin-controller] request failed", error);
     return reply({ error: "Admin controller error" }, 500);
   }
 });

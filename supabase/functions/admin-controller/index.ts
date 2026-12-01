@@ -1,7 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const USDT_MAIN_JETTON_ADDRESS = "EQCn2BW05XvtFyfp20N_-yfqYtNg3HtxIgi2sY6Z_8EznvxM";
-
 const cors = {
   "Access-Control-Allow-Origin": "https://p2p-social.vercel.app",
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
@@ -139,6 +137,33 @@ Deno.serve(async (req: Request) => {
 
     const claims = claimsFrom(token);
     const aal = String(claims.aal || "aal1");
+
+    if (action === "get_usdt_main_wallet") {
+      const { data, error } = await admin.from("admin_runtime_settings")
+        .select("setting_value,updated_at").eq("setting_key", "usdt_main_jetton_wallet_address").maybeSingle();
+      if (error) return reply({ error: "Could not load USDT main Jetton wallet setting" }, 500);
+      return reply({ success: true, address: String(data?.setting_value || ""), updated_at: data?.updated_at || null });
+    }
+
+    if (action === "set_usdt_main_wallet") {
+      if (aal !== "aal2") return reply({ error: "MFA verification (AAL2) is required to change the USDT main wallet." }, 403);
+      const address = String(body.address || "").trim();
+      if (!normalizeTonAddress(address)) return reply({ error: "Enter a valid main USDT Jetton wallet address." }, 400);
+      const { data: previous } = await admin.from("admin_runtime_settings")
+        .select("setting_value").eq("setting_key", "usdt_main_jetton_wallet_address").maybeSingle();
+      const { data, error } = await admin.from("admin_runtime_settings").upsert({
+        setting_key: "usdt_main_jetton_wallet_address", setting_value: address,
+        updated_by: authData.user.id, updated_at: new Date().toISOString(),
+      }, { onConflict: "setting_key" }).select("setting_value,updated_at").single();
+      if (error) return reply({ error: "Could not save USDT main Jetton wallet address: " + error.message }, 500);
+      try {
+        await logAction(admin, authData.user.id, "usdt_main_jetton_wallet_updated", "wallet", "USDT_MAIN", {
+          previous_address: String(previous?.setting_value || ""), new_address: address,
+        });
+      } catch (auditError) { console.error("USDT main-wallet setting saved but audit logging failed", auditError); }
+      return reply({ success: true, address: data.setting_value, updated_at: data.updated_at });
+    }
+
 
     if (req.method === "GET") {
       const params = new globalThis.URL(req.url).searchParams;
@@ -281,13 +306,15 @@ Deno.serve(async (req: Request) => {
       if (bicycleJettonAddress && (!generatedNormalized || generatedNormalized === normalizedAddress)) {
         return reply({ error: "Bicycle did not return a valid USDT Jetton wallet address distinct from the TON owner." }, 502);
       }
-      if (generatedNormalized && chainNormalized && generatedNormalized !== chainNormalized) {
-        return reply({ error: "Bicycle-derived USDT Jetton wallet does not match the deployed on-chain wallet. No address was changed." }, 409);
+      // For an already-deployed Jetton wallet, TON Center's result for this
+      // exact owner + USDT master is canonical. Bicycle's deterministic result
+      // is diagnostic only; it must not override the deployed contract address.
+      if (chainJettonAddress && (!chainNormalized || chainNormalized === normalizedAddress)) {
+        return reply({ error: "TON Center returned an invalid USDT Jetton wallet for this owner. No address was changed." }, 502);
       }
-      if (generatedNormalized && savedNormalized && generatedNormalized !== savedNormalized) {
-        return reply({ error: "Saved USDT Jetton wallet does not match Bicycle's current deterministic address. Reconcile before sweeping." }, 409);
-      }
-      const jettonAddress = bicycleJettonAddress || chainJettonAddress || savedJettonAddress || null;
+      const derivationMatchesOnChain = !!(generatedNormalized && chainNormalized && generatedNormalized === chainNormalized);
+      const savedMatchesOnChain = !!(savedNormalized && chainNormalized && savedNormalized === chainNormalized);
+      const jettonAddress = chainJettonAddress || bicycleJettonAddress || savedJettonAddress || null;
       const registeredCurrencies = Array.from(new Set(matchingRows.map((row: any) => String(row.currency || "").toUpperCase())));
       await logAction(admin, authData.user.id, "check_wallet_address", "ton_address", normalizedAddress, {
         registered: registeredCurrencies.length > 0,
@@ -309,6 +336,8 @@ Deno.serve(async (req: Request) => {
           wallet_found: !!jettonAddress,
           on_chain_deployed: !!jettonWallet,
           wallet_status: jettonWallet ? "deployed_verified" : jettonAddress ? "derived_not_deployed" : "not_found",
+          bicycle_derivation_matches_on_chain: jettonWallet ? derivationMatchesOnChain : null,
+          saved_registration_matches_on_chain: jettonWallet ? savedMatchesOnChain : null,
           balance_raw: rawUsdt,
           balance: usdtUnits / 1_000_000,
           decimals: 6,
@@ -381,11 +410,20 @@ Deno.serve(async (req: Request) => {
         onChainJettonAddress = String(chainWallet?.address || "").trim();
         onChainDeployed = !!onChainJettonAddress;
         const normalizedOnChain = normalizeTonAddress(onChainJettonAddress);
-        if (normalizedOnChain && normalizedOnChain !== normalizedJetton) {
-          return reply({ error: "Bicycle-derived Jetton wallet does not match the deployed on-chain USDT wallet. No address was saved." }, 409);
+        if (onChainDeployed && (!normalizedOnChain || normalizedOnChain === normalizedOwner)) {
+          return reply({ error: "TON Center returned an invalid USDT Jetton wallet for this owner. No address was saved." }, 502);
         }
       } else {
-        console.warn("[admin-controller] TON Center Jetton cross-check unavailable; using Bicycle deterministic address", jettonResponse.status);
+        console.warn("[admin-controller] TON Center Jetton lookup unavailable; Bicycle derivation is unverified", jettonResponse.status);
+      }
+
+      // A deployed Jetton wallet is authoritative for this owner + master.
+      // Keep Bicycle's derived value only as a diagnostic; it may be stale or
+      // derived from a different wallet implementation/configuration.
+      const canonicalJettonAddress = onChainDeployed ? onChainJettonAddress : jettonAddress;
+      const canonicalJettonNormalized = normalizeTonAddress(canonicalJettonAddress);
+      if (!canonicalJettonNormalized || canonicalJettonNormalized === normalizedOwner) {
+        return reply({ error: "Could not establish a valid USDT Jetton wallet. No address was saved." }, 502);
       }
 
       const { data: duplicates, error: duplicateError } = await admin.from("bicycle_deposit_addresses")
@@ -396,32 +434,36 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "This owner address is already assigned to another user. Initialization blocked." }, 409);
       }
       if ((duplicates || []).some((row: any) => String(row.user_id) !== targetUserId &&
-          normalizeTonAddress(String(row.jetton_wallet_address || "")) === normalizedJetton)) {
+          normalizeTonAddress(String(row.jetton_wallet_address || "")) === canonicalJettonNormalized)) {
         return reply({ error: "This USDT Jetton wallet is already assigned to another user. Initialization blocked." }, 409);
       }
 
       const now = new Date().toISOString();
       const { error: saveError } = await admin.from("bicycle_deposit_addresses").upsert([
         { user_id: targetUserId, currency: "TON", address: ownerAddress, jetton_wallet_address: null, created_at: tonRow?.created_at || now },
-        { user_id: targetUserId, currency: "USDT", address: ownerAddress, jetton_wallet_address: jettonAddress, created_at: usdtRow?.created_at || now },
+        { user_id: targetUserId, currency: "USDT", address: ownerAddress, jetton_wallet_address: canonicalJettonAddress, created_at: usdtRow?.created_at || now },
       ], { onConflict: "user_id,currency" });
       if (saveError) return reply({ error: "Bicycle initialization completed, but Supabase could not save the USDT registration: " + saveError.message }, 500);
 
       await logAction(admin, authData.user.id, "user_usdt_wallet_initialized", "profile", targetUserId, {
         owner_address: ownerAddress,
-        jetton_wallet_address: jettonAddress,
+        jetton_wallet_address: canonicalJettonAddress,
+        bicycle_derived_jetton_wallet: jettonAddress,
+        bicycle_derivation_matches_on_chain: onChainDeployed ? normalizeTonAddress(jettonAddress) === canonicalJettonNormalized : null,
         jetton_master: USDT_MASTER,
         on_chain_deployed: onChainDeployed,
-        registration_method: "bicycle_deterministic_jetton_derivation",
+        registration_method: onChainDeployed ? "toncenter_on_chain_verified_jetton_wallet" : "bicycle_deterministic_unverified",
       });
       return reply({
         success: true, action, user_id: targetUserId, owner_address: ownerAddress,
-        jetton_wallet_address: jettonAddress, usdt_registered: true,
+        jetton_wallet_address: canonicalJettonAddress, usdt_registered: true,
+        bicycle_derived_jetton_wallet: jettonAddress,
+        bicycle_derivation_matches_on_chain: onChainDeployed ? normalizeTonAddress(jettonAddress) === canonicalJettonNormalized : null,
         on_chain_deployed: onChainDeployed,
         wallet_status: onChainDeployed ? "deployed_verified" : "derived_not_deployed",
         message: onChainDeployed
-          ? "USDT Jetton wallet derived by Bicycle and matched against the deployed on-chain wallet."
-          : "USDT Jetton wallet derived by Bicycle and saved. It can be used before its first on-chain deployment.",
+          ? "Saved the deployed on-chain USDT Jetton wallet for this TON owner and USDT master. Bicycle derivation mismatch is recorded for backend reconciliation."
+          : "Saved Bicycle's deterministic USDT Jetton wallet as unverified because no deployed on-chain wallet exists yet.",
       });
     }
     if (action === "replace_user_deposit_address") {
@@ -638,10 +680,6 @@ Deno.serve(async (req: Request) => {
     if (action === "sweep_user_balance") {
       const userAddress = String(body.address || "").trim();
       const currency = String(body.currency || "").toUpperCase();
-      const sweepDestination = currency === "USDT" ? USDT_MAIN_JETTON_ADDRESS : "BICYCLE_MAIN_WALLET";
-      if (currency === "USDT" && !normalizeTonAddress(USDT_MAIN_JETTON_ADDRESS)) {
-        return reply({ error: "Configured USDT Jetton main-wallet destination is invalid." }, 503);
-      }
       const requestedAmount = body.amount === undefined || body.amount === null || body.amount === "" ? null : Number(body.amount);
       const queryId = String(body.query_id || crypto.randomUUID());
       const normalizedInputAddress = normalizeTonAddress(userAddress);
@@ -706,9 +744,19 @@ Deno.serve(async (req: Request) => {
       const amount = requestedAmount;
       if (!Number.isFinite(amount) || amount <= 0) return reply({ error: "No available " + currency + " balance to sweep", live_balance: liveBalance, locked_balance: lockedBalance, fee_reserve: feeReserve }, 400);
       if (amount > availableBalance) return reply({ error: "Requested sweep exceeds available balance", live_balance: liveBalance, locked_balance: lockedBalance, fee_reserve: feeReserve, available_balance: availableBalance, requested_amount: amount }, 400);
+
+      // USDT destination is separate from the TON main signer and only affects USDT sweeps.
+      let usdtMainJettonWalletAddress = "";
+      if (currency === "USDT") {
+        const { data: mainSetting, error: mainSettingError } = await admin.from("admin_runtime_settings")
+          .select("setting_value").eq("setting_key", "usdt_main_jetton_wallet_address").maybeSingle();
+        if (mainSettingError) return reply({ error: "Could not load USDT main Jetton wallet destination." }, 500);
+        usdtMainJettonWalletAddress = String(mainSetting?.setting_value || "").trim();
+        if (!normalizeTonAddress(usdtMainJettonWalletAddress)) return reply({ error: "USDT main Jetton wallet is not configured in Admin Control Center → Audit." }, 503);
+      }
       const { data: created, error: insertError } = await admin.from("bicycle_sweep_requests").insert({
         user_id: userId, requested_by: authData.user.id, request_origin: "admin", currency, amount, source_address: sourceAddress,
-        destination_address: sweepDestination, query_id: queryId, status: "processing",
+        destination_address: currency === "USDT" ? usdtMainJettonWalletAddress : "BICYCLE_MAIN_WALLET", query_id: queryId, status: "processing",
       }).select().single();
       if (insertError) {
         if (insertError.code === "23505") {
@@ -723,13 +771,18 @@ Deno.serve(async (req: Request) => {
         const sweepPath = currency === "USDT" ? "/v1/admin/usdt-sweep-to-main" : "/v1/admin/sweep-to-main";
         let bicycle: any;
         try {
-          bicycle = await bicycleFetch(sweepPath, { source_address: sourceAddress, currency, amount: bicycleAmount, ...(currency === "USDT" ? { destination_address: USDT_MAIN_JETTON_ADDRESS } : {}) });
+          bicycle = await bicycleFetch(sweepPath, currency === "USDT"
+            ? { source_address: sourceAddress, currency, amount: bicycleAmount, destination_jetton_wallet_address: usdtMainJettonWalletAddress }
+            : { source_address: sourceAddress, currency, amount: bicycleAmount });
         } catch (routeError) {
           // Older Bicycle processors expose the shared sweep route for both assets.
           // A definitive 404 means the dedicated USDT route did not execute; only then
           // fall back. Never retry after a timeout, 5xx, or any ambiguous response.
           if (currency === "USDT" && routeError instanceof BicycleHttpError && routeError.status === 404) {
-            bicycle = await bicycleFetch("/v1/admin/sweep-to-main", { source_address: sourceAddress, currency, amount: bicycleAmount, destination_address: USDT_MAIN_JETTON_ADDRESS });
+            bicycle = await bicycleFetch("/v1/admin/sweep-to-main", {
+              source_address: sourceAddress, currency, amount: bicycleAmount,
+              destination_jetton_wallet_address: usdtMainJettonWalletAddress,
+            });
           } else {
             throw routeError;
           }
@@ -741,14 +794,20 @@ Deno.serve(async (req: Request) => {
         )) {
           throw new Error(String(bicycle?.error || bicycle?.message || "USDT sweep broadcast was not explicitly acknowledged. No sweep success will be recorded."));
         }
-        const destination = currency === "USDT" ? USDT_MAIN_JETTON_ADDRESS : String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
+        const destination = currency === "USDT"
+          ? usdtMainJettonWalletAddress
+          : String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
         const recordedStatus = currency === "USDT" ? "broadcast" : "submitted";
         const { data: updated, error: updateError } = await admin.from("bicycle_sweep_requests").update({
           destination_address: destination, status: recordedStatus, bicycle_response: bicycle, error: null, updated_at: new Date().toISOString(),
         }).eq("id", created.id).select().single();
         if (updateError) throw updateError;
         try {
-          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, { currency, amount, query_id: queryId, status: "submitted", supplied_address: userAddress, source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null, destination_address: sweepDestination });
+          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, {
+            currency, amount, query_id: queryId, status: "submitted", supplied_address: userAddress,
+            source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
+            ...(currency === "USDT" ? { destination_jetton_wallet_address: usdtMainJettonWalletAddress } : {}),
+          });
         } catch (auditError) {
           console.error("Sweep was submitted but audit logging failed", auditError);
         }

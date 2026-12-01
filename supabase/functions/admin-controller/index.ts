@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const USDT_MAIN_JETTON_ADDRESS = "EQCn2BW05XvtFyfp20N_-yfqYtNg3HtxIgi2sY6Z_8EznvxM";
+
 const cors = {
   "Access-Control-Allow-Origin": "https://p2p-social.vercel.app",
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
@@ -636,6 +638,10 @@ Deno.serve(async (req: Request) => {
     if (action === "sweep_user_balance") {
       const userAddress = String(body.address || "").trim();
       const currency = String(body.currency || "").toUpperCase();
+      const sweepDestination = currency === "USDT" ? USDT_MAIN_JETTON_ADDRESS : "BICYCLE_MAIN_WALLET";
+      if (currency === "USDT" && !normalizeTonAddress(USDT_MAIN_JETTON_ADDRESS)) {
+        return reply({ error: "Configured USDT Jetton main-wallet destination is invalid." }, 503);
+      }
       const requestedAmount = body.amount === undefined || body.amount === null || body.amount === "" ? null : Number(body.amount);
       const queryId = String(body.query_id || crypto.randomUUID());
       const normalizedInputAddress = normalizeTonAddress(userAddress);
@@ -702,7 +708,7 @@ Deno.serve(async (req: Request) => {
       if (amount > availableBalance) return reply({ error: "Requested sweep exceeds available balance", live_balance: liveBalance, locked_balance: lockedBalance, fee_reserve: feeReserve, available_balance: availableBalance, requested_amount: amount }, 400);
       const { data: created, error: insertError } = await admin.from("bicycle_sweep_requests").insert({
         user_id: userId, requested_by: authData.user.id, request_origin: "admin", currency, amount, source_address: sourceAddress,
-        destination_address: "BICYCLE_MAIN_WALLET", query_id: queryId, status: "processing",
+        destination_address: sweepDestination, query_id: queryId, status: "processing",
       }).select().single();
       if (insertError) {
         if (insertError.code === "23505") {
@@ -717,13 +723,13 @@ Deno.serve(async (req: Request) => {
         const sweepPath = currency === "USDT" ? "/v1/admin/usdt-sweep-to-main" : "/v1/admin/sweep-to-main";
         let bicycle: any;
         try {
-          bicycle = await bicycleFetch(sweepPath, { source_address: sourceAddress, currency, amount: bicycleAmount });
+          bicycle = await bicycleFetch(sweepPath, { source_address: sourceAddress, currency, amount: bicycleAmount, ...(currency === "USDT" ? { destination_address: USDT_MAIN_JETTON_ADDRESS } : {}) });
         } catch (routeError) {
           // Older Bicycle processors expose the shared sweep route for both assets.
           // A definitive 404 means the dedicated USDT route did not execute; only then
           // fall back. Never retry after a timeout, 5xx, or any ambiguous response.
           if (currency === "USDT" && routeError instanceof BicycleHttpError && routeError.status === 404) {
-            bicycle = await bicycleFetch("/v1/admin/sweep-to-main", { source_address: sourceAddress, currency, amount: bicycleAmount });
+            bicycle = await bicycleFetch("/v1/admin/sweep-to-main", { source_address: sourceAddress, currency, amount: bicycleAmount, destination_address: USDT_MAIN_JETTON_ADDRESS });
           } else {
             throw routeError;
           }
@@ -735,14 +741,14 @@ Deno.serve(async (req: Request) => {
         )) {
           throw new Error(String(bicycle?.error || bicycle?.message || "USDT sweep broadcast was not explicitly acknowledged. No sweep success will be recorded."));
         }
-        const destination = String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
+        const destination = currency === "USDT" ? USDT_MAIN_JETTON_ADDRESS : String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
         const recordedStatus = currency === "USDT" ? "broadcast" : "submitted";
         const { data: updated, error: updateError } = await admin.from("bicycle_sweep_requests").update({
           destination_address: destination, status: recordedStatus, bicycle_response: bicycle, error: null, updated_at: new Date().toISOString(),
         }).eq("id", created.id).select().single();
         if (updateError) throw updateError;
         try {
-          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, { currency, amount, query_id: queryId, status: "submitted", supplied_address: userAddress, source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null });
+          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, { currency, amount, query_id: queryId, status: "submitted", supplied_address: userAddress, source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null, destination_address: sweepDestination });
         } catch (auditError) {
           console.error("Sweep was submitted but audit logging failed", auditError);
         }

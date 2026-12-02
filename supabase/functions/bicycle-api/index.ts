@@ -73,7 +73,7 @@ function broadcastAcknowledged(data:any):boolean{
  const confirmation=String(data.confirmation_status??"").toLowerCase();
  if(status==="failed"||status==="rejected"||status==="error"||
     status==="broadcast_unknown"||confirmation==="confirmation_unknown")return false;
- return data.success===true||
+ return data.success===true||data.submitted===true||
   String(data.broadcast??"").toLowerCase()==="true"||
   status==="broadcast"||confirmation==="broadcast_submitted";
 }

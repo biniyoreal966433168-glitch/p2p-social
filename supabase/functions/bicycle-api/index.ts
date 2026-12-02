@@ -1114,23 +1114,11 @@ if(action==="withdrawal"){
   }
 
   if(currency==="TON"&&(
-
-
    sweepResponse?.success===false||
-
-
    (confirmationUnknown&&submittedValue!=="true"&&sweepResponse?.broadcast!==true)
-
-
   )){
-
-
    throw new Error(bicycleMessage||"Bicycle TON sweep outcome is unknown or was not acknowledged; main-wallet payout withheld.");
-
-
   }
-
-
 
   if(confirmationUnknown){
 

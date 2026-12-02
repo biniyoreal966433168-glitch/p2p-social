@@ -56,6 +56,8 @@ function transactionHash(data:any):string|null{
  for(const candidate of candidates){
   const value=String(candidate??"").replace(/^0x/i,"").trim();
   if(/^[0-9a-f]{64}$/i.test(value))return value.toLowerCase();
+  // TON explorers and APIs may return the 256-bit transaction hash as base64url.
+  if(/^[A-Za-z0-9_-]{43,44}$/.test(value))return value.replace(/=+$/,"");
  }
  return null;
 }

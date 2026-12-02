@@ -64,6 +64,19 @@ function tonViewerUrl(data:any):string|null{
  return hash?"https://tonviewer.com/transaction/"+hash:null;
 }
 
+function broadcastAcknowledged(data:any):boolean{
+ if(!data||data.success===false)return false;
+ const submitted=String(data.submitted??"").toLowerCase()==="true";
+ const broadcast=String(data.broadcast??"").toLowerCase()==="true";
+ const status=String(data.status??"").toLowerCase();
+ const confirmation=String(data.confirmation_status??"").toLowerCase();
+ if(String(data.submitted??"").toLowerCase()==="unknown"||
+    confirmation==="confirmation_unknown"||status==="broadcast_unknown")return false;
+ return submitted||broadcast||status==="broadcast"||
+  confirmation==="broadcast_submitted"||transactionHash(data)!==null;
+}
+
+
  function json(data:unknown,status=200){
  return new Response(JSON.stringify(data),{
  status,
@@ -943,11 +956,8 @@ if(action==="sweep_to_main"){
  const bicycle=await bicycleFetch(currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main","POST",{
  source_address:sourceAddress,currency,amount:bicycleAmount
  });
- if(bicycle?.success!==true||bicycle?.submitted!==true||
-  (currency==="USDT"&&String(bicycle?.confirmation_status||"").toLowerCase()!=="broadcast_submitted")){
-  throw new Error(currency==="USDT"
-   ?"Bicycle did not explicitly acknowledge the USDT sweep broadcast"
-   :"Bicycle did not confirm that the sweep was broadcast");
+ if(!broadcastAcknowledged(bicycle)){
+  throw new Error("Bicycle did not acknowledge the "+currency+" sweep broadcast");
  }
  const destination=String(bicycle?.destination_address||bicycle?.destination||"BICYCLE_MAIN_WALLET");
  const txHash=transactionHash(bicycle);
@@ -1076,77 +1086,27 @@ if(action==="withdrawal"){
    sweepAttempted=true;
    let sweepResponse:any=null;
  let sweepHash:string|null=null;
- let sweepConfirmationUnknown=false;
  try{
   const formattedSweep=totalDebit.toFixed(decimals).replace(/\.?0+$/,"");
   const sweepEndpoint=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
   const sweepStarted=Date.now();
-  console.info("[withdrawal] source-to-main sweep request starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
+  console.info("[withdrawal] source-to-main broadcast starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
   sweepResponse=await bicycleFetch(sweepEndpoint,"POST",{
    source_address:sourceAddress,currency,amount:formattedSweep
   },currency==="USDT"?120_000:0);
-  console.info("[withdrawal] source-to-main sweep response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,success:sweepResponse?.success,submitted:sweepResponse?.submitted,confirmation_status:sweepResponse?.confirmation_status,transaction_hash:transactionHash(sweepResponse)});
-  const submittedValue=String(sweepResponse?.submitted??"").toLowerCase();
-  const confirmationValue=String(sweepResponse?.confirmation_status??"").toLowerCase();
-  const bicycleMessage=String(sweepResponse?.error||sweepResponse?.message||"").trim();
-  const confirmationUnknown=submittedValue==="unknown"||
-   confirmationValue==="confirmation_unknown"||
-   /not confirmed in a given deadline|may still be confirmed later/i.test(bicycleMessage);
-
-  // USDT requires its explicit broadcast-only acknowledgement. TON keeps
-   // compatibility with older confirmed/broadcast responses, but an unknown
-   // TON submission must never trigger the main-wallet payout.
-  if(currency==="USDT"&&(
-   confirmationUnknown||
-   sweepResponse?.success!==true||
-   sweepResponse?.submitted!==true||
-   confirmationValue!=="broadcast_submitted"
-  )){
-   const message=bicycleMessage||"Bicycle did not return an explicit USDT broadcast acknowledgement.";
-   await supabase.from("bicycle_sweep_requests").update({
-    status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
-   }).eq("id",sweepRow.id);
-   await supabase.from("bicycle_withdrawals").update({
-    sweep_query_id:sweepQueryId,status:"broadcast_unknown",error:message,updated_at:new Date().toISOString()
-   }).eq("id",withdrawal.id);
-   console.warn("[withdrawal] USDT sweep broadcast is not explicitly acknowledged; payout withheld",message,sweepResponse);
-   return;
-  }
-
-  if(currency==="TON"&&(
-   sweepResponse?.success===false||
-   (confirmationUnknown&&submittedValue!=="true"&&sweepResponse?.broadcast!==true)
-  )){
-   throw new Error(bicycleMessage||"Bicycle TON sweep outcome is unknown or was not acknowledged; main-wallet payout withheld.");
-  }
-
-  if(confirmationUnknown){
-
-
-   sweepConfirmationUnknown=true;
-   const message=bicycleMessage||"Bicycle did not return a confirmation before its deadline.";
-   await supabase.from("bicycle_sweep_requests").update({
-    status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
-   }).eq("id",sweepRow.id);
-   console.warn("[withdrawal] sweep confirmation unknown; continuing to submit payout as requested",message);
-  }
-  const sweepStatus=String(sweepResponse?.status||"").toLowerCase();
-   const sweepSubmitted=sweepResponse?.submitted===true||submittedValue==="true"||
-    sweepResponse?.broadcast===true||
-    ["broadcast","transaction_confirmed","confirmed","completed"].includes(sweepStatus)||
-    transactionHash(sweepResponse)!==null;
-  if(!sweepConfirmationUnknown&&(sweepResponse?.success===false||!sweepSubmitted)){
-   throw new Error(bicycleMessage||"Bicycle did not acknowledge the source-to-main sweep broadcast");
+  console.info("[withdrawal] source-to-main broadcast response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,submitted:sweepResponse?.submitted,broadcast:sweepResponse?.broadcast,transaction_hash:transactionHash(sweepResponse)});
+  if(!broadcastAcknowledged(sweepResponse)){
+   throw new Error(String(sweepResponse?.error||sweepResponse?.message||"Bicycle did not acknowledge the "+currency+" source-to-main broadcast"));
   }
   sweepHash=transactionHash(sweepResponse);
   const{error:updateSweepError}=await supabase.from("bicycle_sweep_requests").update({
-   status:sweepConfirmationUnknown?"unknown":"broadcast",bicycle_response:sweepResponse,error:sweepConfirmationUnknown?bicycleMessage:null,
+   status:"broadcast",bicycle_response:sweepResponse,error:null,
    destination_address:String(sweepResponse?.destination_address||sweepResponse?.destination||"BICYCLE_MAIN_WALLET"),
    updated_at:new Date().toISOString()
   }).eq("id",sweepRow.id);
   if(updateSweepError)throw updateSweepError;
   const{error:linkError}=await supabase.from("bicycle_withdrawals").update({
-   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:sweepConfirmationUnknown?"broadcast_unknown":"processing",
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"processing",
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
   if(linkError)throw linkError;
@@ -1154,17 +1114,17 @@ if(action==="withdrawal"){
   const message=String(sweepResponse?.error||sweepResponse?.message||
    (error instanceof Error?error.message:String(error)));
   await supabase.from("bicycle_sweep_requests").update({
-   status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
+   status:"broadcast_unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
   }).eq("id",sweepRow.id);
   await supabase.from("bicycle_withdrawals").update({
    sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast_unknown",error:message,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
-  console.error("[withdrawal] source-to-main sweep failed or is uncertain",message,sweepResponse);
+  console.error("[withdrawal] source-to-main broadcast failed or was not acknowledged",message,sweepResponse);
   return json({success:false,status:"broadcast_unknown",query_id:queryId,sweep_query_id:sweepQueryId,
-   sweep_status:"unknown",sweep_tx_hash:sweepHash,error:message,sweep_response:sweepResponse,
+   sweep_status:"broadcast_unknown",sweep_tx_hash:sweepHash,error:message,sweep_response:sweepResponse,
    admin_review_required:true,
-   message:"The sweep outcome is not confirmed. Check the transaction before retrying; no payout was submitted.",
+   message:"The source-to-main broadcast was not acknowledged. No payout was submitted.",
    sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null},202);
  }
 
@@ -1177,11 +1137,8 @@ if(action==="withdrawal"){
    query_id:queryId,currency,amount:currency==="TON"?rawAmount:numericAmount,destination,comment:"",binary_comment:""
   },currency==="USDT"?120_000:0);
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
-  const payoutSubmitted=payoutResponse?.submitted===true||payoutResponse?.broadcast===true||
-   ["broadcast","processing","completed","confirmed"].includes(String(payoutResponse?.status||"").toLowerCase())||
-   transactionHash(payoutResponse)!==null;
-  if(payoutResponse?.success===false||!payoutSubmitted){
-   throw new Error("Bicycle did not acknowledge the main-wallet payout broadcast");
+  if(!broadcastAcknowledged(payoutResponse)){
+   throw new Error("Bicycle did not acknowledge the main-wallet "+currency+" payout broadcast");
   }
  }catch(error){
   const message=error instanceof Error?error.message:String(error);
@@ -1197,9 +1154,7 @@ if(action==="withdrawal"){
 
  const finalHash=transactionHash(payoutResponse);
  const bicycleId=payoutResponse?.ID||payoutResponse?.id||null;
- const providerStatus=String(payoutResponse?.status||"").toLowerCase();
- const payoutStatus=["completed","confirmed"].includes(providerStatus)?"completed":"broadcast";
- const finalStatus=sweepConfirmationUnknown?"broadcast_partial":payoutStatus;
+ const finalStatus="broadcast";
  const{error:updateWithdrawalError}=await supabase.from("bicycle_withdrawals").update({
   bicycle_id:bicycleId,sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,
   final_tx_hash:finalHash,status:finalStatus,updated_at:new Date().toISOString()
@@ -1208,13 +1163,12 @@ if(action==="withdrawal"){
 
  return json({success:true,status:finalStatus,query_id:queryId,withdrawal_id:withdrawal.id,
   currency,amount:numericAmount,destination,fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,total_debit:totalDebit,
-  sweep:{query_id:sweepQueryId,status:sweepConfirmationUnknown?"unknown":"broadcast",transaction_hash:sweepHash,response:sweepResponse},
-  withdrawal:{status:finalStatus,transaction_hash:finalHash,response:payoutResponse},
+  sweep:{query_id:sweepQueryId,status:"broadcast",transaction_hash:sweepHash,response:sweepResponse},
+  withdrawal:{status:"broadcast",transaction_hash:finalHash,response:payoutResponse},
   sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:tonViewerUrl(sweepResponse),
   withdrawal_tonviewer_url:finalHash?"https://tonviewer.com/transaction/"+finalHash:tonViewerUrl(payoutResponse),
-  sweep_confirmation_unknown:sweepConfirmationUnknown,
-  confirmation:finalStatus==="completed"&&!sweepConfirmationUnknown?"provider_confirmed":"not_checked",
-  message:sweepConfirmationUnknown?"Payout was submitted without waiting for sweep confirmation. Sweep outcome remains unknown; verify both transactions later.":undefined});
+  confirmation:"not_checked",
+  message:"Both transactions were acknowledged as broadcast. Blockchain confirmation is not awaited."});
   }catch(error){
    const message=error instanceof Error?error.message:String(error);
    const status=sweepAttempted?"broadcast_unknown":"failed";

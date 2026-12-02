@@ -65,16 +65,26 @@ function tonViewerUrl(data:any):string|null{
 }
 
 function broadcastAcknowledged(data:any):boolean{
- if(!data||typeof data!=="object"||data.success===false||data.error)return false;
+ if(!data||typeof data!=="object")return false;
+ // The hash is the strongest returned broadcast evidence; submitted=true is not required.
+ if(transactionHash(data))return true;
+ if(data.success===false||data.error)return false;
  const status=String(data.status??"").toLowerCase();
  const confirmation=String(data.confirmation_status??"").toLowerCase();
- // A returned transaction hash is sufficient evidence; submitted=true is not required.
- if(transactionHash(data))return true;
  if(status==="failed"||status==="rejected"||status==="error"||
     status==="broadcast_unknown"||confirmation==="confirmation_unknown")return false;
  return data.success===true||
   String(data.broadcast??"").toLowerCase()==="true"||
   status==="broadcast"||confirmation==="broadcast_submitted";
+}
+function definitiveBroadcastFailure(error:any):boolean{
+ const response=error?.bicycleResponse;
+ if(response&&typeof response==="object"&&!transactionHash(response)){
+  const status=String(response.status??"").toLowerCase();
+  if(response.success===false||response.error||["failed","rejected","error"].includes(status))return true;
+ }
+ const httpStatus=Number(error?.status||0);
+ return httpStatus>=400&&httpStatus<500&&![408,409,425,429].includes(httpStatus);
 }
 function transactionStatus(data:any):"completed"|"broadcast"{
  // "completed" here means a transaction hash was returned, not blockchain confirmation.
@@ -969,15 +979,18 @@ if(action==="sweep_to_main"){
  }
  const destination=String(bicycle?.destination_address||bicycle?.destination||"BICYCLE_MAIN_WALLET");
  const txHash=transactionHash(bicycle);
+ const sweepStatus=transactionStatus(bicycle);
  const{data:updated,error:updateError}=await supabase.from("bicycle_sweep_requests").update({
-  destination_address:destination,status:"broadcast",bicycle_response:bicycle,error:null,updated_at:new Date().toISOString()
+  destination_address:destination,status:sweepStatus,bicycle_response:bicycle,error:transactionHash(bicycle)?null:uncertainBroadcastMessage(currency,"sweep"),updated_at:new Date().toISOString()
  }).eq("id",created.id).select().single();
  if(updateError)throw updateError;
  return json({...updated,status:transactionStatus(bicycle),transaction_hash:txHash,tonviewer_url:tonViewerUrl(bicycle),confirmation:"not_checked"});
  }catch(error){
  const message=error instanceof Error?error.message:String(error);
- await supabase.from("bicycle_sweep_requests").update({status:"broadcast",error:uncertainBroadcastMessage(currency,"sweep"),updated_at:new Date().toISOString()}).eq("id",created.id);
- return json({success:false,error:message,status:"broadcast",query_id:queryId,admin_review_required:true,},202);
+ const definite=definitiveBroadcastFailure(error);
+ const status=definite?"failed":"broadcast";
+ await supabase.from("bicycle_sweep_requests").update({status,error:definite?message:uncertainBroadcastMessage(currency,"sweep"),bicycle_response:(error as any)?.bicycleResponse??null,updated_at:new Date().toISOString()}).eq("id",created.id);
+ return json({success:false,error:message,status,query_id:queryId,admin_review_required:!definite},definite?502:202);
  }
 }
 
@@ -1104,7 +1117,9 @@ if(action==="withdrawal"){
   },currency==="USDT"?120_000:0);
   console.info("[withdrawal] source-to-main broadcast response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,submitted:sweepResponse?.submitted,broadcast:sweepResponse?.broadcast,transaction_hash:transactionHash(sweepResponse)});
   if(!broadcastAcknowledged(sweepResponse)){
-   throw new Error(String(sweepResponse?.error||sweepResponse?.message||"Bicycle did not acknowledge the "+currency+" source-to-main broadcast"));
+   const rejected=new Error(String(sweepResponse?.error||sweepResponse?.message||"Bicycle did not acknowledge the "+currency+" source-to-main broadcast"));
+   (rejected as any).bicycleResponse=sweepResponse;
+   throw rejected;
   }
   sweepHash=transactionHash(sweepResponse);
   const sweepStatus=transactionStatus(sweepResponse);
@@ -1121,20 +1136,23 @@ if(action==="withdrawal"){
   }).eq("id",withdrawal.id);
   if(linkError)throw linkError;
  }catch(error){
-  const message=uncertainBroadcastMessage(currency,"source-to-main");
+  const definite=definitiveBroadcastFailure(error);
+  const message=error instanceof Error?error.message:String(error);
+  const status=definite?"failed":"broadcast";
+  const recordedError=definite?message:uncertainBroadcastMessage(currency,"source-to-main");
   await supabase.from("bicycle_sweep_requests").update({
-   status:"broadcast",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
+   status,error:recordedError,bicycle_response:sweepResponse||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()
   }).eq("id",sweepRow.id);
   await supabase.from("bicycle_withdrawals").update({
-   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast",error:message,
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status,error:recordedError,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
-  console.error("[withdrawal] source-to-main outcome uncertain; chain inspection recommended before retry",message,sweepResponse);
-  return json({success:false,status:"broadcast",query_id:queryId,sweep_query_id:sweepQueryId,
-   sweep_status:"broadcast",sweep_tx_hash:sweepHash,error:message,sweep_response:sweepResponse,
-   admin_review_required:true,
-   message:"Sweep outcome is uncertain. No payout was submitted. A new request is not permanently blocked; inspect the chain first to avoid a duplicate transfer.",
-   sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null},202);
+  console.error("[withdrawal] source-to-main outcome",status,message,sweepResponse);
+  return json({success:false,status,query_id:queryId,sweep_query_id:sweepQueryId,
+   sweep_status:status,sweep_tx_hash:sweepHash,error:recordedError,sweep_response:sweepResponse,
+   admin_review_required:!definite,
+   message:definite?"The source-to-main sweep was rejected. No payout was submitted.":"Sweep outcome is uncertain. No payout was submitted. Inspect chain history before retrying; requests are not permanently blocked.",
+   sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null},definite?502:202);
  }
 
  // Only start the main-wallet payout after Bicycle acknowledges the source-to-main sweep.
@@ -1147,18 +1165,24 @@ if(action==="withdrawal"){
   },currency==="USDT"?120_000:0);
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
   if(!broadcastAcknowledged(payoutResponse)){
-   throw new Error("Bicycle did not acknowledge the main-wallet "+currency+" payout broadcast");
+   const rejected=new Error(String(payoutResponse?.error||payoutResponse?.message||"Bicycle did not acknowledge the main-wallet "+currency+" payout broadcast"));
+   (rejected as any).bicycleResponse=payoutResponse;
+   throw rejected;
   }
  }catch(error){
+  const definite=definitiveBroadcastFailure(error);
   const message=error instanceof Error?error.message:String(error);
+  const status=definite?"broadcast_partial":"broadcast";
+  const recordedError=definite?message:uncertainBroadcastMessage(currency,"payout");
   await supabase.from("bicycle_withdrawals").update({
-   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast",error:uncertainBroadcastMessage(currency,"payout"),
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status,error:recordedError,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
-  console.error("[withdrawal] payout outcome uncertain; inspect the chain before retry",message);
-  return json({success:false,status:"broadcast",query_id:queryId,sweep_query_id:sweepQueryId,
+  console.error("[withdrawal] payout outcome",status,message);
+  return json({success:false,status,query_id:queryId,sweep_query_id:sweepQueryId,
    sweep_tx_hash:sweepHash,sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null,
-   withdrawal_error:message,admin_review_required:true,},202);
+   withdrawal_error:recordedError,admin_review_required:true,
+   message:definite?"The main-wallet payout was rejected after the source sweep. Reconcile the completed sweep before taking another action.":"Payout outcome is uncertain. Inspect chain history before retrying; requests are not permanently blocked."},202);
  }
 
  const finalHash=transactionHash(payoutResponse);

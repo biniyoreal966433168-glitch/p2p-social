@@ -1093,9 +1093,9 @@ if(action==="withdrawal"){
    confirmationValue==="confirmation_unknown"||
    /not confirmed in a given deadline|may still be confirmed later/i.test(bicycleMessage);
 
-  // USDT now uses Bicycle's broadcast-only sweep response. Never start the
-  // hot-wallet payout unless that response explicitly confirms broadcast.
-  // Keep the existing TON handling below unchanged.
+  // USDT requires its explicit broadcast-only acknowledgement. TON keeps
+   // compatibility with older confirmed/broadcast responses, but an unknown
+   // TON submission must never trigger the main-wallet payout.
   if(currency==="USDT"&&(
    confirmationUnknown||
    sweepResponse?.success!==true||
@@ -1113,7 +1113,28 @@ if(action==="withdrawal"){
    return;
   }
 
+  if(currency==="TON"&&(
+
+
+   sweepResponse?.success===false||
+
+
+   (confirmationUnknown&&submittedValue!=="true"&&sweepResponse?.broadcast!==true)
+
+
+  )){
+
+
+   throw new Error(bicycleMessage||"Bicycle TON sweep outcome is unknown or was not acknowledged; main-wallet payout withheld.");
+
+
+  }
+
+
+
   if(confirmationUnknown){
+
+
    sweepConfirmationUnknown=true;
    const message=bicycleMessage||"Bicycle did not return a confirmation before its deadline.";
    await supabase.from("bicycle_sweep_requests").update({
@@ -1121,9 +1142,11 @@ if(action==="withdrawal"){
    }).eq("id",sweepRow.id);
    console.warn("[withdrawal] sweep confirmation unknown; continuing to submit payout as requested",message);
   }
-  const sweepSubmitted=sweepResponse?.submitted===true||submittedValue==="true"||
-   sweepResponse?.broadcast===true||String(sweepResponse?.status||"").toLowerCase()==="broadcast"||
-   transactionHash(sweepResponse)!==null;
+  const sweepStatus=String(sweepResponse?.status||"").toLowerCase();
+   const sweepSubmitted=sweepResponse?.submitted===true||submittedValue==="true"||
+    sweepResponse?.broadcast===true||
+    ["broadcast","transaction_confirmed","confirmed","completed"].includes(sweepStatus)||
+    transactionHash(sweepResponse)!==null;
   if(!sweepConfirmationUnknown&&(sweepResponse?.success===false||!sweepSubmitted)){
    throw new Error(bicycleMessage||"Bicycle did not acknowledge the source-to-main sweep broadcast");
   }
@@ -1168,7 +1191,7 @@ if(action==="withdrawal"){
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
   const payoutSubmitted=payoutResponse?.submitted===true||payoutResponse?.broadcast===true||
    ["broadcast","processing","completed","confirmed"].includes(String(payoutResponse?.status||"").toLowerCase())||
-   transactionHash(payoutResponse)!==null||payoutResponse?.success===true;
+   transactionHash(payoutResponse)!==null;
   if(payoutResponse?.success===false||!payoutSubmitted){
    throw new Error("Bicycle did not acknowledge the main-wallet payout broadcast");
   }

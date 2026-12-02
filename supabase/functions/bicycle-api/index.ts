@@ -81,7 +81,7 @@ function transactionStatus(data:any):"completed"|"broadcast"{
  return transactionHash(data)?"completed":"broadcast";
 }
 function uncertainBroadcastMessage(currency:string,stage:string){
- return currency+" "+stage+" response was uncertain or returned no transaction hash. Status is broadcast; inspect the chain before any retry.";
+ return currency+" "+stage+" response was uncertain or returned no transaction hash. Status is broadcast; inspect the chain before retrying to avoid a duplicate transfer.";
 }
 
 
@@ -973,11 +973,11 @@ if(action==="sweep_to_main"){
   destination_address:destination,status:"broadcast",bicycle_response:bicycle,error:null,updated_at:new Date().toISOString()
  }).eq("id",created.id).select().single();
  if(updateError)throw updateError;
- return json({...updated,status:"broadcast",transaction_hash:txHash,tonviewer_url:tonViewerUrl(bicycle),confirmation:"not_checked"});
+ return json({...updated,status:transactionStatus(bicycle),transaction_hash:txHash,tonviewer_url:tonViewerUrl(bicycle),confirmation:"not_checked"});
  }catch(error){
  const message=error instanceof Error?error.message:String(error);
  await supabase.from("bicycle_sweep_requests").update({status:"broadcast",error:uncertainBroadcastMessage(currency,"sweep"),updated_at:new Date().toISOString()}).eq("id",created.id);
- return json({success:false,error:message,status:"broadcast",query_id:queryId,admin_review_required:true,retry_blocked_until_chain_inspection:true},202);
+ return json({success:false,error:message,status:"broadcast",query_id:queryId,admin_review_required:true,},202);
  }
 }
 
@@ -1028,21 +1028,9 @@ if(action==="withdrawal"){
    sweep_query_id:existing.sweep_query_id||null,sweep_status:storedSweep?.status||null,
    sweep_error:storedSweep?.error||null,sweep_response:storedSweep?.bicycle_response||null,
    sweep_tx_hash:sweepHash,final_tx_hash:finalHash,
-   message:"This withdrawal already exists. Its transaction must be checked before any retry; no duplicate was submitted.",
+   message:"This query ID already exists. Check its saved transaction details before reusing this query ID.",
    sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null,
    withdrawal_tonviewer_url:finalHash?"https://tonviewer.com/transaction/"+finalHash:null},202);
- }
-
- // Prevent a new request from blindly repeating a transfer whose previous outcome has no hash.
- const{data:unresolved,error:unresolvedError}=await supabase.from("bicycle_withdrawals")
-  .select("id,query_id,status,sweep_tx_hash,final_tx_hash,updated_at")
-  .eq("user_id",userId).eq("currency",currency)
-  .in("status",["processing","broadcast","broadcast_unknown","broadcast_partial"])
-  .order("updated_at",{ascending:false}).limit(20);
- if(unresolvedError)throw unresolvedError;
- const unresolvedRow=(unresolved||[]).find((row:any)=>!String(row.final_tx_hash||"").trim());
- if(unresolvedRow){
-  return json({success:false,status:"broadcast",error:"A previous "+currency+" transaction has no final transaction hash. Inspect the chain and resolve that request before submitting another withdrawal.",blocked_query_id:unresolvedRow.query_id,retry_blocked_until_chain_inspection:true},409);
  }
 
  // Read the user's source wallet and protect P2P-locked funds plus TON sweep gas.
@@ -1141,11 +1129,11 @@ if(action==="withdrawal"){
    sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast",error:message,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
-  console.error("[withdrawal] source-to-main outcome uncertain; retry blocked pending chain inspection",message,sweepResponse);
+  console.error("[withdrawal] source-to-main outcome uncertain; chain inspection recommended before retry",message,sweepResponse);
   return json({success:false,status:"broadcast",query_id:queryId,sweep_query_id:sweepQueryId,
    sweep_status:"broadcast",sweep_tx_hash:sweepHash,error:message,sweep_response:sweepResponse,
-   admin_review_required:true,retry_blocked_until_chain_inspection:true,
-   message:"Sweep outcome is uncertain. No payout was submitted and no retry is allowed until chain inspection.",
+   admin_review_required:true,
+   message:"Sweep outcome is uncertain. No payout was submitted. A new request is not permanently blocked; inspect the chain first to avoid a duplicate transfer.",
    sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null},202);
  }
 
@@ -1167,10 +1155,10 @@ if(action==="withdrawal"){
    sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast",error:uncertainBroadcastMessage(currency,"payout"),
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
-  console.error("[withdrawal] payout outcome uncertain; do not retry before chain inspection",message);
+  console.error("[withdrawal] payout outcome uncertain; inspect the chain before retry",message);
   return json({success:false,status:"broadcast",query_id:queryId,sweep_query_id:sweepQueryId,
    sweep_tx_hash:sweepHash,sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:null,
-   withdrawal_error:message,admin_review_required:true,retry_blocked_until_chain_inspection:true},202);
+   withdrawal_error:message,admin_review_required:true,},202);
  }
 
  const finalHash=transactionHash(payoutResponse);
@@ -1184,12 +1172,12 @@ if(action==="withdrawal"){
 
  return json({success:true,status:finalStatus,query_id:queryId,withdrawal_id:withdrawal.id,
   currency,amount:numericAmount,destination,fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,total_debit:totalDebit,
-  sweep:{query_id:sweepQueryId,status:"broadcast",transaction_hash:sweepHash,response:sweepResponse},
-  withdrawal:{status:"broadcast",transaction_hash:finalHash,response:payoutResponse},
+  sweep:{query_id:sweepQueryId,status:transactionStatus(sweepResponse),transaction_hash:sweepHash,response:sweepResponse},
+  withdrawal:{status:finalStatus,transaction_hash:finalHash,response:payoutResponse},
   sweep_tonviewer_url:sweepHash?"https://tonviewer.com/transaction/"+sweepHash:tonViewerUrl(sweepResponse),
   withdrawal_tonviewer_url:finalHash?"https://tonviewer.com/transaction/"+finalHash:tonViewerUrl(payoutResponse),
   confirmation:"not_checked",
-  message:"Both transactions were acknowledged as broadcast. Blockchain confirmation is not awaited."});
+  message:"Both transaction requests were acknowledged. A returned hash is marked completed; without a hash the status remains broadcast. Blockchain confirmation is not awaited."});
   }catch(error){
    const message=error instanceof Error?error.message:String(error);
    const status=sweepAttempted?"broadcast":"failed";

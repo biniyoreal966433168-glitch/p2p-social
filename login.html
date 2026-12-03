@@ -804,6 +804,13 @@ async function recordSuccessfulLogin(){
   }
 }
 
+async function checkAuthAccess(action,email){
+  const {data,error}=await supabaseClient.functions.invoke("auth-access-gate",{body:{action,email}});
+  if(error)throw new Error("Access check unavailable. Please try again.");
+  if(!data?.allowed)throw new Error(data?.message||"Access is restricted by the administrator.");
+  return true;
+}
+
 /* =========================================
    LOGIN UI
 ========================================= */
@@ -1029,6 +1036,8 @@ loginForm.addEventListener(
 
     try{
 
+      await checkAuthAccess("login",email);
+
       const {
         data,
         error
@@ -1188,6 +1197,10 @@ googleButton.addEventListener(
 
 
     try{
+
+      const googleEmail=document.getElementById("email").value.trim().toLowerCase();
+      if(!googleEmail)throw new Error("Enter the email address linked to your Google account so access can be checked.");
+      await checkAuthAccess("login",googleEmail);
 
       const {
         error
@@ -1475,6 +1488,8 @@ async function checkExistingSession(){
 
     authProcessing = true;
 
+    try{await checkAuthAccess("login",data.session.user.email||"");}
+    catch(accessError){await supabaseClient.auth.signOut();authProcessing=false;showMessage(accessError.message,"error");return;}
 
     const needsMFA =
       await checkMFA();

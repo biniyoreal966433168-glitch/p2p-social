@@ -845,6 +845,16 @@ const message =
   );
 
 
+async function checkRegistrationAccess(email){
+  const {data,error}=await supabaseClient.functions.invoke("auth-access-gate",{body:{action:"registration",email}});
+  if(error)throw new Error("Registration access check unavailable. Please try again.");
+  if(!data?.allowed)throw new Error(data?.message||"Registration is restricted by the administrator.");
+}
+async function recordRegistrationCreated(email){
+  const {error}=await supabaseClient.functions.invoke("auth-access-gate",{body:{action:"registration_created",email}});
+  if(error)console.warn("Registration activity was not recorded:",error.message);
+}
+
 /* ===============================
    MESSAGE
 ================================ */
@@ -1003,6 +1013,10 @@ googleButton.addEventListener(
 
 
     try{
+
+      const googleEmail=document.getElementById("email").value.trim().toLowerCase();
+      if(!googleEmail)throw new Error("Enter the email address linked to your Google account so registration access can be checked.");
+      await checkRegistrationAccess(googleEmail);
 
       const {
         data,
@@ -1217,6 +1231,8 @@ registerForm.addEventListener(
 
     try{
 
+      await checkRegistrationAccess(email);
+
       /* =========================
          SUPABASE AUTH SIGN UP
       ========================= */
@@ -1273,6 +1289,8 @@ registerForm.addEventListener(
 
       }
 
+
+      await recordRegistrationCreated(email);
 
       /* =========================
          NEVER OPEN WALLET HERE

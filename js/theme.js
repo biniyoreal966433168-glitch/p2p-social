@@ -5,11 +5,39 @@
     body.night-mode :is(header,main,section,article,aside,nav,footer,.card,.container,.modal,.modal-content,.box,.panel,.form-container,.auth-container,.message-list,.chat-container,.order-card,.market-card,.profile-card,.settings-card,.content,.wrapper,.chat-list,.sidebar,.settings-item,.modal-box,.history-box,.order-box,.create-box,.post-card,.feedback-summary,.feedback-item){background-color:#1f2937!important;color:#e5e7eb!important}
     body.night-mode :is(input,select,textarea){background-color:#273449!important;color:#f3f4f6!important;border-color:#4b5563!important;color-scheme:dark}
     body.night-mode :is(.muted,.subtitle,.description,.hint,.text-muted){color:#cbd5e1!important}
-    #p2p-global-theme-toggle{position:fixed;right:12px;bottom:78px;top:auto;z-index:2100;width:44px;height:44px;display:grid;place-items:center;border:1px solid #087f73;border-radius:50%;background:#087f73;color:#fff;font:24px/1 system-ui,sans-serif;padding:0;box-shadow:0 2px 10px #0002;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-    body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-color:#4f8e87}
-
+    .p2p-theme-logo{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   `;
-  function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}const b=document.getElementById("p2p-global-theme-toggle");if(b){b.textContent=night?"☀️":"🌙";b.setAttribute("aria-label",night?"Day theme active. Double-tap to switch to day mode.":"Night theme active. Double-tap to switch to night mode.")}}
-  function init(){if(!document.getElementById("p2p-global-theme-css")){const style=document.createElement("style");style.id="p2p-global-theme-css";style.textContent=css;document.head.appendChild(style)}try{if(localStorage.getItem(KEY)==="night")document.body.classList.add("night-mode")}catch{}if(!document.getElementById("p2p-global-theme-toggle")){const b=document.createElement("button");b.id="p2p-global-theme-toggle";b.type="button";let lastTap=0;b.addEventListener("click",e=>{e.preventDefault();const now=Date.now();if(now-lastTap>420){lastTap=now;return}lastTap=0;apply(document.body.classList.contains("night-mode")?"day":"night")});b.textContent=document.body.classList.contains("night-mode")?"☀️":"🌙";b.setAttribute("aria-label",document.body.classList.contains("night-mode")?"Day theme active. Double-tap to switch to day mode.":"Night theme active. Double-tap to switch to night mode.");b.title="Double-tap to switch theme";document.body.appendChild(b)}window.p2pSetTheme=apply;window.p2pToggleTheme=()=>apply(document.body.classList.contains("night-mode")?"day":"night")}
+  function apply(mode){
+    const night=mode==="night";
+    document.body.classList.toggle("night-mode",night);
+    try{localStorage.setItem(KEY,night?"night":"day")}catch{}
+  }
+  function init(){
+    if(!document.getElementById("p2p-global-theme-css")){
+      const style=document.createElement("style");
+      style.id="p2p-global-theme-css";
+      style.textContent=css;
+      document.head.appendChild(style);
+    }
+    try{if(localStorage.getItem(KEY)==="night")document.body.classList.add("night-mode")}catch{}
+    // Remove the old floating moon/sun switch. The P2P Social logo is now the theme control.
+    document.getElementById("p2p-global-theme-toggle")?.remove();
+    let lastTap=0;
+    document.addEventListener("click",event=>{
+      const logo=event.target.closest(".logo, .auth-logo, img[alt='P2P Social Logo'], .brand-logo");
+      if(!logo)return;
+      const now=Date.now();
+      if(now-lastTap>450){lastTap=now;return}
+      lastTap=0;
+      event.preventDefault();
+      apply(document.body.classList.contains("night-mode")?"day":"night");
+    },true);
+    document.querySelectorAll(".logo, .auth-logo, img[alt='P2P Social Logo'], .brand-logo").forEach(logo=>{
+      logo.classList.add("p2p-theme-logo");
+      logo.title="Double-tap the P2P Social logo to change theme";
+    });
+    window.p2pSetTheme=apply;
+    window.p2pToggleTheme=()=>apply(document.body.classList.contains("night-mode")?"day":"night");
+  }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

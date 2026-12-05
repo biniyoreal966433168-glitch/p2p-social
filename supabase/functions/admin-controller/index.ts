@@ -369,9 +369,13 @@ Deno.serve(async (req: Request) => {
       const normalizedSavedTon = savedTon ? normalizeTonAddress(savedTon) : null;
       const normalizedSavedUsdt = savedUsdt ? normalizeTonAddress(savedUsdt) : null;
 
-      if (savedTon && savedUsdt &&
-          (!normalizedSavedTon || !normalizedSavedUsdt || normalizedSavedTon !== normalizedSavedUsdt)) {
-        return reply({ error: "TON and USDT owner records do not match or one is invalid. Resolve the address conflict before initialization; no records were changed." }, 409);
+      if (savedTon && savedUsdt) {
+        const bothValidAndDifferent = !!normalizedSavedTon && !!normalizedSavedUsdt && normalizedSavedTon !== normalizedSavedUsdt;
+        const onlyOneValid = (!!normalizedSavedTon && !normalizedSavedUsdt) || (!normalizedSavedTon && !!normalizedSavedUsdt);
+        const bothInvalidAndDifferent = !normalizedSavedTon && !normalizedSavedUsdt && savedTon !== savedUsdt;
+        if (bothValidAndDifferent || onlyOneValid || bothInvalidAndDifferent) {
+          return reply({ error: "TON and USDT owner records conflict. Resolve the address mismatch before initialization; no records were changed." }, 409);
+        }
       }
 
       let repairedInvalidAddress = false;

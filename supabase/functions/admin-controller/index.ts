@@ -783,6 +783,9 @@ Deno.serve(async (req: Request) => {
       const sourceJettonAddress = currency === "USDT"
         ? (jettonMatches.length ? userAddress : String(registeredUsdtRow?.jetton_wallet_address || ""))
         : "";
+      if (currency === "USDT" && !normalizeTonAddress(sourceJettonAddress)) {
+        return reply({ error: "A valid registered USDT Jetton wallet is required for this TON owner. No sweep was submitted." }, 409);
+      }
       const linkedUserIds = Array.from(new Set((registeredWallets || [])
         .filter((item: any) => normalizeTonAddress(String(item.address || "")) === normalizedSourceAddress)
         .map((item: any) => String(item.user_id || "").trim())
@@ -836,17 +839,20 @@ Deno.serve(async (req: Request) => {
         const sweepPath = currency === "USDT" ? "/v1/admin/usdt-sweep-to-main" : "/v1/admin/sweep-to-main";
         let bicycle: any;
         try {
-          bicycle = await bicycleFetch(sweepPath, currency === "USDT"
-            ? { source_address: sourceAddress, currency, amount: bicycleAmount, destination_jetton_wallet_address: usdtMainJettonWalletAddress }
-            : { source_address: sourceAddress, currency, amount: bicycleAmount });
+          // Bicycle's USDT sweep endpoint expects the source Jetton wallet contract,
+          // not the TON owner. The destination is derived from Bicycle's main-wallet config.
+          const bicycleSourceAddress = currency === "USDT" ? sourceJettonAddress : sourceAddress;
+          bicycle = await bicycleFetch(sweepPath, {
+            source_address: bicycleSourceAddress, currency, amount: bicycleAmount,
+          });
         } catch (routeError) {
           // Older Bicycle processors expose the shared sweep route for both assets.
           // A definitive 404 means the dedicated USDT route did not execute; only then
           // fall back. Never retry after a timeout, 5xx, or any ambiguous response.
           if (currency === "USDT" && routeError instanceof BicycleHttpError && routeError.status === 404) {
+            const bicycleSourceAddress = currency === "USDT" ? sourceJettonAddress : sourceAddress;
             bicycle = await bicycleFetch("/v1/admin/sweep-to-main", {
-              source_address: sourceAddress, currency, amount: bicycleAmount,
-              destination_jetton_wallet_address: usdtMainJettonWalletAddress,
+              source_address: bicycleSourceAddress, currency, amount: bicycleAmount,
             });
           } else {
             throw routeError;
@@ -854,8 +860,7 @@ Deno.serve(async (req: Request) => {
         }
         if (currency === "USDT" && (
           bicycle?.success !== true ||
-          bicycle?.submitted !== true ||
-          String(bicycle?.confirmation_status || "").toLowerCase() !== "broadcast_submitted"
+          String(bicycle?.confirmation_status || "").toLowerCase() !== "broadcast"
         )) {
           throw new Error(String(bicycle?.error || bicycle?.message || "USDT sweep broadcast was not explicitly acknowledged. No sweep success will be recorded."));
         }
@@ -869,14 +874,14 @@ Deno.serve(async (req: Request) => {
         if (updateError) throw updateError;
         try {
           await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, {
-            currency, amount, query_id: queryId, status: "submitted", supplied_address: userAddress,
+            currency, amount, query_id: queryId, status: recordedStatus, supplied_address: userAddress,
             source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
             ...(currency === "USDT" ? { destination_jetton_wallet_address: usdtMainJettonWalletAddress } : {}),
           });
         } catch (auditError) {
           console.error("Sweep was submitted but audit logging failed", auditError);
         }
-        return reply({ ...updated, source_jetton_wallet: sourceJettonAddress || null, live_balance: liveBalance, locked_balance: lockedBalance, available_balance: availableBalance }, 202);
+        return reply({ ...updated, source_jetton_wallet: sourceJettonAddress || null, source_owner_address: sourceAddress, live_balance: liveBalance, locked_balance: lockedBalance, available_balance: availableBalance }, 202);
       } catch (error) {
         const rawMessage = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;

@@ -781,10 +781,16 @@ Deno.serve(async (req: Request) => {
       const registeredUsdtRow = currency === "USDT" ? (registeredWallets || []).find((item: any) =>
         String(item.currency || "").toUpperCase() === "USDT" && normalizeTonAddress(String(item.address || "")) === normalizedSourceAddress
       ) : null;
-      const sourceJettonAddress = currency === "USDT"
+      const sourceJettonAddressInput = currency === "USDT"
         ? (jettonMatches.length ? userAddress : String(registeredUsdtRow?.jetton_wallet_address || ""))
         : "";
-      if (currency === "USDT" && !normalizeTonAddress(sourceJettonAddress)) {
+      // Bicycle's USDT sweep handler parses raw TON account addresses (workchain:hex).
+      // Normalize the registered friendly address before sending it; do not normalize
+      // or substitute the TON owner address as the Jetton wallet.
+      const sourceJettonAddress = currency === "USDT"
+        ? (normalizeTonAddress(sourceJettonAddressInput) || "")
+        : "";
+      if (currency === "USDT" && !sourceJettonAddress) {
         return reply({ error: "A valid registered USDT Jetton wallet is required for this TON owner. No sweep was submitted." }, 409);
       }
       const linkedUserIds = Array.from(new Set((registeredWallets || [])

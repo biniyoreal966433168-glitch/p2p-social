@@ -848,10 +848,10 @@ function getLevel(s){return s>=4?2:s>=2?1:0}
 function levelClass(l){return"level"+Math.min(10,Math.max(0,l))}
 async function onlineNow(){let p=currentProfile||{};if(p.show_online_status===false)return false;let d=p.last_seen_at||p.last_seen||p.last_active||p.online_at;return d?Date.now()-new Date(d).getTime()<=60000:false}
 async function renderUserBadges(){
- const p=currentProfile||{},merchant=!!(p.merchant===true||p.is_merchant===true||String(p.role||"").toLowerCase()==="merchant"),spending=await loadFeeSpending(),level=getLevel(spending);
+ const p=currentProfile||{},merchant=!!(p.merchant===true||p.is_merchant===true||String(p.role||"").toLowerCase()==="merchant"),merchantVerified=p.merchant_verified===true||String(p.merchant_verification_status||"").toLowerCase()==="verified",spending=await loadFeeSpending(),level=getLevel(spending);
  let eligibility={};
  try{const r=await supabaseClient.rpc("get_profile_badge_eligibility",{p_user_id:currentSession.user.id});if(!r.error){const d=Array.isArray(r.data)?r.data[0]:r.data;eligibility=d||{}}else console.error("Could not load profile badge eligibility:",r.error.message)}catch(e){console.error("Could not load profile badge eligibility:",e)}
- const b=[["◇ Level: "+level,level>0,levelClass(level),"level"],["■ Basic",true,"basic","upper"],["■ Verified",verified(p),"verified","upper"],["■ Merchant",merchant,"merchant","upper"]];
+ const b=[["◇ Level: "+level,level>0,levelClass(level),"level"],["■ Basic",true,"basic","upper"],["■ Verified",verified(p),"verified","upper"],[merchantVerified?"■ Merchant Verified":"■ Merchant",merchant||merchantVerified,"merchant","upper"]];
  const ranked=[["♡ Famous",eligibility.famous,"famous"],["◆ Rich",eligibility.rich,"rich"],["♟ Pro Trader",eligibility.pro_trader,"pro-trader"],["● Active",eligibility.active,"active"],["◷ Old",eligibility.old,"old"]];
  const firstRow=b,secondRow=ranked.filter(x=>x[1]).map(x=>[x[0],true,x[2],"lower"]);
  const renderRow=items=>items.map(x=>{const verifyType=x[2]==="verified"?"identity":x[2]==="merchant"?"merchant":"";return `<span class="badge ${x[1]?"on":""} ${x[2]} ${x[3]||""}" ${verifyType?`data-verification-type="${verifyType}" role="button" tabindex="0" title="Open ${verifyType} verification"`:""}>${x[0]}</span>`}).join("");

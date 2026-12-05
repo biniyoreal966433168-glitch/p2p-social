@@ -30,6 +30,7 @@ alter table public.profiles
   add column if not exists merchant_verified boolean not null default false;
 
 alter table public.verification_submissions enable row level security;
+grant select, insert on public.verification_submissions to authenticated;
 drop policy if exists verification_submissions_insert_own on public.verification_submissions;
 create policy verification_submissions_insert_own on public.verification_submissions
 for insert to authenticated with check (auth.uid() = user_id and status = 'pending' and reviewed_by is null);

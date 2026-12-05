@@ -377,10 +377,15 @@ Deno.serve(async (req: Request) => {
       let repairedInvalidAddress = false;
       if (!normalizeTonAddress(ownerAddress)) {
         // Reuse Bicycle's existing address if available; never force-replace a valid wallet.
-        const createdTon = await bicycleFetch("/v1/address/new", { user_id: targetUserId, currency: "TON" });
-        const bicycleOwner = String(createdTon?.address || createdTon?.deposit_address || createdTon?.wallet_address || "").trim();
+        let createdTon = await bicycleFetch("/v1/address/new", { user_id: targetUserId, currency: "TON" });
+        let bicycleOwner = String(createdTon?.address || createdTon?.deposit_address || createdTon?.wallet_address || "").trim();
         if (!normalizeTonAddress(bicycleOwner)) {
-          return reply({ error: "The saved owner address is invalid and Bicycle did not return a valid replacement. No database records were changed." }, 502);
+          // The saved value is malformed, so it cannot be a valid TON account. Only now allow a forced regeneration.
+          createdTon = await bicycleFetch("/v1/address/new", { user_id: targetUserId, currency: "TON", force_new: true });
+          bicycleOwner = String(createdTon?.address || createdTon?.deposit_address || createdTon?.wallet_address || "").trim();
+        }
+        if (!normalizeTonAddress(bicycleOwner)) {
+          return reply({ error: "The saved owner address is invalid and Bicycle could not generate a valid replacement. No database records were changed." }, 502);
         }
         ownerAddress = bicycleOwner;
         repairedInvalidAddress = true;

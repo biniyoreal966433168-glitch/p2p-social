@@ -45,6 +45,13 @@
  </div>
  <div class="muted" style="margin-top:7px">Each country is capped at 500 active simulations. Amounts are generated uniquely within your minimum/maximum range for the selected asset. Payment methods are assigned from the list above.</div>
  <div id="simTraderNotice" class="notice" aria-live="polite"></div>
+ <div id="simProfileModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="simProfileTitle" style="display:none">
+  <div class="modal-content" style="max-width:440px">
+   <div class="panelhead"><h2 id="simProfileTitle">Simulated profile</h2><button class="btn" type="button" id="closeSimProfile">Close</button></div>
+   <div id="simProfileDetails" class="muted" style="line-height:1.8;margin-top:10px"></div>
+   <div class="notice show" style="margin-top:12px">SIMULATED PROFILE · NOT ELIGIBLE · LOCKED · No account, chat, payment or trade is available.</div>
+  </div>
+ </div>
 </div>
 <div class="panel">
  <div class="panelhead"><h2>Simulation removal controls</h2><span class="tag">Audit history retained</span></div>
@@ -943,9 +950,10 @@ async function loadSimulatedTraders(){
   if([...removeScope.options].some(o=>o.value===previous))removeScope.value=previous;
  }
  const rows=body.traders||[];
+ window.__simTraderRows=rows;
  $("simTraderRows").innerHTML=rows.length?rows.map(t=>{
   const country=t.p2p_payment_countries||{};
-  return '<tr><td>'+esc(country.country_name||"—")+'</td><td class="user">'+esc(t.display_label)+'</td><td>'+num(t.amount,2)+' '+esc(t.asset)+'</td><td>'+num(t.min_amount,2)+' – '+num(t.max_amount,2)+'</td><td>'+esc(t.payment_method||"—")+'</td><td>'+esc(t.availability_time||"—")+'</td><td><span class="pill warn">Not Eligible</span></td><td><span class="pill bad">Locked</span></td><td>'+esc(dt(t.created_at))+'</td><td><button class="btn danger" type="button" data-remove-sim="'+esc(t.id)+'">Remove</button></td></tr>';
+  return '<tr><td>'+esc(country.country_name||"—")+'</td><td class="user">'+esc(t.display_label)+'</td><td>'+num(t.amount,2)+' '+esc(t.asset)+'</td><td>'+num(t.min_amount,2)+' – '+num(t.max_amount,2)+'</td><td>'+esc(t.payment_method||"—")+'</td><td>'+esc(t.availability_time||"—")+'</td><td><span class="pill warn">Not Eligible</span></td><td><span class="pill bad">Locked</span></td><td>'+esc(dt(t.created_at))+'</td><td><button class="btn" type="button" data-view-sim="'+esc(t.id)+'">View</button> <button class="btn danger" type="button" data-remove-sim="'+esc(t.id)+'">Remove</button></td></tr>';
  }).join(""):'<tr><td colspan="10" class="empty">No simulated profiles yet.</td></tr>';
 }
 $("refreshSimTraders")?.addEventListener("click",async()=>{try{await loadSimulatedTraders();simNotice("Countries and active simulations loaded.");}catch(e){simNotice(e.message,true);}});
@@ -971,7 +979,20 @@ async function removeSimBatch(mode){
 }
 $("removeHalfSimTraders")?.addEventListener("click",()=>removeSimBatch("half"));
 $("removeAllSimTraders")?.addEventListener("click",()=>removeSimBatch("all"));
+$("closeSimProfile")?.addEventListener("click",()=>{$("simProfileModal").style.display="none";});
 $("simTraderRows")?.addEventListener("click",async event=>{
+ const view=event.target.closest("[data-view-sim]");
+ if(view){
+  const id=view.dataset.viewSim;
+  const row=(window.__simTraderRows||[]).find(x=>String(x.id)===String(id));
+  if(row){
+   const c=row.p2p_payment_countries||{};
+   $("simProfileTitle").textContent=row.display_label||"Simulated profile";
+   $("simProfileDetails").innerHTML='<strong>Country:</strong> '+esc(c.country_name||"—")+'<br><strong>Asset:</strong> '+esc(row.asset)+'<br><strong>Listing amount:</strong> '+num(row.amount,2)+' '+esc(row.asset)+'<br><strong>Minimum:</strong> '+num(row.min_amount,2)+'<br><strong>Maximum:</strong> '+num(row.max_amount,2)+'<br><strong>Payment method:</strong> '+esc(row.payment_method||"—")+'<br><strong>Availability:</strong> '+esc(row.availability_time||"—")+'<br><strong>Status:</strong> Not eligible · Profile locked';
+   $("simProfileModal").style.display="flex";
+  }
+  return;
+ }
  const button=event.target.closest("[data-remove-sim]");if(!button)return;
  if(!confirm("Remove this simulated profile? Real users and real P2P orders will not be changed."))return;
  button.disabled=true;

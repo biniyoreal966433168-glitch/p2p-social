@@ -364,21 +364,29 @@ Deno.serve(async (req: Request) => {
       const tonRow = (currentRows || []).find((row: any) => String(row.currency || "").toUpperCase() === "TON");
       const usdtRow = (currentRows || []).find((row: any) => String(row.currency || "").toUpperCase() === "USDT");
       let ownerAddress = String(tonRow?.address || usdtRow?.address || "").trim();
+      const savedTon = String(tonRow?.address || "").trim();
+      const savedUsdt = String(usdtRow?.address || "").trim();
+      const normalizedSavedTon = savedTon ? normalizeTonAddress(savedTon) : null;
+      const normalizedSavedUsdt = savedUsdt ? normalizeTonAddress(savedUsdt) : null;
 
-      if (tonRow?.address && usdtRow?.address &&
-          normalizeTonAddress(String(tonRow.address)) !== normalizeTonAddress(String(usdtRow.address))) {
-        return reply({ error: "TON and USDT owner records do not match. Resolve the mismatch before initializing USDT." }, 409);
+      if (savedTon && savedUsdt &&
+          (!normalizedSavedTon || !normalizedSavedUsdt || normalizedSavedTon !== normalizedSavedUsdt)) {
+        return reply({ error: "TON and USDT owner records do not match or one is invalid. Resolve the address conflict before initialization; no records were changed." }, 409);
       }
 
-      if (!ownerAddress) {
+      let repairedInvalidAddress = false;
+      if (!normalizeTonAddress(ownerAddress)) {
+        // Reuse Bicycle's existing address if available; never force-replace a valid wallet.
         const createdTon = await bicycleFetch("/v1/address/new", { user_id: targetUserId, currency: "TON" });
-        ownerAddress = String(createdTon?.address || createdTon?.deposit_address || createdTon?.wallet_address || "").trim();
-        if (!normalizeTonAddress(ownerAddress)) {
-          return reply({ error: "Bicycle did not return a valid TON owner address. USDT was not initialized." }, 502);
+        const bicycleOwner = String(createdTon?.address || createdTon?.deposit_address || createdTon?.wallet_address || "").trim();
+        if (!normalizeTonAddress(bicycleOwner)) {
+          return reply({ error: "The saved owner address is invalid and Bicycle did not return a valid replacement. No database records were changed." }, 502);
         }
+        ownerAddress = bicycleOwner;
+        repairedInvalidAddress = true;
       }
       const normalizedOwner = normalizeTonAddress(ownerAddress);
-      if (!normalizedOwner) return reply({ error: "The saved TON owner address is invalid." }, 409);
+      if (!normalizedOwner) return reply({ error: "A valid TON owner address could not be established." }, 409);
 
       // Bicycle derives the deterministic USDT Jetton wallet before the first token transfer.
       // TON Center may not list that wallet until it is deployed, so it is only a cross-check.
@@ -447,6 +455,8 @@ Deno.serve(async (req: Request) => {
 
       await logAction(admin, authData.user.id, "user_usdt_wallet_initialized", "profile", targetUserId, {
         owner_address: ownerAddress,
+        address_repaired: repairedInvalidAddress,
+        previous_invalid_owner_address: repairedInvalidAddress ? (savedTon || savedUsdt || null) : null,
         jetton_wallet_address: canonicalJettonAddress,
         bicycle_derived_jetton_wallet: jettonAddress,
         bicycle_derivation_matches_on_chain: onChainDeployed ? normalizeTonAddress(jettonAddress) === canonicalJettonNormalized : null,
@@ -456,6 +466,8 @@ Deno.serve(async (req: Request) => {
       });
       return reply({
         success: true, action, user_id: targetUserId, owner_address: ownerAddress,
+        address_repaired: repairedInvalidAddress,
+        previous_invalid_owner_address: repairedInvalidAddress ? (savedTon || savedUsdt || null) : null,
         jetton_wallet_address: canonicalJettonAddress, usdt_registered: true,
         bicycle_derived_jetton_wallet: jettonAddress,
         bicycle_derivation_matches_on_chain: onChainDeployed ? normalizeTonAddress(jettonAddress) === canonicalJettonNormalized : null,

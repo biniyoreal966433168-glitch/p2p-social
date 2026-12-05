@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#087f73">
+<title>Verified Badge · P2P Social</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f8;color:#17252b;font:14px Arial,sans-serif}.top{background:linear-gradient(135deg,#064e46,#087f73);color:#fff;padding:17px max(18px,calc((100% - 680px)/2));font-weight:800;letter-spacing:.5px}.wrap{max-width:680px;margin:28px auto;padding:0 14px 40px}.card{background:#fff;border:1px solid #e2e9e9;border-radius:18px;padding:24px;box-shadow:0 8px 28px #0a3b3410}.mark{width:62px;height:62px;border-radius:18px;background:#e7f8f1;color:#087f73;display:grid;place-items:center;font-size:30px;font-weight:800}.mark.merchant{background:#edf2ff;color:#3459a6}h1{font-size:23px;margin:18px 0 8px}.muted{color:#718087;font-size:13px;line-height:1.65}.status{margin-top:18px;padding:13px;border-radius:11px;background:#f1f5f5;color:#52616a;font-size:13px;line-height:1.5}.status.ok{background:#eaf7f3;color:#075e54}.status.warn{background:#fff5df;color:#8a5b00}.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.links a{display:inline-block;text-decoration:none;border-radius:10px;padding:12px 16px;font-weight:700;background:#087f73;color:#fff}.links a.secondary{background:#edf7f5;color:#087f73}footer{margin-top:18px;color:#8a969b;font-size:11px;line-height:1.5}
+</style></head>
+<body><header class="top">P2P SOCIAL</header><main class="wrap"><section class="card">
+<div class="mark " aria-hidden="true">✓</div>
+<h1>Identity Verified</h1><p class="muted">The Verified badge confirms that the account’s identity information was submitted and approved through P2P Social’s administrator review process.</p>
+<div id="status" class="status" role="status" aria-live="polite">Checking your account status…</div>
+<div class="links"><a href="profile.html">Back to Profile</a><a class="secondary" href="index.html">Home</a></div>
+<footer>Badge information is provided by P2P Social. Verification indicates that the submitted information was reviewed and approved; it does not guarantee a trade, payment, or user’s conduct.</footer>
+</section></main>
+<script>
+const sb=supabase.createClient("https://mbsvuwrgigqfporxwpfr.supabase.co","sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa");
+(async()=>{const el=document.getElementById("status");try{const {data,error}=await sb.auth.getSession();if(error)throw error;if(!data.session){el.textContent="Sign in to check the verification status linked to your account.";el.className="status warn";return}const {data:profile,error:profileError}=await sb.from("profiles").select("verification_status").eq("id",data.session.user.id).maybeSingle();if(profileError)throw profileError;const state=String(profile?.verification_status||"unverified").toLowerCase();if(["verified","approved"].includes(state)){el.textContent="Your identity verification is approved. The Verified badge is active on your account.";el.className="status ok"}else if(state==="pending"){el.textContent="Your request is pending administrator review. The badge will become active after approval.";el.className="status warn"}else if(state==="rejected"){el.textContent="Your verification request was not approved. Review the requirements and submit a new request if resubmission is available.";el.className="status warn"}else{el.textContent="This account does not currently have an approved verification status.";el.className="status warn"}}catch(e){el.textContent="Unable to check status right now. Please try again later.";el.className="status warn";console.error(e)}})();
+</script></body></html>

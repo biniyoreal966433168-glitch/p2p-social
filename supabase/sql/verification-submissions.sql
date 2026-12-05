@@ -22,6 +22,8 @@ create index if not exists verification_submissions_status_created_idx
   on public.verification_submissions(status, created_at desc);
 create index if not exists verification_submissions_user_type_idx
   on public.verification_submissions(user_id, verification_type, created_at desc);
+create unique index if not exists verification_submissions_one_pending_per_type
+  on public.verification_submissions(user_id, verification_type) where status = 'pending';
 
 alter table public.profiles
   add column if not exists merchant_verification_status text not null default 'unverified',

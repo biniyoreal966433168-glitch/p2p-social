@@ -755,7 +755,8 @@ Deno.serve(async (req: Request) => {
       if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || Math.abs(requestedAmount * amountScale - Math.round(requestedAmount * amountScale)) > 0.0001) return reply({ error: "Sweep amount must be positive and use valid precision" }, 400);
 
       // Admin may enter either the TON owner address or its registered USDT Jetton wallet.
-      // Bicycle signs from the TON owner/proxy address, so always pass that canonical owner.
+      // Resolve both identities: use the TON owner for live balance/lock checks, and the
+      // registered Jetton wallet contract as Bicycle's USDT sweep source.
       let sourceAddress = userAddress;
       const { data: registeredWallets, error: walletError } = await admin.from("bicycle_deposit_addresses")
         .select("user_id,address,currency,jetton_wallet_address").in("currency", ["TON", "USDT"]);

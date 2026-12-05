@@ -26,20 +26,39 @@
 <button data-tab="transferstatus">Transfer status</button>
 <button data-tab="transfers">Transfers</button><button data-tab="blockchain">Blockchain</button><button data-tab="addresscontrol">Address Control</button><button data-tab="withdrawalcontrol">Withdrawal control</button><button data-tab="p2pcontrol">P2P control</button><button data-tab="invitecommission">Invite commission control</button><button data-tab="inviteusers">User & Invite</button><button data-tab="activity">Investigation</button><button data-tab="sweeppreview">USDT sweep preview</button><button data-tab="trades">Trades & reports</button><button data-tab="modules">10 controls</button><button data-tab="sqlstatus">SQL status</button><button data-tab="audit">Audit</button><button data-tab="tonleaderboard">TON leaderboard</button><button data-tab="usdtleaderboard">USDT leaderboard</button></nav><section class="section" id="simulatedtraders">
 <div class="panel">
- <div class="panelhead"><div><h2>Country-based simulated P2P traders</h2><div class="muted">Separate from real accounts · No real-user profiles, balances, orders or trades are created</div></div><button class="btn" id="refreshSimTraders" type="button">Refresh</button></div>
+ <div class="panelhead"><div><h2>Country-based simulated P2P traders</h2><div class="muted">Up to 100 disclosed simulation profiles per country · Separate from real users and real orders</div></div><button class="btn" id="refreshSimTraders" type="button">Load countries / Refresh</button></div>
  <div class="row" style="margin-top:10px">
   <select class="field" id="simCountry" aria-label="Country" style="min-width:180px"><option value="">Loading countries…</option></select>
   <select class="field" id="simAsset" aria-label="Asset" style="max-width:110px;flex:0 0 110px"><option>USDT</option><option>GRAM</option></select>
-  <input class="field" id="simCount" type="number" min="1" max="50" step="1" value="10" aria-label="Number of listings" style="max-width:130px;flex:0 0 130px">
-  <button class="btn primary" id="createSimTraders" type="button">Create random listings</button>
+  <input class="field" id="simCount" type="number" min="1" max="100" step="1" value="100" aria-label="Number of profiles" placeholder="Profiles (max 100)" style="max-width:145px;flex:0 0 145px">
  </div>
- <div class="muted" style="margin-top:7px">Each listing randomly receives 50, 500, 5,000 or 10,000 USDT/GRAM. Country selection controls which country’s P2P market these entries belong to.</div>
+ <div class="row" style="margin-top:8px">
+  <input class="field" id="simMinAmount" type="number" min="0.01" step="0.01" value="50" aria-label="Minimum amount" placeholder="Minimum amount">
+  <input class="field" id="simMaxAmount" type="number" min="0.02" step="0.01" value="10000" aria-label="Maximum amount" placeholder="Maximum amount">
+  <select class="field" id="simAvailability" aria-label="Availability time" style="min-width:145px">
+   <option value="24/7">24/7</option><option value="08:00–18:00">08:00–18:00</option><option value="09:00–21:00">09:00–21:00</option><option value="12:00–22:00">12:00–22:00</option><option value="18:00–23:00">18:00–23:00</option>
+  </select>
+ </div>
+ <div class="row" style="margin-top:8px">
+  <input class="field" id="simPaymentMethods" value="Bank Transfer, Mobile Money, Cash Deposit" aria-label="Payment methods" placeholder="Payment methods, comma separated">
+  <button class="btn primary" id="createSimTraders" type="button">Create simulated profiles</button>
+ </div>
+ <div class="muted" style="margin-top:7px">Each country is capped at 100 active simulations. Amounts are generated uniquely within your minimum/maximum range for the selected asset. Payment methods are assigned from the list above.</div>
  <div id="simTraderNotice" class="notice" aria-live="polite"></div>
 </div>
 <div class="panel">
- <div class="panelhead"><h2>Active simulated listings</h2><span class="tag">Not eligible · Profile locked</span></div>
- <div class="tablewrap"><table><thead><tr><th>Country</th><th>Listing label</th><th>Amount</th><th>Asset</th><th>Eligibility</th><th>Profile</th><th>Created</th><th>Action</th></tr></thead><tbody id="simTraderRows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody></table></div>
- <div class="muted" style="margin-top:8px">These entries are visibly labelled as simulated. They must not be presented as verified people or made tradable. Removal archives the listing instead of deleting audit history.</div>
+ <div class="panelhead"><h2>Simulation removal controls</h2><span class="tag">Audit history retained</span></div>
+ <div class="row" style="margin-top:8px">
+  <select class="field" id="simRemoveScope" aria-label="Removal country"><option value="all">All countries</option></select>
+  <button class="btn danger" id="removeHalfSimTraders" type="button">Remove half</button>
+  <button class="btn danger" id="removeAllSimTraders" type="button">Remove all</button>
+ </div>
+ <div class="muted" style="margin-top:6px">Removal can target one country or all countries. Individual removal is available in each row.</div>
+</div>
+<div class="panel">
+ <div class="panelhead"><h2>Active simulated profiles</h2><span class="tag">SIMULATED · Not eligible · Profile locked</span></div>
+ <div class="tablewrap"><table><thead><tr><th>Country</th><th>Name</th><th>Amount</th><th>Min / Max</th><th>Payment method</th><th>Availability</th><th>Badge</th><th>Profile</th><th>Created</th><th>Action</th></tr></thead><tbody id="simTraderRows"><tr><td colspan="10" class="empty">Loading…</td></tr></tbody></table></div>
+ <div class="muted" style="margin-top:8px">Names are fictional display labels. These profiles are not real people, are not eligible to trade, have locked profiles, and cannot execute P2P orders or payments.</div>
 </div></section><section class="section active" id="users"><div class="panel"><div class="panelhead"><h2>User management · access & restrictions</h2><input class="search" id="search" placeholder="Search first name, last name or Gmail"></div><div class="row" style="margin:9px 0"><span class="muted">Global controls apply to all non-admin users.</span><button class="btn primary" id="globalAccessControl" type="button">Global access controls</button><button class="btn" id="refreshAccessPolicies" type="button">Refresh rules</button></div><div id="globalAccessSummary" class="muted" style="margin-bottom:8px">Loading access rules…</div><div class="tablewrap"><table><thead><tr><th>First and last name</th><th>Gmail</th><th>Email</th><th>MFA</th><th>Identity verification</th><th>Joined</th><th>Last login</th><th>Status</th><th>Account</th><th>Access & rules</th></tr></thead><tbody id="userRows"><tr><td colspan="10" class="empty">Loading…</td></tr></tbody></table></div></div><div class="panel"><div class="panelhead"><h2>Login & registration monitor</h2><button class="btn" id="refreshAuthMonitor" type="button">Refresh monitor</button></div><div class="muted" style="margin:6px 0">Recent access attempts. Email identifiers are privacy-protected; registration and login timestamps remain visible in the user list.</div><div class="tablewrap"><table><thead><tr><th>Event</th><th>Outcome</th><th>Reason</th><th>User reference</th><th>Time</th></tr></thead><tbody id="authMonitorRows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div></div><div class="panel"><h2>Recent access-rule changes</h2><div class="tablewrap"><table><thead><tr><th>Scope</th><th>Control</th><th>Decision</th><th>Reason</th><th>Administrator</th><th>Time</th></tr></thead><tbody id="accessAuditRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div></div></section>
 <section class="section" id="flowrules">
 <style>
@@ -906,38 +925,57 @@ $("addressSweepCurrency").addEventListener("change",()=>clearAddressSweepCheck()
 $("adminWithdrawButton").onclick=async()=>{const currency=$("adminWithdrawCurrency").value,amount=$("adminWithdrawAmount").value.trim(),destination=$("adminWithdrawDestination").value.trim(),button=$("adminWithdrawButton"),decimals=currency==="TON"?9:6,pattern=new RegExp("^(?:0|[1-9]\\d*)(?:\\.\\d{1,"+decimals+"})?$");if(!destination||!validTonAddress(destination))return notice("Enter a valid receiver TON address.",true);if(!amount||!pattern.test(amount)||!Number.isFinite(Number(amount))||Number(amount)<=0)return notice("Enter a positive "+currency+" amount with up to "+decimals+" decimal places.",true);if(!confirm("Withdraw exactly "+amount+" "+currency+" from the configured main wallet to "+destination+" with zero platform withdrawal fee? TON network gas is separate."))return;button.disabled=true;try{const result=await api("admin-controller","POST",{action:"admin_main_wallet_withdraw",currency,amount,destination,query_id:crypto.randomUUID()});notice("Withdrawal status: "+(result.status||"submitted")+". Query ID: "+(result.query_id||"—"));$("adminWithdrawAmount").value="";$("adminWithdrawDestination").value="";await load()}catch(e){notice(e.message,true)}finally{button.disabled=false}};
 $("sweep").onclick=async()=>{const address=$("sweepUser").value.trim(),currency=$("currency").value,amount=$("amount").value.trim(),button=$("sweep"),decimals=currency==="TON"?9:6,pattern=new RegExp("^(?:0|[1-9]\\d*)(?:\\.\\d{1,"+decimals+"})?$");if(!address)return notice(currency==="USDT"?"Enter the registered USDT Jetton wallet address.":"Enter the registered TON owner address.",true);if(!validTonAddress(address))return notice("Enter a valid TON address (raw or user-friendly format), for example 0: followed by 64 hexadecimal characters.",true);if(!amount||!pattern.test(amount)||!Number.isFinite(Number(amount))||Number(amount)<=0)return notice("Enter an exact positive "+currency+" amount (up to "+decimals+" decimal places).",true);const sourceLabel=currency==="USDT"?"registered USDT Jetton wallet":"registered TON owner wallet";if(!confirm("Sweep "+amount+" "+currency+" from this "+sourceLabel+" to the Bicycle main wallet? The server will verify the registered address and live balance."))return;button.disabled=true;try{const result=await api("admin-controller","POST",{action:"sweep_user_balance",address,currency,amount,query_id:crypto.randomUUID()});notice(currency==="USDT"&&String(result.status||"").toLowerCase()==="broadcast"?"USDT broadcast accepted; on-chain delivery is not yet verified. Query: "+(result.query_id||result.id||"—"):"Sweep status: "+(result.status||"submitted")+" · query: "+(result.query_id||result.id||"—")+" · source: "+(result.source_jetton_wallet||result.source_address||address));await load()}catch(e){notice(e.message,true)}finally{button.disabled=false}};
 
-// Country-based simulated P2P listings. These are intentionally not real user accounts.
+// Country-based simulated P2P listings. Names are fictional; profiles cannot trade.
 let simulatedCountries=[];
 function simNotice(message,isError=false){const el=$("simTraderNotice");if(!el)return;el.textContent=message;el.className="notice show"+(isError?" error":"");}
 async function loadSimulatedTraders(){
  const body=await api("admin-controller","POST",{action:"list_simulated_traders"});
  simulatedCountries=body.countries||[];
- const countrySelect=$("simCountry");
+ const countrySelect=$("simCountry"),removeScope=$("simRemoveScope");
  if(countrySelect){
   const previous=countrySelect.value;
   countrySelect.innerHTML='<option value="">Choose country</option>'+simulatedCountries.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.country_name)+' ('+esc(c.country_code)+')</option>').join("");
   if(simulatedCountries.some(c=>c.id===previous))countrySelect.value=previous;
  }
+ if(removeScope){
+  const previous=removeScope.value;
+  removeScope.innerHTML='<option value="all">All countries</option>'+simulatedCountries.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.country_name)+'</option>').join("");
+  if([...removeScope.options].some(o=>o.value===previous))removeScope.value=previous;
+ }
  const rows=body.traders||[];
  $("simTraderRows").innerHTML=rows.length?rows.map(t=>{
   const country=t.p2p_payment_countries||{};
-  return '<tr><td>'+esc(country.country_name||"—")+'</td><td class="user">'+esc(t.display_label)+'</td><td>'+num(t.amount,0)+'</td><td>'+esc(t.asset)+'</td><td><span class="pill warn">Not Eligible</span></td><td><span class="pill bad">Locked</span></td><td>'+esc(dt(t.created_at))+'</td><td><button class="btn danger" type="button" data-remove-sim="'+esc(t.id)+'">Remove</button></td></tr>';
- }).join(""):'<tr><td colspan="8" class="empty">No simulated listings yet.</td></tr>';
+  return '<tr><td>'+esc(country.country_name||"—")+'</td><td class="user">'+esc(t.display_label)+'</td><td>'+num(t.amount,2)+' '+esc(t.asset)+'</td><td>'+num(t.min_amount,2)+' – '+num(t.max_amount,2)+'</td><td>'+esc(t.payment_method||"—")+'</td><td>'+esc(t.availability_time||"—")+'</td><td><span class="pill warn">Not Eligible</span></td><td><span class="pill bad">Locked</span></td><td>'+esc(dt(t.created_at))+'</td><td><button class="btn danger" type="button" data-remove-sim="'+esc(t.id)+'">Remove</button></td></tr>';
+ }).join(""):'<tr><td colspan="10" class="empty">No simulated profiles yet.</td></tr>';
 }
-$("refreshSimTraders")?.addEventListener("click",async()=>{try{await loadSimulatedTraders();simNotice("Listings refreshed.");}catch(e){simNotice(e.message,true);}});
+$("refreshSimTraders")?.addEventListener("click",async()=>{try{await loadSimulatedTraders();simNotice("Countries and active simulations loaded.");}catch(e){simNotice(e.message,true);}});
 $("createSimTraders")?.addEventListener("click",async()=>{
  const countryId=$("simCountry").value,asset=$("simAsset").value,count=Number($("simCount").value);
+ const minAmount=Number($("simMinAmount").value),maxAmount=Number($("simMaxAmount").value);
+ const paymentMethods=$("simPaymentMethods").value,availabilityTime=$("simAvailability").value;
  if(!countryId){simNotice("Choose a country first.",true);return;}
- if(!Number.isInteger(count)||count<1||count>50){simNotice("Choose between 1 and 50 listings.",true);return;}
+ if(!Number.isInteger(count)||count<1||count>100){simNotice("Choose between 1 and 100 profiles.",true);return;}
+ if(!Number.isFinite(minAmount)||!Number.isFinite(maxAmount)||minAmount<=0||maxAmount<=minAmount){simNotice("Enter a valid minimum and maximum amount.",true);return;}
+ if(!paymentMethods.trim()){simNotice("Enter at least one payment method.",true);return;}
  const button=$("createSimTraders");button.disabled=true;
- try{const result=await api("admin-controller","POST",{action:"create_simulated_traders",country_id:countryId,asset,count});await loadSimulatedTraders();simNotice((result.created||[]).length+" simulated listings created. They are not eligible and their profiles are locked.");}
+ try{const result=await api("admin-controller","POST",{action:"create_simulated_traders",country_id:countryId,asset,count,min_amount:minAmount,max_amount:maxAmount,payment_methods:paymentMethods,availability_time:availabilityTime});await loadSimulatedTraders();simNotice((result.created||[]).length+" fictional profiles created. Unique amounts assigned; all remain Not Eligible and Profile Locked.");}
  catch(e){simNotice(e.message,true);}finally{button.disabled=false;}
 });
+async function removeSimBatch(mode){
+ const scope=$("simRemoveScope").value;
+ const message=mode==="all"?"Remove ALL active simulated profiles"+(scope==="all"?" in every country?":" in the selected country?"):"Remove HALF of active simulated profiles"+(scope==="all"?" across all countries?":" in the selected country?");
+ if(!confirm(message+" Real users and real P2P orders will not be changed."))return;
+ const half=$("removeHalfSimTraders"),all=$("removeAllSimTraders");half.disabled=all.disabled=true;
+ try{const result=await api("admin-controller","POST",{action:"remove_simulated_traders_batch",country_id:scope,mode});await loadSimulatedTraders();simNotice((result.removed_count||0)+" simulated profiles removed from active listings.");}
+ catch(e){simNotice(e.message,true);}finally{half.disabled=all.disabled=false;}
+}
+$("removeHalfSimTraders")?.addEventListener("click",()=>removeSimBatch("half"));
+$("removeAllSimTraders")?.addEventListener("click",()=>removeSimBatch("all"));
 $("simTraderRows")?.addEventListener("click",async event=>{
  const button=event.target.closest("[data-remove-sim]");if(!button)return;
- if(!confirm("Remove this simulated listing from the active country market?"))return;
+ if(!confirm("Remove this simulated profile? Real users and real P2P orders will not be changed."))return;
  button.disabled=true;
- try{await api("admin-controller","POST",{action:"remove_simulated_trader",trader_id:button.dataset.removeSim});await loadSimulatedTraders();simNotice("Simulated listing removed.");}
+ try{await api("admin-controller","POST",{action:"remove_simulated_trader",trader_id:button.dataset.removeSim});await loadSimulatedTraders();simNotice("Simulated profile removed.");}
  catch(e){simNotice(e.message,true);button.disabled=false;}
 });
 

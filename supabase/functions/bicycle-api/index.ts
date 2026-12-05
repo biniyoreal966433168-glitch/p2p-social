@@ -226,24 +226,23 @@ async function saveBalanceSnapshot(
  balance:number,
  balanceRaw:string
  ){
- const{data,error}=await supabase
- .from("bicycle_balance_snapshots")
- .upsert({
- user_id:userId,
- currency,
- address,
- balance,
- balance_raw:balanceRaw,
- checked_at:new Date().toISOString()
- },{
- onConflict:"user_id,currency"
- })
- .select()
- .single();
+ const{data,error}=await supabase.rpc("record_bicycle_balance_snapshot",{
+  p_user_id:userId,
+  p_currency:currency,
+  p_address:address,
+  p_balance:balance,
+  p_balance_raw:balanceRaw
+ });
 
  if(error)throw error;
+ if(!data?.snapshot)throw new Error("Balance snapshot was not saved");
 
- return data;
+ return {
+  ...data.snapshot,
+  deposit_recorded:data.deposit_recorded===true,
+  deposit_amount:Number(data.deposit_amount||0),
+  deposit_reason:String(data.reason||"")
+ };
  }
 
 function addressCurrency(value:any):string{

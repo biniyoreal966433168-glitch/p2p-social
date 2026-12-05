@@ -535,28 +535,33 @@ async function generateUsdtSweepAddress(){
  const ownerOut=$("usdtSweepPreflightAddress"),balance=$("usdtSweepLiveBalance"),jettonOut=$("usdtSweepGeneratedAddress");
  clearUsdtSweepPreflight();
  ownerOut.value="";balance.value="USDT: checking…";jettonOut.value="USDT Jetton wallet: —";
- if(!userId){out.className="notice show error";out.textContent="Select the user account whose deposit address must be regenerated.";balance.value="USDT: —";return}
+ if(!userId){out.className="notice show error";out.textContent="Select the user account to initialize or verify its USDT wallet.";balance.value="USDT: —";return}
  const selected=(users||[]).find(u=>String(u.id)===String(userId));
  const label=selected?addressUserLabel(selected).name:"selected user";
- if(!confirm("Generate a NEW shared TON owner + USDT Jetton address for "+label+"? The server checks the old TON/USDT balances and P2P locks. Replacement is blocked if any funds or locks remain.")){balance.value="USDT: —";return}
- button.disabled=true;button.textContent="Generating…";
- out.className="notice show";out.textContent="Requesting a new address from Bicycle. Verifying old balances and P2P locks first…";
+ if(!confirm("Ask Bicycle to initialize or verify the shared TON owner + USDT Jetton wallet for "+label+"? Existing registered addresses are reused; no forced replacement is performed.")){balance.value="USDT: —";return}
+ button.disabled=true;button.textContent="Checking Bicycle…";
+ out.className="notice show";out.textContent="Requesting the selected user's wallet from Bicycle and verifying the USDT Jetton address…";
  try{
-  const generated=await api("admin-controller","POST",{action:"replace_user_deposit_address",user_id:userId});
-  const newOwner=String(generated.new_address||"").trim();
-  if(!validTonAddress(newOwner))throw new Error("Bicycle did not return a valid new TON owner address.");
-  ownerOut.value=newOwner;
-  out.className="notice show";out.textContent="New TON owner generated and saved. Resolving its USDT Jetton wallet and live balance…";
-  await load();
-  const checked=await api("admin-controller","POST",{action:"check_wallet_address",address:newOwner});
-  const jetton=String(checked.usdt?.jetton_wallet_address||"").trim();
-  if(!jetton)throw new Error("New owner address was saved, but Bicycle/TON Center did not return its USDT Jetton wallet. The generated owner is shown; refresh and check again.");
+  const initialized=await api("admin-controller","POST",{action:"initialize_user_usdt",user_id:userId});
+  const owner=String(initialized.owner_address||"").trim();
+  const jetton=String(initialized.jetton_wallet_address||"").trim();
+  if(!validTonAddress(owner))throw new Error("Bicycle did not return a valid TON owner address.");
+  if(!validTonAddress(jetton))throw new Error("Bicycle did not return a valid USDT Jetton wallet address. The owner address was initialized; verify the Bicycle Jetton derivation.");
+  ownerOut.value=owner;
   jettonOut.value="USDT Jetton wallet: "+jetton;
+  out.className="notice show";out.textContent="Wallet initialized by Bicycle. Checking live TON and USDT balances…";
+  // Refresh is best-effort; a dashboard refresh failure must not cancel wallet verification.
+  try{await load()}catch(refreshError){console.warn("Admin dashboard refresh after USDT initialization failed",refreshError)}
+  const checked=await api("admin-controller","POST",{action:"check_wallet_address",address:owner});
+  const checkedJetton=String(checked.usdt?.jetton_wallet_address||"").trim();
+  if(!checkedJetton)throw new Error("The TON owner is saved, but the live checker did not return its USDT Jetton wallet. The generated addresses remain visible; run Check Address again.");
+  if(normalizeAddressForMatch(checkedJetton)!==normalizeAddressForMatch(jetton))throw new Error("Bicycle initialization and live address check returned different USDT Jetton wallets. Do not sweep; reconcile the derivation first.");
+  jettonOut.value="USDT Jetton wallet: "+checkedJetton;
   const amount=checked.usdt?.balance;
   balance.value=amount===undefined||amount===null?"USDT: unavailable":"USDT: "+num(amount,6);
   out.className="notice show";
-  out.textContent="SUCCESS · Bicycle generated the new shared owner address. USDT Jetton wallet resolved and live balance checked. Old-address zero-balance and no-lock checks passed.";
-  usdtSweepPreflightState={input:newOwner,ownerAddress:newOwner,jettonAddress:jetton,checkedAt:checked.checked_at||new Date().toISOString()};
+  out.textContent="VERIFIED · Bicycle initialized the selected user's shared TON owner and USDT Jetton registration. The live checker confirmed the Jetton address and returned the current USDT balance. Wallet status: "+String(checked.usdt?.wallet_status||initialized.wallet_status||"not confirmed")+".";
+  usdtSweepPreflightState={input:owner,ownerAddress:owner,jettonAddress:checkedJetton,checkedAt:checked.checked_at||new Date().toISOString()};
  }catch(e){
   balance.value="USDT: unavailable";
   out.className="notice show error";out.textContent="GENERATE / VERIFY ERROR: "+String(e?.message||e||"Unknown error");

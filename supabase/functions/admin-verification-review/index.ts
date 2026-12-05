@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
     const { error: updateError } = await admin.from("verification_submissions").update({ status: decision, admin_note: note || null, reviewed_by: authData.user.id, reviewed_at: now, updated_at: now }).eq("id", id).eq("status", "pending");
     if (updateError) return reply({ error: "Could not save review: " + updateError.message }, 500);
     const profileUpdate = request.verification_type === "identity"
-      ? { verification_status: decision === "approved" ? "verified" : "rejected", verified: decision === "approved", is_verified: decision === "approved", user_verified: decision === "approved" }
+      ? { verification_status: decision === "approved" ? "verified" : "rejected" }
       : { merchant_verification_status: decision === "approved" ? "verified" : "rejected", merchant_verified: decision === "approved" };
     const { error: profileUpdateError } = await admin.from("profiles").update(profileUpdate).eq("id", request.user_id);
     if (profileUpdateError) return reply({ error: "Review saved but profile status update failed: " + profileUpdateError.message }, 500);

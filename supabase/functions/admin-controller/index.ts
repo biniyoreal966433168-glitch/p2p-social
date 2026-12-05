@@ -363,11 +363,11 @@ Deno.serve(async (req: Request) => {
 
       const tonRow = (currentRows || []).find((row: any) => String(row.currency || "").toUpperCase() === "TON");
       const usdtRow = (currentRows || []).find((row: any) => String(row.currency || "").toUpperCase() === "USDT");
-      let ownerAddress = String(tonRow?.address || usdtRow?.address || "").trim();
       const savedTon = String(tonRow?.address || "").trim();
       const savedUsdt = String(usdtRow?.address || "").trim();
       const normalizedSavedTon = savedTon ? normalizeTonAddress(savedTon) : null;
       const normalizedSavedUsdt = savedUsdt ? normalizeTonAddress(savedUsdt) : null;
+      let ownerAddress = normalizedSavedTon ? savedTon : normalizedSavedUsdt ? savedUsdt : (savedTon || savedUsdt);
 
       if (savedTon && savedUsdt) {
         const bothValidAndDifferent = !!normalizedSavedTon && !!normalizedSavedUsdt && normalizedSavedTon !== normalizedSavedUsdt;
@@ -378,7 +378,7 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      let repairedInvalidAddress = false;
+      let repairedInvalidAddress = (!!savedTon || !!savedUsdt) && (!normalizedSavedTon || !normalizedSavedUsdt);
       if (!normalizeTonAddress(ownerAddress)) {
         // Reuse Bicycle's existing address if available; never force-replace a valid wallet.
         let createdTon = await bicycleFetch("/v1/address/new", { user_id: targetUserId, currency: "TON" });
@@ -465,7 +465,7 @@ Deno.serve(async (req: Request) => {
       await logAction(admin, authData.user.id, "user_usdt_wallet_initialized", "profile", targetUserId, {
         owner_address: ownerAddress,
         address_repaired: repairedInvalidAddress,
-        previous_invalid_owner_address: repairedInvalidAddress ? (savedTon || savedUsdt || null) : null,
+        previous_invalid_owner_address: repairedInvalidAddress ? (!normalizedSavedTon ? (savedTon || null) : (savedUsdt || null)) : null,
         jetton_wallet_address: canonicalJettonAddress,
         bicycle_derived_jetton_wallet: jettonAddress,
         bicycle_derivation_matches_on_chain: onChainDeployed ? normalizeTonAddress(jettonAddress) === canonicalJettonNormalized : null,

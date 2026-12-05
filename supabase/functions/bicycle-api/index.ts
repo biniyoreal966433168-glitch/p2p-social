@@ -314,6 +314,14 @@ async function ensureBicycleDepositAddresses(userId:string,includeUSDT=true,disc
  const{data:savedRows,error:savedError}=await supabase.from("bicycle_deposit_addresses").select("currency,address,jetton_wallet_address").eq("user_id",userId);
  if(savedError)throw savedError;
  const savedEntry=(currency:string)=>((savedRows||[]).find((item:any)=>String(item.currency||"").toUpperCase()===currency&&String(item.address||"").trim())||null);
+ const savedTonOwner=String(savedEntry("TON")?.address||"").trim();
+ const savedUsdtOwner=String(savedEntry("USDT")?.address||"").trim();
+ if(savedTonOwner&&savedUsdtOwner){
+  const normalizedTon=normalizeTonAddress(savedTonOwner),normalizedUsdt=normalizeTonAddress(savedUsdtOwner);
+  if(!normalizedTon||!normalizedUsdt||normalizedTon!==normalizedUsdt){
+   throw new Error("Registered TON and USDT owner addresses are invalid or do not match. Ask an admin to repair the wallet before continuing.");
+  }
+ }
  let tonEntry=current.find((item:any)=>item.currency==="TON"&&item.address)||savedEntry("TON");
  if(!tonEntry){
   const provisioned=await createAndReloadBicycleAddress(userId,"TON",current);
@@ -325,6 +333,7 @@ async function ensureBicycleDepositAddresses(userId:string,includeUSDT=true,disc
  }
  const tonAddress=String(tonEntry?.address||"").trim();
  if(!tonAddress)throw new Error("Bicycle TON deposit address is not registered after provisioning");
+ if(!normalizeTonAddress(tonAddress))throw new Error("Registered TON owner address is invalid. Ask an admin to repair the wallet; no address was overwritten.");
  if(!includeUSDT){
   const{error}=await supabase.from("bicycle_deposit_addresses").upsert({user_id:userId,currency:"TON",address:tonAddress,jetton_wallet_address:null},{onConflict:"user_id,currency"});
   if(error)throw error;

@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Sell • P2P Social</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+html{scroll-behavior:smooth}
+body{background:#f4f7f8;color:#172033;min-height:100vh;padding-bottom:90px}
+button,input{font-family:Arial,sans-serif;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+header{min-height:76px;background:linear-gradient(135deg,#075e54,#087f73);color:#fff;border-bottom:1px solid rgba(255,255,255,.16);box-shadow:0 8px 24px rgba(7,94,84,.16);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;position:sticky;top:0;z-index:100}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-logo{width:44px;height:44px;padding:5px;object-fit:contain;display:block;flex-shrink:0;border-radius:14px;background:linear-gradient(135deg,#064e46,#10a889);box-shadow:0 5px 14px rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.24)}
+.p-left{position:absolute;left:8px;top:10px;width:13px;height:23px;border:4px solid #fff;border-right:0;border-radius:8px 0 0 8px}
+.p-right{position:absolute;right:8px;top:10px;width:13px;height:23px;border:4px solid #fff;border-left:0;border-radius:0 8px 8px 0}
+.center-dot{width:10px;height:10px;background:#fff;border-radius:50%;position:absolute}
+.brand-name{font-size:20px;line-height:1.1;font-weight:800;letter-spacing:-.45px;color:#fff;white-space:nowrap}
+.brand-name span{color:#b9fff1}
+.security{color:#fff;font-size:12px;font-weight:800;white-space:nowrap;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:9px 11px;letter-spacing:.1px}
+.container{width:100%;max-width:850px;margin:auto;padding:18px}
+.market-tabs{display:flex;gap:8px;margin:4px 0 12px;background:#fff;border:1px solid #dfe7e9;border-radius:13px;padding:6px}
+.market-tab{flex:1;border:0;border-radius:9px;background:#f1f4f5;color:#596579;padding:12px 8px;font-size:14px;font-weight:bold}
+.market-tab.active{background:#087f73;color:#fff;box-shadow:0 3px 8px rgba(8,127,115,.2)}
+.search-box{background:#fff;border:1px solid #dfe7e9;border-radius:13px;padding:12px;margin-top:4px}
+.search-box input{width:100%;border:1px solid #dfe4eb;border-radius:10px;padding:11px;outline:none;font-size:14px}
+.search-box input:focus,.modal-box input:focus{border-color:#087f73;box-shadow:0 0 0 3px rgba(8,127,115,.08)}
+.section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 12px}
+.section-title h2{font-size:20px}
+.section-actions{display:flex;gap:7px}
+.view-btn,.refresh-btn{border:none;background:#fbecef;color:#b4233f;padding:7px 10px;border-radius:8px;font-weight:bold}
+.offer-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.offer-card{background:#fff;border:1px solid #dfe7e9;border-radius:12px;overflow:hidden;min-width:0}
+.offer-main{padding:10px}
+.offer-user{width:100%;border:0;background:transparent;padding:0;text-align:left;font-size:13px;font-weight:bold;color:#172033;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offer-user:hover{color:#087f73}
+.offer-label,.offer-price-label{margin-top:8px;font-size:11px;font-weight:bold;color:#7b8790;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offer-amount{margin-top:3px;font-size:13px;font-weight:bold;color:#596579;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offer-price{margin-top:3px;font-size:14px;font-weight:bold;color:#b4233f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.offer-method{margin-top:7px;font-size:10px;font-weight:bold;color:#596579;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pending-badge{margin-top:7px;background:#fff4db;color:#9a6500;border:1px solid #efdca8;border-radius:7px;padding:6px 5px;text-align:center;font-size:9px;font-weight:bold}
+.offer-trade{width:100%;margin-top:9px;border:none;padding:8px 5px;border-radius:8px;background:#b4233f;color:#fff;font-size:12px;font-weight:bold}
+.offer-trade:hover{background:#941d35}
+.offer-trade.pending{background:#edf0f4;color:#596579}
+.offer-trade.continue{background:#087f73}
+.offer-trade.continue:hover{background:#06695f}
+.empty{grid-column:1/-1;background:#fff;border:1px dashed #ccd8da;border-radius:15px;padding:30px 18px;text-align:center;color:#7b8790}
+.empty-icon{font-size:34px;margin-bottom:10px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;align-items:center;justify-content:center;padding:18px}
+.modal.show{display:flex}
+.modal-box{width:100%;max-width:430px;max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+.modal-box h3{margin-bottom:15px}
+.modal-box input{width:100%;border:1px solid #dfe4eb;border-radius:10px;padding:11px;margin-bottom:10px;outline:none;font-size:14px}
+.modal-box input[readonly]{background:#f7fbfa;color:#172033;font-weight:bold}
+.modal-actions{display:flex;gap:8px}
+.modal-actions button{flex:1;padding:11px;border:0;border-radius:10px;font-weight:bold}
+.close-btn{background:#edf0f4;color:#172033}
+.confirm-btn{background:#b4233f;color:#fff}
+.details{padding:15px 16px;border-top:1px solid #e5ebec;background:#fafcfc}
+.detail-row{display:flex;justify-content:space-between;gap:10px;margin-bottom:9px;font-size:13px}
+.detail-row:last-child{margin-bottom:0}
+.detail-row span:first-child{color:#7a8790}
+.detail-row strong{text-align:right;overflow-wrap:anywhere}
+.trade-amount-field{margin:14px 0;padding:14px;border:1px solid rgba(180,35,63,.18);border-radius:16px;background:linear-gradient(135deg,rgba(180,35,63,.065),rgba(180,35,63,.02))}.trade-amount-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.trade-amount-heading label{font-size:13px;font-weight:750;color:#b4233f}.trade-amount-unit{padding:5px 10px;border-radius:8px;background:#fbe9ed;color:#b4233f;font-size:11px;font-weight:800;letter-spacing:.04em}.trade-amount-field input{box-sizing:border-box;width:100%;min-height:52px;padding:12px 14px;border:1px solid rgba(180,35,63,.28);border-radius:11px;background:#fff;color:#172033;font-size:19px;font-weight:750;outline:0}.trade-amount-field input:focus{border-color:#b4233f;box-shadow:0 0 0 3px rgba(180,35,63,.12)}.trade-amount-conversion{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin-top:8px;padding:8px 10px;border-radius:9px;background:#e8f6f2;color:#087f73;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums}.trade-amount-conversion[hidden]{display:none}body.night-mode .trade-amount-conversion{background:#173c36;color:#63d5bd}.trade-amount-hint{margin-top:8px;color:#71808a;font-size:11px;line-height:1.45}@media(prefers-color-scheme:dark){.trade-amount-field{background:linear-gradient(135deg,rgba(180,35,63,.16),rgba(180,35,63,.06));border-color:rgba(220,90,115,.3)}.trade-amount-heading label{color:#ff9bad}.trade-amount-unit{background:rgba(180,35,63,.2);color:#ffb3c0}.trade-amount-field input{background:#202a28;color:#f3f7f6;border-color:rgba(220,90,115,.4)}.trade-amount-hint{color:#a9bbb6}}
+.trade-value-card{margin:4px 0 12px;background:#f7fbfa;border:1px solid #d7ebe7;border-radius:13px;padding:14px}
+.trade-value-title,.trade-value-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.trade-value-title{margin-bottom:10px}
+.trade-value-badge{background:#e2f5ef;color:#087f73;border-radius:7px;padding:5px 8px;font-size:11px;font-weight:bold}
+.trade-value-row{padding:6px 0;font-size:13px}
+.trade-value-row span{color:#71808a}
+.trade-value-total{border-top:1px solid #dce9e7;margin-top:5px;padding-top:10px}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;height:72px;background:#fff;border-top:1px solid #dfe7e9;display:flex;justify-content:space-around;align-items:center;z-index:300;box-shadow:0 -4px 15px rgba(0,0,0,.05)}
+.bottom-nav a{color:#7b8790;text-decoration:none;text-align:center;font-size:11px;min-width:55px}
+.bottom-nav a.active{color:#b4233f;font-weight:bold}
+.nav-icon{display:block;font-size:21px;margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#172033;color:#fff;padding:12px 16px;border-radius:10px;font-size:13px;z-index:1000;display:none;max-width:90%;text-align:center}
+.toast.show{display:block}
+.toast.success{background:#087f73}
+.toast.error{background:#b4233f}
+.toast.warning{background:#9a6500}
+@media(max-width:450px){
+.container{padding:14px}
+.brand-name{font-size:17px}
+.security{font-size:11px}
+.offer-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.offer-main{padding:8px}
+.offer-user{font-size:11px}
+.offer-label,.offer-method{font-size:10px;margin-top:6px}
+.offer-amount{font-size:11px}
+.offer-price{font-size:12px}
+.offer-trade{font-size:10px;padding:7px 3px;margin-top:7px}
+.bottom-nav{height:70px}
+.section-title h2{font-size:17px}
+.view-btn,.refresh-btn{padding:6px 7px;font-size:11px}
+.pending-badge{font-size:8px;padding:5px 2px}
+.market-tab{font-size:13px;padding:11px 5px}
+}
+@media(max-width:330px){
+.offer-user{font-size:10px}
+.offer-label,.offer-method{font-size:9px}
+.offer-amount{font-size:10px}
+.offer-price{font-size:11px}
+.offer-trade{font-size:9px}
+}
+
+/* Screenshot-inspired P2P offer cards */
+.offer-list{display:flex!important;flex-direction:column!important;gap:0!important;background:#fff!important}
+.offer-card{border:0!important;border-bottom:1px solid #edf0f2!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+.offer-main{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(120px,34%)!important;column-gap:12px!important;row-gap:7px!important;padding:18px 14px!important;min-height:230px!important;align-items:start!important}
+.offer-user{grid-column:1!important;grid-row:1!important;font-size:14px!important;white-space:normal!important;line-height:1.4!important}
+.offer-label{grid-column:1!important;grid-row:2!important;margin-top:0!important}
+.offer-amount{grid-column:1!important;grid-row:4!important;font-size:13px!important;color:#343b47!important;margin-top:14px!important}
+.offer-price-label{display:none!important}
+.offer-price{grid-column:1!important;grid-row:3!important;font-size:27px!important;color:#171d29!important;margin-top:17px!important;overflow:visible!important}
+.offer-method{grid-column:2!important;grid-row:1 / span 3!important;text-align:right!important;white-space:normal!important;overflow:visible!important;font-size:11px!important;line-height:1.9!important;font-weight:400!important;color:#9299a4!important;margin:0!important}
+.offer-trade{grid-column:2!important;grid-row:5!important;align-self:end!important;justify-self:end!important;width:100%!important;max-width:170px!important;margin-top:18px!important;padding:12px!important;border-radius:9px!important;background:#2eb889!important;font-size:14px!important}
+.pending-badge{grid-column:2!important;grid-row:4!important;margin-top:8px!important}
+@media(max-width:500px){.offer-main{grid-template-columns:minmax(0,1fr) minmax(100px,35%)!important;padding:17px 12px!important;min-height:225px!important;column-gap:9px!important}.offer-user{font-size:13px!important}.offer-price{font-size:23px!important}.offer-amount{font-size:11px!important}.offer-method{font-size:10px!important}.offer-trade{font-size:13px!important;padding:11px 7px!important}}
+
+/* Screenshot-inspired sell card profile and layout */
+.offer-list{display:flex!important;flex-direction:column!important;gap:0!important;background:#fff!important}.offer-card{border:0!important;border-bottom:1px solid #edf0f2!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}.offer-main.reference-sell-card{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(120px,34%)!important;column-gap:12px!important;padding:18px 14px!important;min-height:245px!important}.reference-sell-left{min-width:0;display:flex;flex-direction:column}.reference-sell-left .offer-user{font-size:14px!important;white-space:normal!important;line-height:1.4!important}.reference-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.profile-badge{font-size:9px;font-weight:700;padding:4px 6px;border-radius:6px;background:#eef1f4;color:#596579}.profile-badge.verified{background:#e0f2fe;color:#0369a1}.profile-badge.merchant{background:#f3e8ff;color:#7e22ce}.profile-badge.active{background:#dcfce7;color:#166534}.profile-badge.level{background:#fff4db;color:#925f00}.reference-stats{font-size:11px;color:#9299a4;margin-top:7px;min-height:14px}.reference-price{font-size:28px;font-weight:750;color:#171d29;letter-spacing:-.5px;margin-top:24px;line-height:1.2}.reference-price small{font-size:12px;font-weight:400;color:#9299a4;letter-spacing:0}.reference-limits{display:flex;flex-direction:column;gap:7px;margin-top:18px}.reference-limits>div{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:12px}.reference-limits span{color:#9299a4}.reference-limits strong{font-weight:500;color:#343b47}.reference-sell-right{display:flex;flex-direction:column;min-width:0}.reference-sell-right .offer-method{text-align:right;white-space:normal;overflow:visible;font-size:11px;line-height:1.9;font-weight:400;color:#9299a4;margin:0}.reference-time{text-align:right;color:#9299a4;font-size:11px;margin-top:10px}.reference-sell-right .offer-trade{margin-top:auto!important;align-self:flex-end;width:100%;max-width:170px;padding:12px 8px;background:#2eb889;border-radius:9px;font-size:14px}.reference-sell-right .offer-trade.pending{background:#fff4db;color:#9a6500}.reference-sell-right .offer-trade.continue{background:#087f73;color:#fff}@media(max-width:500px){.offer-main.reference-sell-card{grid-template-columns:minmax(0,1fr) minmax(100px,35%)!important;padding:17px 12px!important;column-gap:9px!important;min-height:235px!important}.reference-sell-left .offer-user{font-size:13px!important}.reference-price{font-size:23px;margin-top:21px}.reference-price small{font-size:10px}.reference-limits>div{font-size:11px}.reference-sell-right .offer-method{font-size:10px}.reference-time{font-size:10px}.reference-sell-right .offer-trade{font-size:13px;padding:11px 7px}}
+
+.market-profile{display:flex;align-items:flex-start;gap:9px;min-width:0}.market-avatar{width:36px;height:36px;flex:0 0 36px;object-fit:cover;border-radius:50%;background:#dfeeea;border:1px solid #edf0f3;cursor:pointer}.market-profile-info{min-width:0;flex:1}.market-profile-info .offer-user{display:block;max-width:100%;padding:0!important;border:0!important;background:transparent!important;text-align:left!important;color:#172033!important;font-size:14px!important;font-weight:600!important;line-height:1.35!important}.reference-badges{margin-left:45px!important;margin-top:5px!important}.reference-stats{margin-left:45px!important}.profile-badge.active{background:#dcfce7!important;color:#15803d!important;border:1px solid #bbf7d0!important}@media(max-width:500px){.market-avatar{width:32px;height:32px;flex-basis:32px}.market-profile{gap:7px}.market-profile-info .offer-user{font-size:12px!important}.reference-badges,.reference-stats{margin-left:39px!important}}
+
+.profile-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}.tag{display:inline-flex;align-items:center;white-space:nowrap;padding:4px 6px;border-radius:7px;background:#f5f7fa;color:#788391;font-size:9px;font-weight:700;border:1px solid transparent}.tag.on.basic{background:#fde8e8;color:#b42318;border-color:#f5b8b8}.tag.on.verified{background:#e7f8f1;color:#087f73;border-color:#bfe9d8}.tag.on.merchant{background:#edf2ff;color:#3459a6;border-color:#d7e1ff}.tag.on.famous{background:#fff0f6;color:#b83270;border-color:#f7d1e2}.tag.on.rich{background:#fff7e4;color:#936000;border-color:#f2dfae}.tag.on.level1{background:#e8f8f3;color:#087f73}.tag.on.level2{background:linear-gradient(100deg,#6b3cff,#d83eae);color:#fff}.tag:not(.on){opacity:.72}.reference-sell-left .profile-status{font-size:10px;color:#16835e;margin-top:3px}
+
+.market-active-badge{display:inline-flex;align-items:center;padding:3px 6px;border-radius:6px;background:#e0f2fe;border:1px solid #bae6fd;color:#0369a1;font-size:9px;line-height:1.2;font-weight:750;white-space:nowrap}.market-name-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.market-profile-info .market-inline-badges{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;margin:4px 0 3px!important;max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}.market-profile-info .market-inline-badges::-webkit-scrollbar{display:none}.market-inline-badges .user-badge,.market-inline-badges .tag{flex:0 0 auto;white-space:nowrap}.market-inline-badges .pro-trader{background:#eef2ff!important;color:#4338ca!important;border:1px solid #c7d2fe!important}.market-inline-badges .active{background:#dcfce7!important;color:#15803d!important;border:1px solid #bbf7d0!important}.market-inline-badges .old{background:#f1f5f9!important;color:#475569!important;border:1px solid #cbd5e1!important}.market-profile-info>.market-presence{display:flex;margin-top:2px}.market-presence{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;white-space:nowrap}.market-presence:before{content:"";width:6px;height:6px;border-radius:50%;background:#9299a4}.market-presence.online{color:#16835e}.market-presence.online:before{background:#22c55e}.market-presence.offline{color:#9299a4}
+.market-heading{display:flex;align-items:center;gap:9px;min-width:0}.market-action-btn{border:0;background:linear-gradient(135deg,#a61f3d,#d73553);color:#fff;padding:8px 14px;border-radius:9px;font-weight:800;box-shadow:0 4px 10px rgba(190,35,65,.2);white-space:nowrap}.market-action-btn:active{transform:scale(.97)}
+.market-switch{display:flex;align-items:center;gap:6px;flex-shrink:0}.market-action-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:0;padding:8px 12px;border-radius:9px;font-size:12px;font-weight:800;white-space:nowrap}.market-action-btn.buy-action{background:linear-gradient(135deg,#075e54,#087f73);color:#fff;box-shadow:0 3px 9px #087f7333}.market-action-btn.sell-action{background:linear-gradient(135deg,#a61f3d,#d73553);color:#fff;box-shadow:0 3px 9px #b4233f33}.market-action-btn:active{transform:scale(.97)}.market-heading{flex-wrap:wrap}@media(max-width:450px){.market-action-btn{padding:7px 9px;font-size:11px}.market-heading{gap:7px}}
+/* Professional eligibility info box with day/night support */
+.reference-eligibility{display:block;margin-top:28px!important;padding:13px 15px!important;border:1px solid #b8dcd4;border-left:4px solid #087f73;border-radius:12px;background:linear-gradient(135deg,#f1fbf8,#ffffff);color:#17675e;font-size:12px;font-weight:700;line-height:1.6;overflow-wrap:anywhere;box-shadow:0 4px 12px rgba(8,127,115,.07)}
+body.night-mode .reference-eligibility{background:linear-gradient(135deg,#173b38,#1f2937)!important;border-color:#356a62!important;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+
+/* Compact professional offer cards + P2P Social night branding */
+.offer-list{gap:8px!important}
+.offer-card{border:1px solid #dfe9e7!important;border-radius:12px!important;box-shadow:0 2px 8px rgba(8,55,50,.05)!important}
+.offer-main{padding:12px!important;column-gap:10px!important;row-gap:5px!important;min-height:0!important}
+.offer-user-button{font-size:13px!important;line-height:1.3!important}
+.user-badges{gap:4px!important}
+.user-badge{font-size:9px!important;padding:3px 6px!important}
+.user-stats{font-size:10px!important;line-height:1.4!important}
+.reference-price{font-size:21px!important;line-height:1.2!important;margin-top:5px!important}
+.reference-limits{gap:8px!important;margin-top:7px!important}
+.reference-limits>div{padding:7px 8px!important;border-radius:8px!important}
+.reference-eligibility{margin-top:9px!important;padding:8px 10px!important;border-radius:9px!important;font-size:11px!important;line-height:1.4!important}
+.reference-sell-right{gap:7px!important}
+.reference-sell-right .offer-method{font-size:11px!important;line-height:1.5!important}
+.reference-time{font-size:10px!important}
+.offer-trade{margin-top:6px!important;padding:9px 11px!important;font-size:12px!important;border-radius:9px!important}
+.pending-badge{padding:7px!important;font-size:10px!important}
+@media(max-width:500px){.offer-main{padding:10px!important;column-gap:8px!important;row-gap:4px!important}.reference-price{font-size:18px!important}.reference-limits>div{padding:6px!important}.reference-eligibility{font-size:10px!important;padding:7px 8px!important}.reference-sell-right .offer-method{font-size:10px!important}.offer-trade{padding:8px!important}}
+/* Brand-tinted night mode */
+body.night-mode{background:#0b1717!important;}
+body.night-mode .offer-list{background:transparent!important}
+body.night-mode .offer-user-button,body.night-mode .offer-amount,body.night-mode .reference-price{}
+body.night-mode .user-realname,body.night-mode .user-stats,body.night-mode .reference-stats,body.night-mode .reference-limits span{}
+body.night-mode .reference-price small{}
+body.night-mode .reference-limits>div{background:rgba(8,127,115,.17)!important;border:1px solid #285c54!important}
+body.night-mode .reference-limits strong{}
+body.night-mode .reference-eligibility{background:linear-gradient(135deg,#123f39,#17333b)!important;border:1px solid #2b776a!important;border-left:3px solid #10a889!important}
+body.night-mode .reference-sell-right .offer-method{}
+body.night-mode .reference-time{}
+body.night-mode .offer-trade{background:linear-gradient(135deg,#087f73,#10a889)!important;box-shadow:0 3px 10px rgba(8,127,115,.22)!important}
+body.night-mode .pending-badge{background:#4a3516!important;border-color:#80622b!important}
+body.night-mode .market-tabs,body.night-mode .search-box,body.night-mode .details,body.night-mode .trade-value-card{background:#122725!important;border-color:#e6f4f1!important}
+body.night-mode .bottom-nav{background:#0f2422!important;border-}
+body.night-mode .bottom-nav a{}
+body.night-mode .bottom-nav a.active{}
+body.night-mode .section-title h2{}
+body.night-mode .empty{background:#122725!important;border-color:#b6d0cb!important}
+
+
+/* Dense trader list: fit at least three offer cards in the initial viewport where screen height allows */
+.offer-list{gap:5px!important}
+.offer-card{border-radius:9px!important}
+.reference-sell-card{padding:8px 10px!important;column-gap:8px!important;row-gap:3px!important}
+.market-profile{gap:7px!important}
+.market-avatar{width:30px!important;height:30px!important}
+.market-name-line{gap:5px!important}
+.market-name-line .offer-user{font-size:11px!important;line-height:1.2!important}
+.market-presence,.profile-status{font-size:9px!important;line-height:1.2!important}
+.profile-tags{gap:3px!important;margin-top:3px!important}
+.profile-tags .tag{font-size:8px!important;padding:2px 4px!important}
+.reference-stats{font-size:9px!important;line-height:1.25!important;margin-top:3px!important}
+.reference-price{font-size:17px!important;margin-top:3px!important}
+.reference-price small{font-size:9px!important}
+.reference-limits{gap:5px!important;margin-top:5px!important}
+.reference-limits>div{padding:4px 6px!important}
+.reference-limits span{font-size:9px!important}
+.reference-limits strong{font-size:10px!important}
+.reference-eligibility{margin-top:5px!important;padding:5px 7px!important;font-size:9px!important;line-height:1.25!important}
+.reference-sell-right{gap:4px!important}
+.reference-sell-right .offer-method{font-size:9px!important;line-height:1.3!important}
+.reference-time{font-size:9px!important;line-height:1.2!important}
+.reference-sell-right .offer-trade{margin-top:3px!important;padding:7px 8px!important;font-size:11px!important;line-height:1.2!important}
+.reference-sell-right .pending-badge{padding:4px!important;font-size:9px!important}
+@media(max-width:500px){
+ .reference-sell-card{padding:7px 8px!important;column-gap:6px!important;row-gap:3px!important}
+ .market-avatar{width:26px!important;height:26px!important}
+ .market-name-line .offer-user{font-size:10px!important}
+ .reference-price{font-size:15px!important}
+ .reference-limits>div{padding:4px!important}
+ .reference-limits strong{font-size:9px!important}
+ .reference-eligibility{font-size:8px!important;padding:4px 6px!important}
+ .reference-sell-right .offer-method{font-size:8px!important}
+ .reference-sell-right .offer-trade{font-size:10px!important;padding:6px!important}
+}
+
+
+/* Extra-dense offer layout: target four visible offers on mobile */
+.offer-list{gap:4px!important}
+.offer-card{margin:0!important;border-radius:8px!important}
+.offer-main.reference-sell-card{padding:7px 9px!important;column-gap:7px!important;row-gap:2px!important;min-height:0!important}
+.market-profile{gap:6px!important}
+.market-avatar{width:27px!important;height:27px!important;flex-basis:27px!important}
+.market-profile-info .offer-user,.reference-sell-left .offer-user{font-size:11px!important;line-height:1.15!important}
+.market-profile-info .user-badges,.user-badges,.profile-tags{gap:2px!important;margin-top:2px!important}
+.user-badge,.tag{font-size:8px!important;padding:1px 4px!important;line-height:1.15!important}
+.market-profile-info .user-stats,.reference-stats{font-size:8px!important;line-height:1.15!important;margin-top:2px!important}
+.market-presence{font-size:8px!important}
+.reference-price{font-size:15px!important;line-height:1.1!important;margin-top:3px!important}
+.reference-price small{font-size:8px!important}
+.reference-limits{gap:3px!important;margin-top:3px!important}
+.reference-limits>div{padding:3px 4px!important;font-size:9px!important;line-height:1.1!important}
+.reference-eligibility{margin-top:4px!important;padding:3px 5px!important;font-size:9px!important;line-height:1.2!important;border-radius:5px!important;box-shadow:none!important}
+.reference-sell-right{gap:3px!important}
+.reference-sell-right .offer-method{font-size:9px!important;line-height:1.2!important}
+.reference-time{font-size:8px!important;margin-top:3px!important;line-height:1.1!important}
+.reference-sell-right .offer-trade,.offer-trade{margin-top:3px!important;padding:5px 6px!important;font-size:10px!important;line-height:1.1!important;border-radius:6px!important}
+.pending-badge{padding:3px 5px!important;font-size:8px!important;margin-top:3px!important}
+@media(max-width:500px){.offer-main.reference-sell-card{padding:6px 7px!important;column-gap:5px!important;row-gap:2px!important;min-height:0!important}.market-avatar{width:24px!important;height:24px!important;flex-basis:24px!important}.market-profile-info .offer-user,.reference-sell-left .offer-user{font-size:10px!important}.user-badge,.tag{font-size:7px!important;padding:1px 3px!important}.reference-eligibility{font-size:8px!important;padding:3px 4px!important}.reference-price{font-size:13px!important}.reference-sell-right .offer-trade,.offer-trade{padding:4px 5px!important;font-size:9px!important}}
+
+
+/* Night-mode readability: preserve offer-card backgrounds and eligibility styling */
+body.night-mode .offer-card .reference-eligibility,
+body.night-mode .offer-card .reference-eligibility:where(:not(:empty)) {
+  color: #ffffff !important;
+}
+body.night-mode .offer-card,
+body.night-mode .offer-card .offer-user-button,
+body.night-mode .offer-card .offer-user,
+body.night-mode .offer-card .offer-amount,
+body.night-mode .offer-card .reference-price,
+body.night-mode .offer-card .offer-price,
+body.night-mode .offer-card .reference-limits strong {
+  color: #172033 !important;
+}
+body.night-mode .offer-card .user-realname,
+body.night-mode .offer-card .user-stats,
+body.night-mode .offer-card .reference-stats,
+body.night-mode .offer-card .reference-limits span,
+body.night-mode .offer-card .offer-method,
+body.night-mode .offer-card .reference-time,
+body.night-mode .offer-card .offer-label,
+body.night-mode .offer-card .offer-price-label {
+  color: #596579 !important;
+}
+
+
+/* Keep Eligible text white even after the shared theme JavaScript injects its night-mode CSS. */
+body.night-mode .offer-card .offer-main .reference-eligibility,
+body.night-mode .offer-card .reference-sell-left .reference-eligibility {
+  color: #ffffff !important;
+}
+
+.eligibility-required-badges{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:7px}.eligibility-required-badges:before{content:'Eligible';display:block;flex:0 0 100%;font-size:10px;font-weight:600;line-height:1.3;color:#9299a4;margin-bottom:1px}
+.eligibility-required-badge{display:inline-flex;align-items:center;white-space:nowrap;padding:3px 6px;border-radius:6px;font-size:9px;font-weight:700;line-height:1.2;border:1px solid transparent}
+.eligibility-required-badge.basic{background:#fde8e8;color:#b42318;border-color:#f5b8b8}
+.eligibility-required-badge.verified{background:#e7f8f1;color:#087f73;border-color:#bfe9d8}
+.eligibility-required-badge.merchant{background:#edf2ff;color:#3459a6;border-color:#d7e1ff}
+.eligibility-required-badge.famous{background:#fff0f6;color:#b83270;border-color:#f7d1e2}
+.eligibility-required-badge.rich{background:#fff7e4;color:#936000;border-color:#f2dfae}
+.eligibility-required-badge.pro-trader{background:#f0eaff;color:#6941c6;border-color:#d9ccff}
+.eligibility-required-badge.active{background:#e0f2fe;color:#0369a1;border-color:#bae6fd}
+.eligibility-required-badge.old{background:#e8eefc;color:#344e9a;border-color:#cbd7fb}
+.eligibility-required-badge.any{background:#eef1f5;color:#667085;border-color:#e4e7ec}
+body.night-mode .eligibility-required-badge{filter:brightness(.88)}
+
+/* Professional market section heading and Buy/Sell switch */
+.market-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0}
+.market-heading h2{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800;letter-spacing:-.35px;white-space:nowrap}
+.offer-count{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:25px;padding:0 7px;border-radius:999px;background:#eaf4f2;color:#087f73;font-size:12px;font-weight:800;line-height:1}
+.market-switch{display:inline-flex;align-items:center;gap:4px;padding:4px;background:#eef2f3;border:1px solid #e0e7e9;border-radius:12px;flex-shrink:0}
+.market-switch .market-action-btn{display:inline-flex;align-items:center;justify-content:center;min-width:64px;padding:8px 13px;border:0;border-radius:9px;font-size:12px;font-weight:800;line-height:1;text-decoration:none;white-space:nowrap;box-shadow:none;transition:background .16s ease,color .16s ease,transform .16s ease}
+.market-switch .buy-action{background:transparent;color:#087f73}
+.market-switch .sell-action{background:transparent;color:#bd2948}
+.market-switch .buy-action.active{background:#087f73;color:#fff;box-shadow:0 2px 6px rgba(8,127,115,.2)}
+.market-switch .sell-action.active{background:#c52d4c;color:#fff;box-shadow:0 2px 6px rgba(197,45,76,.2)}
+.market-switch .market-action-btn:active{transform:scale(.97)}
+@media(max-width:380px){.market-heading{gap:7px}.market-heading h2{font-size:16px;gap:6px}.market-switch{gap:2px;padding:3px}.market-switch .market-action-btn{min-width:54px;padding:8px 9px}}
+
+
+ 
+ /* Clear teal glass: remove the milky white panel fill while keeping day/night contrast. */
+ body:not(.night-mode) .market-tabs,
+ body:not(.night-mode) .search-box,
+ body:not(.night-mode) .offer-card,
+ body:not(.night-mode) .modal-box,
+ body:not(.night-mode) .trade-payment-field,
+ body:not(.night-mode) .trade-amount-field,
+ body:not(.night-mode) .trade-value-card,
+ body:not(.night-mode) .details,
+ body:not(.night-mode) .bottom-nav,
+ body:not(.night-mode) .market-profile,
+ body:not(.night-mode) .trade-confirm-card{
+   background:linear-gradient(135deg,rgba(12,91,83,.20),rgba(22,112,105,.10))!important;
+   border:1px solid rgba(8,127,115,.30)!important;
+   box-shadow:0 14px 38px rgba(7,61,58,.10),inset 0 1px 0 rgba(255,255,255,.20)!important;
+   backdrop-filter:blur(24px) saturate(160%)!important;
+   -webkit-backdrop-filter:blur(24px) saturate(160%)!important;
+ }
+ body:not(.night-mode) .market-tab{background:rgba(8,127,115,.10)!important;color:#17534d!important;border-color:rgba(8,127,115,.18)!important}
+ body:not(.night-mode) .market-tab.active{background:linear-gradient(135deg,#087f73,#0a9b87)!important;color:#fff!important;border-color:rgba(8,127,115,.5)!important}
+ body:not(.night-mode) .section-title h2,
+ body:not(.night-mode) .market-heading h2,
+ body:not(.night-mode) .modal-box h3,
+ body:not(.night-mode) .modal-box label,
+ body:not(.night-mode) .trade-value-title,
+ body:not(.night-mode) .detail-row strong,
+ body:not(.night-mode) .offer-user,
+ body:not(.night-mode) .offer-user-button,
+ body:not(.night-mode) .offer-label,
+ body:not(.night-mode) .offer-amount{color:#173b39!important}
+ body:not(.night-mode) .modal-box .details,
+ body:not(.night-mode) .trade-payment-field,
+ body:not(.night-mode) .trade-amount-field,
+ body:not(.night-mode) .trade-value-card{color:#173b39!important}
+ body:not(.night-mode) .offer-card:before,
+ body:not(.night-mode) .market-tabs:before,
+ body:not(.night-mode) .search-box:before,
+ body:not(.night-mode) .trade-value-card:before{background:linear-gradient(125deg,rgba(255,255,255,.10),transparent 38%,rgba(8,127,115,.07))!important}
+ body:not(.night-mode) .modal-box{background:linear-gradient(145deg,rgba(14,75,70,.18),rgba(19,105,94,.10))!important}
+ body:not(.night-mode) .modal-box .details{background:rgba(8,127,115,.08)!important}
+ body:not(.night-mode) .trade-payment-trigger{background:rgba(8,127,115,.10)!important;color:#17483f!important}
+ body:not(.night-mode) .market-profile{background:rgba(8,127,115,.10)!important}
+ 
+</style>
+<style>
+.trade-payment-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;left:-9999px!important}
+.trade-payment-picker{position:relative;width:100%;z-index:20}
+.trade-payment-trigger{width:100%;min-height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;border:1.5px solid #b8d8d0;border-radius:12px;background:linear-gradient(105deg,#f0faf7 0%,#fff 88%);color:#17483f;text-align:left;box-shadow:0 2px 8px rgba(8,127,115,.07),inset 0 1px 0 rgba(255,255,255,.8);cursor:pointer;transition:border-color .18s,box-shadow .18s,background .18s,transform .12s;font:inherit}
+.trade-payment-trigger::after{content:'Tap to choose';flex:0 0 auto;margin-left:auto;padding:6px 9px;border-radius:7px;background:#e2f3ee;color:#087f73;font-size:11px;font-weight:700;letter-spacing:.1px;white-space:nowrap}
+.trade-payment-trigger:hover{border-color:#087f73;background:linear-gradient(105deg,#e8f7f2 0%,#f8fcfa 88%);box-shadow:0 4px 14px rgba(8,127,115,.13)}
+.trade-payment-trigger:active{transform:scale(.995);background:#e7f5f0}
+.trade-payment-trigger:disabled{cursor:not-allowed;opacity:.65}
+
+.trade-payment-trigger:focus-visible{outline:3px solid rgba(8,127,115,.15);border-color:#087f73}
+
+.trade-payment-trigger-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.trade-payment-trigger-title{font-size:14px;font-weight:600;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+
+.trade-payment-menu{display:none;position:absolute;top:calc(100% + 7px);left:0;right:0;max-height:245px;overflow:auto;padding:0;background:#fff;border:1px solid #dce8e5;border-radius:12px;box-shadow:0 14px 34px rgba(13,40,43,.18);z-index:100}
+.trade-payment-picker.open .trade-payment-menu{display:block}
+.trade-payment-choice{width:100%;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 15px;border:0;border-bottom:1px solid #edf1f3;border-radius:0;background:#fff;color:#202c32;text-align:left;font-size:13px;font-weight:600}
+.trade-payment-choice:last-child{border-bottom:0}
+.trade-payment-choice:hover{background:#f7fbfa}
+.trade-payment-choice[aria-selected="true"]{background:#eff9f6;color:#05675d;box-shadow:inset 3px 0 #087f73}
+.trade-payment-choice-name{flex:1;overflow-wrap:anywhere}
+.trade-payment-choice-indicator{position:relative;display:block;flex:0 0 19px;width:19px;height:19px;border:1.7px solid #aebbb8;border-radius:50%;background:#fff;transition:border-color .16s,background .16s,box-shadow .16s}
+.trade-payment-choice[aria-selected="true"] .trade-payment-choice-indicator{border:5px solid #087f73;background:#fff;box-shadow:0 0 0 3px rgba(8,127,115,.10)}
+.trade-payment-choice[aria-selected="true"]{background:linear-gradient(90deg,#eaf7f3,#f7fcfa);color:#075e54;box-shadow:inset 3px 0 #087f73}
+.trade-payment-choice{transition:background .16s,color .16s}
+.trade-payment-empty{padding:13px;color:#71817d;font-size:12px}
+body.night-mode .trade-payment-trigger{background:linear-gradient(105deg,#183a32,#172522)!important;color:#edf7f4!important;border-color:#52786c!important;box-shadow:0 2px 9px rgba(0,0,0,.2)}
+body.night-mode .trade-payment-trigger::after{background:#254b41;color:#83e0c9}
+body.night-mode .trade-payment-trigger:hover{background:linear-gradient(105deg,#20483d,#1a302a)!important;border-color:#70b8a5!important}
+
+body.night-mode .trade-payment-menu{background:#14221f!important;border-color:#45635b!important}
+body.night-mode .trade-payment-choice{background:#172b29;color:#e5f1ee;border-color:#304641}
+body.night-mode .trade-payment-choice:hover{background:#203a34}
+body.night-mode .trade-payment-choice[aria-selected="true"]{background:#183f38;color:#b8f2df}
+body.night-mode .trade-payment-choice[aria-selected="true"] .trade-payment-choice-indicator{background:#172b29;border-color:#10a889;box-shadow:0 0 0 3px rgba(16,168,137,.14)}
+body.night-mode .trade-payment-empty{color:#a9bbb6}
+@media(max-width:380px){.trade-payment-trigger{min-height:46px;padding:9px 11px}.trade-payment-choice{min-height:49px;padding:11px 13px}}
+</style><style>.trade-payment-field{margin:14px 0;padding:14px;border:1px solid rgba(8,127,115,.2);border-radius:16px;background:linear-gradient(135deg,rgba(8,127,115,.07),rgba(8,127,115,.025))}.trade-payment-heading{display:flex;align-items:center;gap:9px;margin:0 0 10px}.trade-payment-heading label{display:block;font-size:13px;font-weight:750;color:#087f73;margin:0}.trade-payment-brand{font-size:13px;font-weight:850;letter-spacing:-.2px;color:#087f73;white-space:nowrap}.trade-payment-divider{height:19px;width:1px;background:rgba(8,127,115,.25);flex:0 0 1px}.trade-payment-logo{width:30px;height:30px;object-fit:contain;flex:0 0 30px}.trade-payment-field select{box-sizing:border-box;width:100%;min-height:48px;padding:11px 42px 11px 13px;border:1px solid rgba(8,127,115,.3);border-radius:11px;background-color:#fff;color:#172033;font-size:14px;font-weight:600;outline:0}.trade-payment-field select:focus{border-color:#087f73;box-shadow:0 0 0 3px rgba(8,127,115,.13)}.trade-payment-note{font-size:11px;line-height:1.45;color:#71817d;margin-top:8px}@media(prefers-color-scheme:dark){.trade-payment-field{background:linear-gradient(135deg,rgba(8,127,115,.17),rgba(8,127,115,.07));border-color:rgba(16,168,137,.3)}.trade-payment-field label{color:#65d7c0}.trade-payment-field select{background-color:#202a28;color:#f3f7f6;border-color:rgba(16,168,137,.4)}.trade-payment-note{color:#a9bbb6}}
+/* Refined P2P Social trade modal */
+.modal{padding:18px;background:rgba(12,22,28,.64);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);overscroll-behavior:contain}
+.modal-box{position:relative;width:min(100%,480px);max-height:min(88vh,760px);overflow-y:auto;overscroll-behavior:contain;padding:26px;border:1px solid rgba(255,255,255,.78);border-radius:26px;background:#fff;box-shadow:0 28px 90px rgba(0,0,0,.28);scrollbar-width:thin;scrollbar-color:#cbd5d8 transparent}
+.modal-box:before{content:"";position:absolute;top:0;left:0;right:0;height:5px;border-radius:26px 26px 0 0;background:linear-gradient(90deg,#b4233f,#e16b82)}
+.modal-box h3{margin:3px 0 18px;padding:0 0 15px;border-bottom:1px solid #edf1f2;color:#172033;font-size:21px;font-weight:800;letter-spacing:-.45px;line-height:1.3}
+.modal-box h3:before{content:"P2P SOCIAL";display:block;margin-bottom:7px;color:#b4233f;font-size:10px;font-weight:850;letter-spacing:1.5px}
+.modal-box .details{display:grid;gap:0;margin:0 0 14px!important;padding:13px 15px;border:1px solid #e9eeee;border-radius:16px;background:#f9fbfb}
+.modal-box .detail-row{display:flex;align-items:flex-start;gap:14px;margin:0;padding:9px 0;border-bottom:1px solid #edf1f1;font-size:12px;line-height:1.45}
+.modal-box .detail-row:last-child{border-bottom:0}
+.modal-box .detail-row span:first-child{color:#78858a;font-weight:550}
+.modal-box .detail-row strong{max-width:64%;color:#202b31;font-weight:700}
+.trade-payment-field,.trade-amount-field{margin:12px 0;padding:15px;border:1px solid #e6edeb;border-radius:17px;background:#fbfdfc}
+.trade-payment-heading{margin-bottom:11px}
+.trade-payment-heading label,.trade-amount-heading label{color:#b4233f;font-size:13px;font-weight:800}
+.trade-payment-logo{width:32px;height:32px}
+.trade-payment-field select{min-height:50px;border-radius:12px;font-weight:650}
+.trade-amount-field input{min-height:58px;border-radius:13px;font-size:21px;letter-spacing:-.3px}
+.trade-amount-unit,.trade-value-badge{border-radius:999px;font-weight:850}
+.trade-value-card{margin:12px 0 16px;padding:17px;border:1px solid rgba(180,35,63,.10);border-radius:18px;background:linear-gradient(145deg,#fbfefd,#fff6f7)}
+.trade-value-title{font-size:14px;font-weight:800}
+.trade-value-row{padding:9px 0;font-size:13px}
+.trade-value-row strong{font-variant-numeric:tabular-nums}
+.trade-value-total{margin-top:7px;padding-top:14px;border-top:1px solid rgba(180,35,63,.10);font-size:15px}
+.trade-value-total strong{color:#b4233f;font-size:18px;font-weight:850}
+.modal-actions{position:sticky;bottom:-26px;display:grid;grid-template-columns:.8fr 1.2fr;gap:10px;margin:0 -2px -2px;padding:14px 2px 2px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 22%)}
+.modal-actions button{min-height:49px;border-radius:13px;font-size:14px;font-weight:800}
+.modal-actions .close-btn{background:#f2f4f5;border:1px solid #e5e9eb!important;color:#4b5960}
+.modal-actions .confirm-btn{background:#b4233f;box-shadow:0 7px 18px rgba(180,35,63,.10)}
+@media(max-width:600px){.modal{align-items:flex-end;padding:0}.modal-box{width:100%;max-width:none;max-height:92dvh;padding:24px 18px max(18px,env(safe-area-inset-bottom));border-radius:25px 25px 0 0;border:0;animation:tradeSheetIn .22s ease-out}.modal-box:before{border-radius:25px 25px 0 0}.modal-box h3{font-size:20px}.modal-actions{bottom:calc(-1 * max(18px,env(safe-area-inset-bottom)));margin-bottom:calc(-1 * max(18px,env(safe-area-inset-bottom)));padding-bottom:max(18px,env(safe-area-inset-bottom))}}
+@keyframes tradeSheetIn{from{opacity:.7;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-color-scheme:dark){.modal-box{background:#172321;border-color:#30413e;color:#edf5f2}.modal-box h3{color:#f3f7f6;border-color:#30413e}.modal-box .details{background:#1d2b28;border-color:#30413e}.modal-box .detail-row{border-color:#30413e}.modal-box .detail-row strong{color:#edf5f2}.trade-payment-field,.trade-amount-field{background:#1d2b28;border-color:#354943}.trade-value-card{background:linear-gradient(145deg,#1d2b28,#202d2b);border-color:#35524a}.trade-value-row span,.trade-payment-note,.trade-amount-hint{color:#a9bbb6}.modal-actions{background:linear-gradient(180deg,rgba(23,35,33,0),#172321 22%)}.modal-actions .close-btn{background:#293936;border-color:#40504d!important;color:#e1eae7}}
+
+/* Complete night-mode trade modal contrast */
+body.night-mode .modal{background:rgba(2,9,12,.82)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+body.night-mode .modal-box{background:#101d1b!important;color:#edf7f4!important;border:1px solid #35514b!important;box-shadow:0 28px 90px rgba(0,0,0,.72)!important;color-scheme:dark}
+body.night-mode .modal-box h3{color:#f4faf8!important;border-color:#304640!important}
+body.night-mode .modal-box h3:before{color:#e05a72!important}
+body.night-mode .modal-box .details{background:#172824!important;border-color:#35514b!important}
+body.night-mode .modal-box .detail-row{border-color:#304640!important}
+body.night-mode .modal-box .detail-row span:first-child{color:#a9beb7!important}
+body.night-mode .modal-box .detail-row strong{color:#f0f7f4!important}
+body.night-mode .trade-payment-field,body.night-mode .trade-amount-field{background:#172824!important;border-color:#35514b!important}
+body.night-mode .trade-payment-heading label,body.night-mode .trade-amount-heading label{color:#e05a72!important}
+body.night-mode .trade-payment-field select{background:#0e1b19!important;color:#f2faf7!important;border-color:#45635b!important}
+body.night-mode .trade-payment-field select option{background:#0e1b19!important;color:#f2faf7!important}
+body.night-mode .trade-amount-field input,body.night-mode .modal-box input{background:#0e1b19!important;color:#f2faf7!important;border-color:#45635b!important}
+body.night-mode .trade-payment-note,body.night-mode .trade-amount-hint{color:#b1c5be!important}
+body.night-mode .trade-amount-unit,body.night-mode .trade-value-badge{background:rgba(255,255,255,.09)!important;color:#f0faf6!important;border:1px solid #45635b}
+body.night-mode .trade-value-card{background:linear-gradient(145deg,#172824,#1b302a)!important;border-color:#35564d!important}
+body.night-mode .trade-value-title,body.night-mode .trade-value-row strong{color:#f0f7f4!important}
+body.night-mode .trade-value-row span{color:#b1c5be!important}
+body.night-mode .trade-value-total{border-color:#45635b!important}
+body.night-mode .trade-value-total strong{color:#e05a72!important}
+body.night-mode .modal-actions{background:linear-gradient(180deg,rgba(16,29,27,0),#101d1b 24%)!important}
+body.night-mode .modal-actions .close-btn{background:#263a35!important;color:#f0f7f4!important;border-color:#45635b!important}
+body.night-mode .modal-actions .confirm-btn{color:#fff!important}
+@media(max-width:600px){body.night-mode .modal-box{background:#101d1b!important}}
+</style>
+<style>.trade-modal-brand{display:flex;align-items:center;gap:10px;padding:0 0 13px;margin:0 0 14px;border-bottom:1px solid #e5eeeb}.trade-modal-brand img{width:36px;height:36px;flex:0 0 36px;object-fit:contain;padding:3px;border-radius:11px;background:#087f73}.trade-modal-brand span{font-size:17px;font-weight:850;letter-spacing:-.35px;color:#087f73}.trade-bank-brand{display:flex;flex-direction:column;gap:4px;margin:10px 0 14px;padding:11px 13px;border:1px solid #cce8e1;border-left:4px solid #087f73;border-radius:12px;background:linear-gradient(135deg,#effaf6,#fff);box-shadow:0 4px 12px rgba(8,127,115,.07)}.trade-bank-brand-label{font-size:9px;font-weight:800;letter-spacing:1px;color:#66817a}.trade-bank-brand strong{font-size:15px;font-weight:850;color:#087f73;overflow-wrap:anywhere}body:not(.night-mode) .modal-box{background:#fff!important;color:#172b28!important;border:1px solid #e0ece8;box-shadow:0 24px 70px rgba(12,45,40,.18)}body:not(.night-mode) .modal-box h3{color:#172b28}body.night-mode .trade-modal-brand{border-color:#304640}body.night-mode .trade-modal-brand span{color:#58cdb5}body.night-mode .trade-modal-brand img{background:#087f73}body.night-mode .trade-bank-brand{background:linear-gradient(135deg,#173b35,#172824);border-color:#35675c;border-left-color:#48c5ae}body.night-mode .trade-bank-brand-label{color:#a4c2b9}body.night-mode .trade-bank-brand strong{color:#63d7bd}body.night-mode .modal-box{border-radius:20px!important}</style>
+<style>
+/* Explicit Day Mode: do not inherit dark system colors inside the trade modal */
+body:not(.night-mode) .modal{background:rgba(15,32,38,.42)!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+body:not(.night-mode) .modal-box{background:#fff!important;color:#172033!important;border:1px solid #e2ece9!important;box-shadow:0 24px 70px rgba(12,45,40,.18)!important;color-scheme:light!important}
+body:not(.night-mode) .modal-box h3{background:transparent!important;color:#172033!important;border-color:#e8eeee!important}
+body:not(.night-mode) .modal-box .details{background:#f8fbfa!important;color:#172033!important;border-color:#e5eeeb!important}
+body:not(.night-mode) .modal-box .detail-row{background:transparent!important;border-color:#e8eeee!important;color:#172033!important}
+body:not(.night-mode) .modal-box .detail-row span:first-child{color:#647773!important}
+body:not(.night-mode) .modal-box .detail-row strong{color:#172b28!important}
+body:not(.night-mode) .trade-payment-field,body:not(.night-mode) .trade-amount-field{background:#f2faf7!important;border-color:#d5eae3!important;color:#172033!important}
+body:not(.night-mode) .trade-payment-heading label,body:not(.night-mode) .trade-amount-heading label{color:#087f73!important}
+body:not(.night-mode) .trade-payment-field select,body:not(.night-mode) .trade-amount-field input,body:not(.night-mode) .modal-box input{background:#fff!important;color:#172033!important;border-color:#cbded8!important;color-scheme:light!important}
+body:not(.night-mode) .trade-payment-field select option{background:#fff!important;color:#172033!important}
+body:not(.night-mode) .trade-payment-note,body:not(.night-mode) .trade-amount-hint{color:#71817d!important}
+body:not(.night-mode) .trade-amount-unit,body:not(.night-mode) .trade-value-badge{background:#e6f4ef!important;color:#087f73!important;border-color:#cfe7df!important}
+body:not(.night-mode) .trade-value-card{background:linear-gradient(145deg,#f2faf7,#fff)!important;border-color:#d8ebe4!important}
+body:not(.night-mode) .trade-value-title,body:not(.night-mode) .trade-value-row strong{color:#172b28!important}
+body:not(.night-mode) .trade-value-row span{color:#71817d!important}
+body:not(.night-mode) .trade-value-total{border-color:#d8e8e2!important}
+body:not(.night-mode) .trade-value-total strong{color:#087f73!important}
+body:not(.night-mode) .modal-actions{background:linear-gradient(180deg,rgba(255,255,255,0),#fff 24%)!important}
+body:not(.night-mode) .modal-actions .close-btn{background:#f1f5f4!important;color:#334640!important;border-color:#dce7e3!important}
+body:not(.night-mode) .trade-modal-brand{border-color:#e5eeeb!important}
+body:not(.night-mode) .trade-modal-brand span{color:#087f73!important}
+body:not(.night-mode) .trade-bank-brand{background:linear-gradient(135deg,#effaf6,#fff)!important;border-color:#cce8e1!important;border-left-color:#087f73!important}
+body:not(.night-mode) .trade-bank-brand-label{color:#66817a!important}
+body:not(.night-mode) .trade-bank-brand strong{color:#087f73!important}
+</style>
+<script>/* Sync market modal theme with the P2P Social Appearance setting. */document.addEventListener("DOMContentLoaded",function(){try{document.body.classList.toggle("night-mode",localStorage.getItem("p2p-social-theme")==="night")}catch(e){document.body.classList.remove("night-mode")}});</script><style>
+.trade-confirm-overlay{display:none;position:fixed;inset:0;z-index:10050;align-items:center;justify-content:center;padding:20px;background:rgba(12,25,30,.48);backdrop-filter:blur(3px)}
+.trade-confirm-overlay.show{display:flex}
+.trade-confirm-card{width:min(100%,380px);padding:22px;border:1px solid #dce9e5;border-radius:18px;background:#fff;color:#172b29;box-shadow:0 20px 60px rgba(8,35,31,.24);animation:tradeConfirmIn .18s ease-out}
+@keyframes tradeConfirmIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.trade-confirm-brand{display:flex;align-items:center;gap:9px;margin-bottom:18px;color:#17483f;font-size:14px;font-weight:800}
+.trade-confirm-brand img{width:28px;height:28px;object-fit:contain}
+.trade-confirm-brand b{color:#087f73}
+.trade-confirm-card h3{margin:0 0 9px;font-size:18px;font-weight:800;letter-spacing:-.3px}
+.trade-confirm-card p{margin:0;color:#52645f;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.trade-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.trade-confirm-actions button{min-width:88px;min-height:42px;padding:0 17px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer}
+.trade-confirm-cancel{border:1px solid #d6e1dd;background:#fff;color:#40534d}
+.trade-confirm-ok{border:1px solid #087f73;background:#087f73;color:#fff;box-shadow:0 3px 8px rgba(8,127,115,.18)}
+.trade-confirm-ok:hover{background:#066b61}
+body.night-mode .trade-confirm-card{background:#172522;color:#edf7f4;border-color:#40564f}
+body.night-mode .trade-confirm-brand{color:#e3f5ef}
+body.night-mode .trade-confirm-brand b{color:#65d7c0}
+body.night-mode .trade-confirm-card p{color:#bdcbc6}
+body.night-mode .trade-confirm-cancel{background:#20332e;color:#e5f1ee;border-color:#45635b}
+</style>
+<style>
+
+/* P2P Social glass market refresh — visual layer only; trading logic is unchanged. */
+html,body{min-height:100%;background:#061522}
+body{position:relative;isolation:isolate;overflow-x:hidden;color:#edf8f6;background:radial-gradient(ellipse at 50% 0%,#123d4a 0%,#081b2b 48%,#030a14 100%);transition:background .3s ease,color .3s ease}
+.market-3d-backdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;perspective:1000px;background:radial-gradient(ellipse at 18% 22%,rgba(20,166,145,.15),transparent 34%),radial-gradient(ellipse at 85% 72%,rgba(40,116,174,.16),transparent 38%),radial-gradient(ellipse at 50% 50%,rgba(8,30,48,.08),transparent 65%)}
+.market-3d-backdrop:before{content:"";position:absolute;width:min(76vw,680px);aspect-ratio:1;left:50%;top:43%;transform:translate(-50%,-50%) rotateX(62deg) rotateZ(-18deg);border-radius:50%;background:radial-gradient(circle at 34% 28%,rgba(173,255,236,.96) 0%,rgba(37,185,158,.78) 8%,rgba(12,93,115,.9) 34%,rgba(5,28,53,.98) 68%,rgba(2,10,22,1) 100%);box-shadow:inset -35px -48px 85px rgba(0,0,0,.68),inset 16px 12px 36px rgba(190,255,245,.22),0 0 90px rgba(20,188,163,.19);opacity:.38;animation:marketOrbFloat 18s ease-in-out infinite}
+.market-3d-backdrop:after{content:"";position:absolute;left:50%;top:43%;width:min(104vw,900px);height:min(33vw,290px);transform:translate(-50%,-50%) rotate(-17deg);border:1px solid rgba(131,236,218,.22);border-radius:50%;box-shadow:0 0 25px rgba(49,195,174,.08),inset 0 0 22px rgba(49,195,174,.06);opacity:.8;animation:marketRingDrift 28s linear infinite}
+.market-3d-stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 8% 13%,#d8fff7 55%,transparent 100%),radial-gradient(1px 1px at 22% 68%,#fff 55%,transparent 100%),radial-gradient(1.5px 1.5px at 39% 27%,#c4fff3 55%,transparent 100%),radial-gradient(1px 1px at 58% 82%,#fff 55%,transparent 100%),radial-gradient(1px 1px at 76% 19%,#d8fff7 55%,transparent 100%),radial-gradient(1px 1px at 91% 57%,#fff 55%,transparent 100%);background-size:230px 190px,310px 270px,390px 330px,270px 240px,440px 370px,350px 300px;opacity:.65}
+@keyframes marketOrbFloat{0%,100%{translate:0 0}50%{translate:0 -16px}}
+@keyframes marketRingDrift{to{transform:translate(-50%,-50%) rotate(343deg)}}
+header{background:rgba(5,20,31,.72)!important;color:#f4fffc!important;border-bottom:1px solid rgba(178,244,231,.18)!important;box-shadow:0 12px 34px rgba(0,0,0,.18)!important;backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
+.brand-name,header .security{color:#f2fffb!important}
+.brand-name span{color:#83e6d2!important}
+header .security{background:rgba(255,255,255,.09)!important;border:1px solid rgba(195,255,242,.2);border-radius:999px;padding:8px 12px}
+.container{position:relative;z-index:1}
+.market-tabs,.search-box,.offer-card,.section-title,.market-heading,.trade-payment-field,.trade-amount-field,.trade-value-card,.modal-box,.details,.bottom-nav{background:rgba(10,30,43,.68)!important;border:1px solid rgba(180,232,226,.17)!important;box-shadow:0 14px 38px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.06)!important;backdrop-filter:blur(20px) saturate(145%);-webkit-backdrop-filter:blur(20px) saturate(145%);color:#edf8f6}
+.market-tabs{border-radius:16px!important;padding:7px!important}
+.market-tab{background:rgba(255,255,255,.07)!important;color:#c0d8d5!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:11px!important}
+.market-tab.active{background:linear-gradient(135deg,#087f73,#16a88e)!important;color:#fff!important;border-color:rgba(140,255,228,.38)!important;box-shadow:0 7px 20px rgba(8,127,115,.3)!important}
+.search-box{border-radius:16px!important;padding:12px!important}
+.search-box input,.modal-box input,.trade-amount-field input{background:rgba(235,249,247,.94)!important;color:#122c35!important;border:1px solid rgba(145,206,197,.5)!important;border-radius:11px!important}
+.section-title{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;color:#e9f8f5}
+.section-title h2,.market-heading h2{color:#effbf8!important}
+.offer-list{background:transparent!important}
+.offer-card{border-radius:17px!important;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease!important}
+.offer-card:hover{transform:translateY(-3px);border-color:rgba(107,225,203,.5)!important;box-shadow:0 18px 42px rgba(0,0,0,.25),0 0 22px rgba(8,127,115,.1)!important}
+.offer-user,.offer-user-button,.offer-label,.offer-price-label,.offer-amount,.offer-method,.offer-price{color:#e8f6f3!important}
+.offer-price{color:#7ce3cf!important}
+.offer-method{color:#b1c9c6!important}
+.user-badge,.market-active-badge{box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.pending-badge{background:rgba(164,112,25,.18)!important;color:#ffd98b!important;border-color:rgba(255,207,112,.25)!important}
+.offer-trade{box-shadow:0 7px 18px rgba(8,127,115,.24);border:1px solid rgba(255,255,255,.13)!important}
+.modal{background:rgba(0,8,16,.68)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.modal-box{background:rgba(8,27,40,.94)!important;border-color:rgba(177,235,225,.23)!important;border-radius:22px!important;box-shadow:0 28px 90px rgba(0,0,0,.48)!important}
+.modal-box h3,.modal-box label,.trade-value-title,.detail-row strong{color:#effbf8}
+.details{border-radius:14px!important}
+.trade-value-card{background:rgba(14,54,59,.58)!important;border-color:rgba(110,219,197,.2)!important}
+.trade-value-row,.trade-value-row span,.trade-amount-hint,.trade-payment-note{color:#b8d0cc}
+.trade-value-badge{background:rgba(8,127,115,.25)!important;color:#8cebd7!important}
+.bottom-nav{background:rgba(5,19,30,.84)!important;border-top:1px solid rgba(178,244,231,.18)!important;box-shadow:0 -12px 35px rgba(0,0,0,.2)!important}
+.bottom-nav a{color:#a8c0bd!important}
+.bottom-nav a.active{color:#78e1cd!important}
+.toast{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body:not(.night-mode){background:radial-gradient(ellipse at 50% 0%,#e3f4f1 0%,#c7e1e5 48%,#a8cbd7 100%)!important;color:#17313b!important}
+body:not(.night-mode) .market-3d-backdrop{background:radial-gradient(ellipse at 18% 22%,rgba(20,166,145,.16),transparent 34%),radial-gradient(ellipse at 85% 72%,rgba(40,116,174,.14),transparent 38%)}
+body:not(.night-mode) .market-3d-backdrop:before{opacity:.24}
+body:not(.night-mode) .market-3d-backdrop:after{border-color:rgba(8,127,115,.2)}
+body:not(.night-mode) header{background:rgba(247,255,253,.72)!important;color:#17313b!important;border-bottom-color:rgba(8,127,115,.16)!important}
+body:not(.night-mode) .brand-name,body:not(.night-mode) header .security{color:#17313b!important}
+body:not(.night-mode) header .security{background:rgba(8,127,115,.08)!important;border-color:rgba(8,127,115,.18)}
+body:not(.night-mode) .market-tabs,body:not(.night-mode) .search-box,body:not(.night-mode) .offer-card,body:not(.night-mode) .modal-box,body:not(.night-mode) .trade-payment-field,body:not(.night-mode) .trade-amount-field,body:not(.night-mode) .trade-value-card,body:not(.night-mode) .details,body:not(.night-mode) .bottom-nav{background:rgba(250,255,254,.68)!important;border-color:rgba(57,125,126,.2)!important;color:#17313b!important;box-shadow:0 12px 34px rgba(31,83,92,.1),inset 0 1px 0 rgba(255,255,255,.7)!important}
+body:not(.night-mode) .market-tab{background:rgba(255,255,255,.5)!important;color:#49666b!important}
+body:not(.night-mode) .market-tab.active{background:linear-gradient(135deg,#087f73,#16a88e)!important;color:#fff!important}
+body:not(.night-mode) .section-title h2,body:not(.night-mode) .market-heading h2,body:not(.night-mode) .modal-box h3,body:not(.night-mode) .modal-box label,body:not(.night-mode) .trade-value-title,body:not(.night-mode) .detail-row strong{color:#17313b!important}
+body:not(.night-mode) .offer-user,body:not(.night-mode) .offer-user-button,body:not(.night-mode) .offer-label,body:not(.night-mode) .offer-price-label,body:not(.night-mode) .offer-amount{color:#17313b!important}
+body:not(.night-mode) .offer-price{color:#087f73!important}
+body:not(.night-mode) .offer-method,body:not(.night-mode) .trade-value-row,body:not(.night-mode) .trade-value-row span,body:not(.night-mode) .trade-amount-hint,body:not(.night-mode) .trade-payment-note{color:#597477!important}
+body:not(.night-mode) .bottom-nav a{color:#647c7e!important}
+body:not(.night-mode) .bottom-nav a.active{color:#087f73!important}
+body.night-mode{background:radial-gradient(ellipse at 50% 0%,#123d4a 0%,#081b2b 48%,#030a14 100%)!important;color:#edf8f6!important}
+@media(max-width:520px){.market-3d-backdrop:before{width:112vw;top:38%;opacity:.3}.market-3d-backdrop:after{width:125vw;height:42vw;top:38%}.offer-card{border-radius:15px!important}.container{padding-left:12px;padding-right:12px}}
+@media(prefers-reduced-motion:reduce){.market-3d-backdrop:before,.market-3d-backdrop:after{animation:none!important}}
+
+</style>
+</head>
+<body>
+<div class="market-3d-backdrop" aria-hidden="true"><div id="marketEarth"></div><span class="market-3d-stars"></span></div>
+
+<header>
+<div class="brand">
+<img class="brand-logo" src="./p2p-logo.svg" alt="P2P Social Logo">
+<div class="brand-name">P2P <span>Social</span></div>
+</div>
+<div class="security"> Sell Market</div>
+</header>
+
+<main class="container">
+<div class="market-tabs">
+<button id="usdtTab" class="market-tab active" data-pair="USDT_RUB" onclick="setMarketPair('USDT_RUB')">USDT / RUB</button>
+<button id="tonTab" class="market-tab" data-pair="TON_RUB" onclick="setMarketPair('TON_RUB')">TON / RUB</button>
+
+
+</div>
+
+<div class="search-box">
+<input id="usdtSearch" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Search USDT Amount" oninput="searchUSDTAmount()">
+</div>
+
+<div class="section-title">
+<div class="market-heading"><h2> Offers <span class="offer-count" id="offerCount">0</span></h2><nav class="market-switch" aria-label="Market type"><a class="market-action-btn buy-action" href="buyrub.html">Buy</a><a class="market-action-btn sell-action active" href="sellrub.html" aria-current="page">Sell</a></nav></div>
+<div class="section-actions">
+<button id="offerViewButton" class="view-btn" onclick="toggleOffers()">View All</button>
+<button class="refresh-btn" onclick="loadSellMarket()">Refresh</button>
+</div>
+</div>
+<section id="offers" class="offer-list"><div class="empty"><div class="empty-icon"></div><strong>Loading available sell...</strong></div></section>
+</main>
+
+<div id="tradeModal" class="modal">
+<div class="modal-box">
+<div class="trade-modal-brand"><img src="./p2p-logo.svg" alt="P2P Social"><span>P2P Social</span></div>
+<h3 id="tradeTitle">Sell USDT to Buyer</h3>
+<div id="tradeSummary"></div><div class="trade-payment-field"><div class="trade-payment-heading"><label for="tradePaymentMethod">Choose payment method</label></div><div class="trade-payment-picker" id="tradePaymentPicker"></div><select id="tradePaymentMethod" class="trade-payment-native" aria-hidden="true" tabindex="-1"><option value="">Not set</option></select><div class="trade-payment-note">Choose one of the buyer’s listed payment methods. Payment details will be shared in Messages.</div></div>
+<div class="trade-amount-field"><div class="trade-amount-heading"><label id="tradeAmountEntryLabel" for="tradeAmount">Amount to sell</label><span class="trade-amount-unit" id="tradeAmountEntryUnit">USDT</span></div><input id="tradeAmount" type="number" min="0" step="any" inputmode="decimal" placeholder="Enter amount" oninput="updateTradeValuePreview()"><div class="trade-amount-conversion" id="tradeAmountConversion" aria-live="polite" hidden></div><div class="trade-amount-hint">Enter the amount you want to sell. The currency follows the selected market.</div></div>
+<div class="trade-value-card">
+<div class="trade-value-title"><strong>Trade Value</strong><span id="tradeAssetBadge" class="trade-value-badge">USDT</span></div>
+<div class="trade-value-row"><span id="tradeAmountLabel">USDT amount</span><strong id="tradeAmountPreview">0.000000</strong></div>
+<div class="trade-value-row"><span>Trade value</span><strong id="tradeValuePreview">0.00</strong></div>
+<div class="trade-value-row trade-value-total"><span>You receive</span><strong id="tradeTotalPreview">0.00</strong></div>
+</div>
+<div class="modal-actions">
+<button class="close-btn" onclick="closeModal('tradeModal')">Cancel</button>
+<button class="confirm-btn" id="tradeSubmitButton" onclick="submitTrade()">Sell</button>
+</div>
+</div>
+</div>
+
+<div id="tradeConfirmModal" class="trade-confirm-overlay" aria-hidden="true">
+ <div class="trade-confirm-card" role="dialog" aria-modal="true" aria-labelledby="tradeConfirmTitle" aria-describedby="tradeConfirmMessage">
+  <div class="trade-confirm-brand"><img src="./p2p-logo.svg" alt=""><span>P2P <b>Social</b></span></div>
+  <h3 id="tradeConfirmTitle">Confirm trade</h3>
+  <p id="tradeConfirmMessage"></p>
+  <div class="trade-confirm-actions"><button type="button" class="trade-confirm-cancel" id="tradeConfirmCancel">Cancel</button><button type="button" class="trade-confirm-ok" id="tradeConfirmOk">OK</button></div>
+ </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<nav class="bottom-nav">
+<a href="index.html"><span class="nav-icon">🏠</span>Home</a>
+<a href="buy.html"><span class="nav-icon"></span></a>
+<a href="sell.html" class="active"><span class="nav-icon"></span></a>
+<a href="message.html"><span class="nav-icon">💬</span>Messages</a>
+<a href="profile.html"><span class="nav-icon">👤</span>Profile</a>
+</nav>
+
+<script>
+const U="https://mbsvuwrgigqfporxwpfr.supabase.co",K="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa",supabaseClient=supabase.createClient(U,K);
+let currentSession=null,currentUser=null,currentUsername=null,availableOffers=[],filteredOffers=[],selectedOffer=null,offersExpanded=false,realtimeChannel=null,tradeRealtimeChannel=null,toastTimer=null,isLoading=false,actionLoading=false,marketPair="USDT_RUB";
+const usernameCache=new Map,profileCache=new Map,pendingTrades=new Map,activeBadgeCache=new Map,badgeEligibilityCache=new Map;
+
+document.addEventListener("DOMContentLoaded",startApp);
+
+async function marketHeartbeat(){if(!currentUser)return;try{await supabaseClient.rpc("profile_heartbeat")}catch(e){console.debug("Historical online-time heartbeat unavailable",e)}}
+function startMarketPresence(){marketHeartbeat();setInterval(()=>{if(!document.hidden)marketHeartbeat()},30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)marketHeartbeat()});window.addEventListener("focus",()=>marketHeartbeat())}
+async function startApp(){
+try{
+let{data,error}=await supabaseClient.auth.getSession();
+if(error)throw error;
+currentSession=data.session;
+if(!currentSession)return showLogin();
+currentUser=currentSession.user;
+updateMarketTabs();
+await loadCurrentUsername();
+startMarketPresence();
+await loadSellMarket();
+setupRealtime()
+}catch(e){console.error(e);toast(getErrorMessage(e),"error")}
+}
+
+function showLogin(){location.href="login.html"}
+
+supabaseClient.auth.onAuthStateChange((e,s)=>{
+currentSession=s;currentUser=s?.user||null;
+if(!currentUser)currentUsername=null;
+if(e==="SIGNED_OUT"){
+if(realtimeChannel)supabaseClient.removeChannel(realtimeChannel);
+if(tradeRealtimeChannel)supabaseClient.removeChannel(tradeRealtimeChannel);
+location.href="login.html"
+}
+});
+
+function setMarketPair(pair){
+if(!["USDT_RUB","TON_RUB"].includes(pair))return;
+if(marketPair===pair)return;
+marketPair=pair;
+offersExpanded=false;
+selectedOffer=null;
+document.getElementById("usdtSearch").value="";
+updateMarketTabs();
+loadSellMarket()
+}
+
+function updateMarketTabs(){
+document.querySelectorAll(".market-tab").forEach(b=>b.classList.toggle("active",b.dataset.pair===marketPair));
+let asset=marketPair.split("_")[0];
+document.getElementById("usdtSearch").placeholder="Search "+asset+" Amount";
+document.getElementById("tradeAmount").placeholder="Enter "+asset+" amount";document.getElementById("tradeAmountEntryUnit").textContent=asset;document.getElementById("tradeAmount").setAttribute("aria-label",asset+" amount")
+}
+
+async function loadCurrentUsername(){
+if(!currentUser)return;
+try{
+let{data}=await supabaseClient.from("profiles").select("*").eq("id",currentUser.id).maybeSingle();
+currentUsername=data?.username||currentUser.user_metadata?.username||null;
+if(data)profileCache.set(String(currentUser.id),data);
+if(currentUsername)usernameCache.set(String(currentUser.id),currentUsername)
+}catch(e){currentUsername=currentUser.user_metadata?.username||null}
+}
+
+async function getUsername(id){
+if(!id)return"User";let k=String(id);
+if(profileCache.has(k))return profileCache.get(k).username||"User";
+try{let{data}=await supabaseClient.from("profiles").select("*").eq("id",id).maybeSingle();if(data){profileCache.set(k,data);if(data.username)usernameCache.set(k,data.username);return data.username||"User"}}catch(e){}
+return usernameCache.get(k)||"User"
+}
+
+async function loadOfferUsernames(){activeBadgeCache.clear();const ids=[...new Set(availableOffers.map(o=>o.user_id).filter(Boolean).map(String))];if(!ids.length)return;try{let{data,error}=await supabaseClient.from("profiles").select("*").in("id",ids);if(error)throw error;(data||[]).forEach(p=>{if(!p.id)return;profileCache.set(String(p.id),p);if(p.username)usernameCache.set(String(p.id),p.username)});await loadActiveBadgeEligibility(ids)}catch(e){console.debug("Could not refresh market profile presence",e)}}
+async function loadActiveBadgeEligibility(ids){await Promise.all(ids.map(async id=>{try{const profile=profileCache.get(String(id))||{},uid=profile.id||id,{data,error}=await supabaseClient.rpc("get_profile_badge_eligibility",{p_user_id:uid});if(error)throw error;const eligibility=Array.isArray(data)?(data[0]||{}):(data||{});activeBadgeCache.set(String(id),eligibility.active===true);badgeEligibilityCache.set(String(id),eligibility)}catch(e){activeBadgeCache.set(String(id),false);badgeEligibilityCache.set(String(id),{});console.warn("Market active badge eligibility:",e?.message||e)}}))}
+async function loadPendingTrades(ids){pendingTrades.clear();if(!ids.length)return;const{data,error}=await supabaseClient.from("p2p_trades").select("id,order_id,buyer_id,seller_id,amount,status,payment_confirmed,expires_at,created_at").in("order_id",ids);if(error)throw error;(data||[]).forEach(t=>{if(t.order_id&&!["completed","released","cancelled","canceled","expired","closed"].includes(normalizeStatus(t.status))){const key=String(t.order_id),old=pendingTrades.get(key);if(!old||Date.parse(t.created_at||"")>Date.parse(old.created_at||""))pendingTrades.set(key,t)}})}
+async function loadSellMarket(){if(!currentUser||isLoading)return;isLoading=true;document.getElementById("offers").innerHTML=emptyHtml("◌","Loading available sell...","");try{const{data,error}=await supabaseClient.from("p2p_orders").select("*").eq("order_type","buy").in("status",["active","open"]).neq("user_id",currentUser.id).order("created_at",{ascending:false});if(error)throw error;const orders=(data||[]).filter(o=>String(o.user_id)!==String(currentUser.id)&&String(o.pair||o.trading_pair||"").toUpperCase().replace("/","_")===marketPair&&["active","open"].includes(normalizeStatus(o.status)));await loadPendingTrades(orders.map(o=>o.id));availableOffers=orders.filter(o=>getOfferAvailableAmount(o)>0||pendingTrades.has(String(o.id)));availableOffers.sort((a,b)=>{const x=Number(a.price),y=Number(b.price);return Number.isFinite(x)&&Number.isFinite(y)&&x!==y?y-x:(Date.parse(b.created_at||"")||0)-(Date.parse(a.created_at||"")||0)});await loadOfferUsernames();searchUSDTAmount()}catch(e){console.error(e);availableOffers=[];filteredOffers=[];document.getElementById("offers").innerHTML=emptyHtml("⚠️","Could not load available sell.",getErrorMessage(e))}finally{isLoading=false}}
+
+function searchUSDTAmount(){
+let e=document.getElementById("usdtSearch"),v=Number(e?.value);
+filteredOffers=e&&e.value.trim()&&Number.isFinite(v)&&v>0?
+availableOffers.filter(o=>getOfferAvailableAmount(o)>=v||pendingTrades.has(String(o.id))):
+[...availableOffers];
+offersExpanded=false;
+document.getElementById("offerCount").textContent=filteredOffers.length;
+renderSellMarket()
+}
+
+function renderSellMarket(){
+let box=document.getElementById("offers");
+if(!filteredOffers.length){
+let q=document.getElementById("usdtSearch")?.value.trim();
+box.innerHTML=emptyHtml(q?"🔎":"",q?"No sell available for this amount.":"No available sell.",q?"Try a smaller amount.":"Available offers will appear here.");
+updateOfferButton();return
+}
+box.innerHTML="";
+(offersExpanded?filteredOffers:filteredOffers.slice(0,15)).forEach(o=>{
+if(String(o.user_id)===String(currentUser.id))return;
+let profile=profileCache.get(String(o.user_id))||{},
+name=marketDisplayName(profile),
+avatar=profile.avatar_url||marketAvatarFallback(name),
+pending=pendingTrades.get(String(o.id)),
+mine=pending&&String(pending.seller_id)===String(currentUser.id),
+amount=getOfferAvailableAmount(o),
+display=amount>0?amount:Number(pending?.amount||0),
+parts=getPairParts(o.pair||o.trading_pair),
+base=parts.base||marketPair.split("_")[0],
+completed=Number(profile.completed_trades??profile.trades_completed??profile.total_completed_trades??0),
+rate=Number(profile.completion_rate??profile.trade_completion_rate??profile.completed_rate??NaN),
+active=profile.is_online===true||profile.online===true||profile.active_now===true,
+verified=String(profile.verification_status||"").toLowerCase()==="verified"||profile.is_verified===true||profile.verified===true,
+merchant=String(profile.role||"").toLowerCase()==="merchant"||profile.is_merchant===true,
+card=document.createElement("div"),
+status="Pending Payment";
+if(pending){let s=normalizeStatus(pending.status);if(s==="paid"||s==="payment_confirmed"||pending.payment_confirmed)status="Payment Confirmed";else if(s==="disputed")status="Trade Disputed"}
+card.className="offer-card";
+card.innerHTML='<div class="offer-main reference-sell-card">'+
+'<div class="reference-sell-left"><div class="market-profile"><img class="market-avatar" src="'+escapeHtml(avatar)+'" onerror="this.src=\'images/profile.png\'" onclick="viewUser(\''+escapeJs(o.user_id)+'\')" alt=""><div class="market-profile-info"><div class="market-name-line"><button class="offer-user" onclick="viewUser(\''+escapeJs(o.user_id)+'\')">'+escapeHtml(name)+'</button></div><div class="profile-tags market-inline-badges">'+marketTags(profile,badgeEligibilityCache.get(String(o.user_id))||{})+'</div><div class="market-presence '+marketStatus(profile).toLowerCase()+'">'+escapeHtml(lastSeenText(profile))+'</div></div></div>'+
+'<div class="profile-status">'+marketStatus(profile)+'</div>'+
+'<div class="reference-stats">'+(completed>0?'Trade(s) '+completed.toLocaleString():'')+(Number.isFinite(rate)?' · ✓ '+rate.toFixed(2)+'% completion':'')+'</div>'+
+'<div class="reference-price">'+escapeHtml(money(o.price))+' <small>'+escapeHtml(parts.quote||"RUB")+' / '+escapeHtml(base)+'</small></div>'+
+'<div class="reference-limits"><div><span>Limit</span><strong>'+escapeHtml(limitText(o))+'</strong></div><div><span>Available</span><strong>'+escapeHtml((display||0).toLocaleString(undefined,{maximumFractionDigits:6})+' '+base)+'</strong></div></div><div class="eligibility-required-badges">'+eligibilityBadges(o)+'</div></div>'+
+'<div class="reference-sell-right"><div class="offer-method">'+escapeHtml(paymentMethods(o.payment_method))+'</div><div class="reference-time" data-expiry="'+escapeHtml(pending?.expires_at||'')+'" data-countdown="true">◴ '+escapeHtml(tradeTimerText(pending,o))+'</div>'+
+(pending?'<div class="pending-badge">⏳ '+escapeHtml(status)+'</div>':'')+
+'<button class="offer-trade '+(pending?(mine?"continue":"pending"):"")+'" '+(pending&&!mine?"disabled":"")+' onclick="'+(pending?(mine?'openExistingTrade(\''+escapeJs(pending.id)+'\')':''):'openTrade(\''+escapeJs(o.id)+'\')')+'">'+(pending?(mine?"Continue Trade":"Pending Payment"):"Sell")+'</button></div></div>';
+box.appendChild(card)
+});
+updateOfferButton()
+}
+
+function marketFeeSpent(p){return Math.max(0,Number(p?.total_fees_paid??p?.fees_paid??p?.fee_spent??p?.total_fee_spent??p?.spending_fees??p?.fee_total??0)||0)}
+function marketDisplayName(p){const clean=v=>String(v||"").trim();for(const s of [p,p?.user_metadata,p?.raw_user_meta_data]){if(!s)continue;const a=clean(s.first_name||s.firstName||s.given_name),b=clean(s.last_name||s.lastName||s.family_name);if(a&&b)return a+" "+b;for(const k of ["full_name","display_name","name","real_name"]){const v=clean(s[k]);if(v&&v.toLowerCase()!=="user"&&v.toLowerCase()!=="unknown")return v}}return "User"}function marketAvatarFallback(n){const p=String(n||"User").trim().split(/\s+/).filter(Boolean),v=(p.length>1?(p[0][0]+p[p.length-1][0]):(p[0]?.[0]||"U")).toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,2)||"U",svg='<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#087f73"/><text x="60" y="65" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#ffffff">'+v+'</text></svg>';return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg)}function marketTags(p,e={}){const role=String(p?.role??p?.account_type??"basic").toLowerCase(),vs=String(p?.verification_status||"").toLowerCase(),verified=vs==="verified"||vs==="verified_plus"||p?.is_verified===true||p?.verified===true||p?.user_verified===true,merchant=role==="merchant"||p?.is_merchant===true||p?.merchant===true,t=[];if(role!=="merchant")t.push('<span class="tag on basic">■ Basic</span>');if(verified)t.push('<span class="tag on verified">■ Verified</span>');if(merchant)t.push('<span class="tag on merchant">■ Merchant</span>');if(e.famous===true)t.push('<span class="tag on famous">♡ Famous</span>');if(e.rich===true)t.push('<span class="tag on rich">◆ Rich</span>');if(e.pro_trader===true)t.push('<span class="tag on pro-trader">♟ Pro Trader</span>');if(e.active===true)t.push('<span class="tag on active">● Active</span>');if(e.old===true)t.push('<span class="tag on old">◷ Old</span>');return t.join("")}
+function lastSeenText(p){if(p?.show_online_status===false)return"Last seen hidden";const raw=p?.last_seen_at||p?.last_seen||p?.last_active_at,ts=raw?Date.parse(raw):NaN;if(!Number.isFinite(ts))return"Offline";let n=Math.max(0,Date.now()-ts);if(n<120000||p?.is_online===true||p?.online===true||p?.active_now===true)return"Online";const units=[["year",365*86400000],["month",30*86400000],["week",7*86400000],["day",86400000],["hour",3600000],["minute",60000]];const parts=[];for(const [name,size] of units){const amount=Math.floor(n/size);if(amount>0){parts.push(amount+" "+name+(amount===1?"":"s"));n-=amount*size;if(parts.length===2)break}}return"Last seen "+(parts.length?parts.join(" "):"just now")+" ago"}function marketStatus(p){return lastSeenText(p)==="Online"?"Online":"Offline"}
+function limitText(o){const min=o.min_amount??o.minimum_amount??o.min_limit??o.minimum_limit??o.min_trade_amount??o.min_order_amount;const max=o.max_amount??o.maximum_amount??o.max_limit??o.maximum_limit??o.max_trade_amount??o.max_order_amount;const fmt=v=>v===null||v===undefined||v===""?"":Number.isFinite(Number(v))?Number(v).toLocaleString(undefined,{maximumFractionDigits:2}):String(v);if(min!==undefined&&min!==null&&min!==""&&max!==undefined&&max!==null&&max!=="")return fmt(min)+" - "+fmt(max)+" RUB";if(min!==undefined&&min!==null&&min!=="")return "Min "+fmt(min)+" RUB";if(max!==undefined&&max!==null&&max!=="")return "Max "+fmt(max)+" RUB";return "Not set"}
+function eligibilityText(o){const v=o?.eligibility??o?.eligibility_requirements??o?.eligibility_requirement??o?.eligible_for??o?.eligibility_criteria??o?.requirements;if(v===undefined||v===null||v==="")return "Not set";if(Array.isArray(v))return v.map(x=>String(x).trim()).filter(Boolean).join(" · ")||"Not set";if(typeof v==="object")return Object.entries(v).filter(([k,x])=>x!==undefined&&x!==null&&x!=="").map(([k,x])=>k+": "+String(x)).join(" · ")||"Not set";return String(v).trim()||"Not set"}
+function eligibilityBadges(o){
+ const raw=o?.eligibility??o?.eligibility_requirements??o?.eligibility_requirement??o?.eligible_for??o?.eligibility_criteria??o?.requirements;
+ const defs={basic:["■ Basic","basic"],verified:["■ Verified","verified"],merchant:["■ Merchant","merchant"],famous:["♡ Famous","famous"],rich:["◆ Rich","rich"],pro_trader:["Pro Trader","pro-trader"],active:["● Active","active"],old:["◷ Old","old"]};
+ let keys=[];
+ if(Array.isArray(raw))keys=raw.map(x=>String(x).trim().toLowerCase());
+ else if(raw&&typeof raw==="object")keys=Object.entries(raw).filter(([k,v])=>v===true||v===1||String(v).toLowerCase()==="true").map(([k])=>k.toLowerCase());
+ else if(raw!==undefined&&raw!==null&&String(raw).trim())keys=String(raw).split(/[|,;·]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+ keys=[...new Set(keys.map(k=>k.replace(/[\s-]+/g,"_")).filter(k=>defs[k]))];
+ if(!keys.length)return '<span class="eligibility-required-badge any">Any trader</span>';
+ return keys.map(k=>'<span class="eligibility-required-badge '+defs[k][1]+'">'+defs[k][0]+'</span>').join("");
+}
+
+function paymentMethods(v){const items=(Array.isArray(v)?v:typeof v==="string"?v.split(/[,;|]/):[]).map(x=>String(x).trim()).filter(Boolean);return items.length?items.join(" · "):"Not set"}
+function tradeTimerText(p,o){if(p?.expires_at){const end=Date.parse(p.expires_at);if(Number.isFinite(end)){const left=Math.max(0,Math.floor((end-Date.now())/1000));return String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0")}return "Not set"}const v=o?.payment_time_limit??o?.payment_window_minutes??o?.time_limit_minutes??o?.payment_minutes??o?.time_limit;if(v!==undefined&&v!==null&&v!==""&&Number.isFinite(Number.parseFloat(v)))return String(v).includes("min")?String(v):String(v)+" min";return "Not set"}
+function timeLimit(o){const v=o.payment_time_limit??o.payment_window_minutes??o.time_limit_minutes??o.payment_minutes??o.time_limit;return v!==undefined&&v!==null&&v!==""?(String(v).includes("min")?String(v):String(v)+" min"):"15 min"}
+function openExistingTrade(id){location.href="message.html?trade_id="+encodeURIComponent(id)+"&order_id="+encodeURIComponent(id)}
+function viewUser(id){if(id)location.href="profile.html?user_id="+encodeURIComponent(id)}
+function getOfferBankName(o){return o?.bank_name||o?.bankName||o?.payment_details?.bank_name||o?.payment_details?.bankName||""}
+function getOfferAccountName(o){return o?.account_name||o?.accountName||o?.payment_details?.account_name||o?.payment_details?.accountName||""}
+function getOfferAccountNumber(o){return o?.account_number||o?.accountNumber||o?.payment_details?.account_number||o?.payment_details?.accountNumber||""}
+
+
+function tradePaymentOptions(offer){
+ const raw=offer?.payment_method;
+ const items=Array.isArray(raw)?raw:typeof raw==="string"?raw.split(/[,;|]/):[];
+ return [...new Set(items.map(x=>String(x).trim()).filter(Boolean))];
+}
+
+function renderTradePaymentPicker(methods,selected){
+ const picker=document.getElementById("tradePaymentPicker");if(!picker)return;
+ const current=methods.find(x=>x===selected)||"";
+ picker.classList.remove("open");
+ picker.innerHTML='<button type="button" class="trade-payment-trigger" aria-haspopup="listbox" aria-expanded="false" '+(!methods.length?'disabled':'')+'><span class="trade-payment-trigger-copy"><span class="trade-payment-trigger-title">'+(current?escapeHtml(current):methods.length?"Choose a payment method":"No saved payment methods")+'</span></span></button><div class="trade-payment-menu" role="listbox" aria-label="Payment methods">'+(methods.length?methods.map(x=>'<button type="button" class="trade-payment-choice" role="option" aria-selected="'+(x===current)+'" data-payment-method="'+escapeHtml(x)+'"><span class="trade-payment-choice-name">'+escapeHtml(x)+'</span><span class="trade-payment-choice-indicator" aria-hidden="true"></span></button>').join(""):'<div class="trade-payment-empty">The offer has no saved payment methods.</div>')+'</div>';
+ const trigger=picker.querySelector(".trade-payment-trigger");
+ trigger?.addEventListener("click",()=>{const open=picker.classList.toggle("open");trigger.setAttribute("aria-expanded",String(open))});
+ picker.querySelectorAll(".trade-payment-choice").forEach(button=>button.addEventListener("click",()=>{
+  const value=button.getAttribute("data-payment-method"),select=document.getElementById("tradePaymentMethod");
+  if(select){select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}))}
+  renderTradePaymentPicker(methods,value);
+ }));
+}
+document.addEventListener("click",event=>{const picker=document.getElementById("tradePaymentPicker");if(picker&&!picker.contains(event.target)){picker.classList.remove("open");picker.querySelector(".trade-payment-trigger")?.setAttribute("aria-expanded","false")}});
+
+function setupTradePaymentMethod(offer){
+ const el=document.getElementById("tradePaymentMethod");if(!el)return;
+ const methods=tradePaymentOptions(offer);
+ el.innerHTML=methods.length?'<option value="">Choose payment method</option>'+methods.map(x=>'<option value="'+escapeHtml(x)+'">'+escapeHtml(x)+'</option>').join(""):'<option value="">Not set</option>';
+ el.disabled=methods.length===0;
+ renderTradePaymentPicker(methods, "");
+}
+function selectedTradePaymentMethod(){return document.getElementById("tradePaymentMethod")?.value||"Not set"}
+function tradePaymentMessage(method,details){
+ const d=details||{};
+ return "\n\nP2P PAYMENT DETAILS\nPayment method: "+(method||"Not set")+"\nBank / Provider: "+(d.bank_name||"Not set")+"\nAccount name: "+(d.account_name||"Not set")+"\nAccount number: "+(d.account_number||"Not set")+"\nTransfer info: "+(d.transfer_info||"Not set");
+}
+async function loadTradePaymentDetails(tradeId,paymentMethod){
+ const {data,error}=await supabaseClient.rpc("get_trade_payment_details",{p_trade_id:tradeId,p_payment_method:paymentMethod||null});
+ if(error)throw error;return Array.isArray(data)?data[0]||{}:data||{};
+}
+
+async function openMessagesForTrade(tradeId,offer,paymentMethod){
+if(!tradeId||!offer?.user_id)return toast("Trade started, but buyer information is missing.","error");
+if(!currentUser)return showLogin();
+try{
+let buyerId=offer.user_id,{data:conversation,error}=await supabaseClient.from("conversations").select("id").eq("user_one",currentUser.id).eq("user_two",buyerId).maybeSingle();
+if(error)throw error;
+if(!conversation){
+let r=await supabaseClient.from("conversations").select("id").eq("user_one",buyerId).eq("user_two",currentUser.id).maybeSingle();
+if(r.error)throw r.error;conversation=r.data
+}
+if(!conversation){
+let r=await supabaseClient.from("conversations").insert({user_one:currentUser.id,user_two:buyerId}).select("id").single();
+if(r.error){
+let x=await supabaseClient.from("conversations").select("id").eq("user_one",buyerId).eq("user_two",currentUser.id).maybeSingle();
+if(x.error)throw r.error;conversation=x.data
+}else conversation=r.data
+}
+if(!conversation?.id)throw Error("Conversation could not be created.");
+let paymentDetails=await loadTradePaymentDetails(tradeId,paymentMethod),msg=" P2P Sell started. Please complete the payment for this trade."+tradePaymentMessage(paymentMethod,paymentDetails);
+
+let{data:existingMessage,error:me}=await supabaseClient.from("messages").select("id").eq("conversation_id",conversation.id).eq("sender_id",currentUser.id).eq("message_type","order").eq("order_id",tradeId).maybeSingle();
+if(me)throw me;
+if(!existingMessage){
+let{error:e}=await supabaseClient.from("messages").insert({conversation_id:conversation.id,sender_id:currentUser.id,content:msg,message_type:"order",order_id:tradeId});
+if(e)throw e
+}
+let username=await getUsername(buyerId),p=new URLSearchParams({trade_id:String(tradeId),order_id:String(tradeId)});
+if(username)p.set("username",username);
+p.set("source","market");location.href="message.html?"+p
+}catch(e){
+console.error(e);
+toast("Trade started, but the P2P trade message could not be created: "+getErrorMessage(e),"error")
+}
+}
+
+function updateOfferButton(){
+let b=document.getElementById("offerViewButton");
+if(!b)return;
+b.style.display=filteredOffers.length<=15?"none":"block";
+b.textContent=offersExpanded?"Show Fewer Traders":"View More Traders"
+}
+function toggleOffers(){offersExpanded=!offersExpanded;renderSellMarket()}
+
+async function openTrade(id){
+selectedOffer=availableOffers.find(o=>String(o.id)===String(id));
+if(!selectedOffer)return toast("This available offer is no longer available. Refresh.","warning");
+let p=pendingTrades.get(String(selectedOffer.id));
+if(p)return String(p.seller_id)===String(currentUser.id)?openExistingTrade(p.id):toast("This buy offer already has a pending trade.","warning");
+if(String(selectedOffer.user_id)===String(currentUser.id))return toast("You cannot sell to your own buy offer.","warning");
+if(!["active","open"].includes(normalizeStatus(selectedOffer.status)))return toast("This available offer is no longer available. Refresh.","warning");
+let available=getOfferAvailableAmount(selectedOffer);
+if(available<=0)return toast("This available offer has no remaining amount.","warning");
+let input=document.getElementById("tradeAmount"),
+parts=getPairParts(selectedOffer.pair||selectedOffer.trading_pair),
+base=parts.base||marketPair.split("_")[0],
+username=usernameCache.get(String(selectedOffer.user_id))||"Buyer";
+input.value=available.toFixed(2);input.min="0";input.max=available.toFixed(2);setupTradePaymentMethod(selectedOffer);
+document.getElementById("tradeTitle").textContent="Sell "+base+" to Buyer";
+document.getElementById("tradeAmount").placeholder="Enter "+base+" amount";document.getElementById("tradeAmountEntryUnit").textContent=base;document.getElementById("tradeAmountEntryLabel").textContent="Amount to sell";document.getElementById("tradeAmount").setAttribute("aria-label",base+" amount");
+document.getElementById("tradeAssetBadge").textContent=base;
+document.getElementById("tradeAmountLabel").textContent=base+" amount";
+document.getElementById("tradeSummary").innerHTML=`<div class="details" style="margin-bottom:12px">${detail("Buyer",username)}${detail("Pair",formatPair(selectedOffer))}${detail("Buying price",money(selectedOffer.price)+" "+parts.quote)}${detail("Available",formatAmount(selectedOffer))}${detail("Listed payment methods",paymentMethods(selectedOffer.payment_method))}${getOfferAccountName(selectedOffer)?detail("Account Name",getOfferAccountName(selectedOffer)):""}${getOfferAccountNumber(selectedOffer)?detail("Account Number",getOfferAccountNumber(selectedOffer)):""}</div>`;
+document.getElementById("tradeSummary").insertAdjacentHTML("beforeend",tradeBankBrandMarkup(selectedOffer));updateTradeValuePreview();openModal("tradeModal")
+}
+
+function getOfferAvailableAmount(o){
+if(!o)return 0;
+for(let v of[o.remaining_amount,o.available_amount,o.remaining]){
+if(v!==null&&v!==undefined&&v!==""){let n=Number(v);if(Number.isFinite(n)&&n>=0)return n}
+}
+let n=Number(o.amount);return Number.isFinite(n)&&n>=0?n:0
+}
+function getMinimumTradeAmount(o){
+if(!o)return 1;
+for(let v of[o.min_trade_amount,o.minimum_amount,o.min_amount]){let n=Number(v);if(Number.isFinite(n)&&n>0)return n}
+return 1
+}
+function getTradeValue(){return selectedOffer?(Number(document.getElementById("tradeAmount")?.value)||0)*(Number(selectedOffer.price)||0):0}
+function updateTradeValuePreview(){
+let a=Number(document.getElementById("tradeAmount")?.value)||0,v=getTradeValue(),c=getPairParts(selectedOffer?.pair||selectedOffer?.trading_pair).quote||"RUB";
+document.getElementById("tradeAmountPreview").textContent=a.toLocaleString(undefined,{minimumFractionDigits:6,maximumFractionDigits:6});
+document.getElementById("tradeValuePreview").textContent=money(v)+" "+c;
+document.getElementById("tradeTotalPreview").textContent=money(v)+" "+c;
+const conversion=document.getElementById("tradeAmountConversion");if(conversion){conversion.hidden=!(a>0&&selectedOffer);conversion.textContent=conversion.hidden?"":"≈ "+money(v)+" "+c}
+}
+
+let tradeConfirmResolver=null;
+function showTradeConfirmation(title,message){
+ const modal=document.getElementById("tradeConfirmModal");
+ if(!modal)return Promise.resolve(window.confirm(message));
+ document.getElementById("tradeConfirmTitle").textContent=title;
+ document.getElementById("tradeConfirmMessage").textContent=message;
+ modal.classList.add("show");modal.setAttribute("aria-hidden","false");
+ return new Promise(resolve=>{
+  const finish=value=>{modal.classList.remove("show");modal.setAttribute("aria-hidden","true");tradeConfirmResolver=null;resolve(value)};
+  tradeConfirmResolver=finish;
+  document.getElementById("tradeConfirmCancel").onclick=()=>finish(false);
+  document.getElementById("tradeConfirmOk").onclick=()=>finish(true);
+  modal.onclick=event=>{if(event.target===modal)finish(false)};
+ });
+}
+async function submitTrade(){
+if(actionLoading)return;
+if(!currentUser)return showLogin();
+if(!selectedOffer)return toast("Select an available sell first.","warning");
+let pending=pendingTrades.get(String(selectedOffer.id));
+if(pending)return String(pending.seller_id)===String(currentUser.id)?openExistingTrade(pending.id):toast("This buy offer already has a pending trade.","warning");
+try{
+let{data,error}=await supabaseClient.from("p2p_orders").select("*").eq("id",selectedOffer.id).maybeSingle();
+if(error)throw error;
+if(!data){closeModal("tradeModal");await loadSellMarket();return toast("This available offer is no longer available.","warning")}
+selectedOffer=data;
+if(String(data.user_id)===String(currentUser.id)||String(data.order_type).toLowerCase()!=="buy")return closeModal("tradeModal");
+if(String(data.pair||data.trading_pair||"").toUpperCase().replace("/","_")!==marketPair)return closeModal("tradeModal"),toast("This offer belongs to another market.","warning");
+if(!["active","open"].includes(normalizeStatus(data.status)))return closeModal("tradeModal"),toast("This available offer is no longer active.","warning");
+let{data:ts,error:te}=await supabaseClient.from("p2p_trades").select("id,order_id,buyer_id,seller_id,status,payment_confirmed").eq("order_id",data.id);
+if(te)throw te;
+let active=(ts||[]).find(t=>!["completed","released","cancelled","canceled","expired","closed"].includes(normalizeStatus(t.status)));
+if(active){
+pendingTrades.set(String(data.id),active);renderSellMarket();
+return String(active.seller_id)===String(currentUser.id)?openExistingTrade(active.id):toast("This buy offer already has a pending trade.","warning")
+}
+let available=getOfferAvailableAmount(data),amount=Number(document.getElementById("tradeAmount").value);
+if(available<=0)return closeModal("tradeModal"),toast("This available offer has no remaining amount.","warning");
+if(!Number.isFinite(amount)||amount<=0)return toast("Enter a valid trade amount greater than zero.","warning");
+if(tradePaymentOptions(data).length&&!selectedTradePaymentMethod())return toast("Choose a listed payment method to continue.","warning");
+if(amount>available)return toast("Amount exceeds available amount.","warning");
+if(!(await showTradeConfirmation("Confirm Sell","Sell "+amount.toLocaleString(undefined,{maximumFractionDigits:6})+" "+getPairParts(data.pair||data.trading_pair).base+" to the buyer?")))return;
+let b=document.getElementById("tradeSubmitButton");
+actionLoading=true;b.disabled=true;b.textContent="Starting...";
+let{data:trade,error:rpcError}=await supabaseClient.rpc("create_p2p_trade",{p_order_id:data.id,p_amount:amount});
+if(rpcError)throw rpcError;
+let tradeId=extractId(trade);
+if(!tradeId)throw Error("Trade started, but the trade ID was not returned.");
+let offer=data,chosenPaymentMethod=selectedTradePaymentMethod();
+closeModal("tradeModal");toast("Sell trade started successfully.","success");selectedOffer=null;
+await loadSellMarket();await openMessagesForTrade(tradeId,offer,chosenPaymentMethod)
+}catch(e){console.error(e);toast(getErrorMessage(e),"error")}
+finally{
+actionLoading=false;
+let b=document.getElementById("tradeSubmitButton");
+if(b){b.disabled=false;b.textContent="Start Trade"}
+}
+}
+
+function extractId(d){
+if(d==null)return null;
+if(typeof d==="string"||typeof d==="number")return d;
+if(typeof d==="object")return d.id||d.trade_id||d.order_id||d[0]?.id||d[0]?.trade_id||d[0]?.order_id
+}
+
+function setupRealtime(){
+if(!currentUser)return;
+if(realtimeChannel)supabaseClient.removeChannel(realtimeChannel);
+realtimeChannel=supabaseClient.channel("sell-market-"+currentUser.id).on("postgres_changes",{event:"*",schema:"public",table:"p2p_orders"},()=>loadSellMarket()).subscribe();
+if(tradeRealtimeChannel)supabaseClient.removeChannel(tradeRealtimeChannel);
+tradeRealtimeChannel=supabaseClient.channel("sell-trades-"+currentUser.id).on("postgres_changes",{event:"*",schema:"public",table:"p2p_trades"},()=>loadSellMarket()).subscribe()
+}
+
+function openModal(id){document.getElementById(id)?.classList.add("show")}
+function closeModal(id){
+ const modal=document.getElementById(id);
+ if(!modal)return;
+ modal.classList.remove("show");
+ modal.style.display="none";
+ modal.setAttribute("aria-hidden","true");
+}
+document.addEventListener("click",function(event){
+ const modal=event.target.closest(".modal");
+ if(modal&&event.target===modal)closeModal(modal.id);
+});
+document.addEventListener("keydown",function(event){
+ if(event.key==="Escape"){
+ const modal=document.querySelector(".modal.show");
+ if(modal)closeModal(modal.id);
+ }
+});
+function formatPair(o){
+let p=String(o?.pair||o?.trading_pair||"");
+return p.includes("_")?p.replace("_"," / "):p.includes("/")?p:p||"P2P"
+}
+function formatAmount(o){
+let a=getOfferAvailableAmount(o),p=getPairParts(o?.pair||o?.trading_pair);
+return a.toLocaleString(undefined,{maximumFractionDigits:6})+" "+(p.base||marketPair.split("_")[0])
+}
+function getPairParts(p){
+let x=String(p||marketPair).trim().toUpperCase().replace("/","_").split("_");
+return{base:x[0]||marketPair.split("_")[0],quote:x[1]||"RUB"}
+}
+function money(v){
+let n=Number(v);
+return Number.isFinite(n)?n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:6}):"0.00"
+}
+function normalizeStatus(s){return String(s||"").trim().toLowerCase()}
+function detail(l,v){return`<div class="detail-row"><span>${escapeHtml(l)}</span><strong>${escapeHtml(String(v??""))}</strong></div>`}
+function emptyHtml(i,t,m){return`<div class="empty"><div class="empty-icon">${escapeHtml(i)}</div><strong>${escapeHtml(t)}</strong>${m?`<div style="margin-top:7px">${escapeHtml(m)}</div>`:""}</div>`}
+function escapeHtml(v){return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;")}
+function escapeJs(v){return String(v??"").replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/"/g,'\\"').replace(/\r/g,"\\r").replace(/\n/g,"\\n")}
+function getErrorMessage(e){return e?.message||e?.details||e?.hint||"Something went wrong."}
+function toast(m,t="normal"){
+let e=document.getElementById("toast");clearTimeout(toastTimer);
+e.textContent=String(m||"");
+e.className="toast show"+(["success","error","warning"].includes(t)?" "+t:"");
+toastTimer=setTimeout(()=>e.classList.remove("show"),3500)
+}
+document.addEventListener("click",e=>{if(e.target.classList.contains("modal"))e.target.classList.remove("show")});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".modal.show").forEach(x=>x.classList.remove("show"))});
+setInterval(()=>{document.querySelectorAll(".reference-time[data-countdown=\"true\"]").forEach(el=>{const end=Date.parse(el.dataset.expiry);if(Number.isFinite(end)){const left=Math.max(0,Math.floor((end-Date.now())/1000));el.textContent="◴ "+String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0")}})},1000);setInterval(()=>{if(currentUser&&document.visibilityState==="visible")loadSellMarket().catch(console.error)},30000);
+window.addEventListener("beforeunload",()=>{
+if(realtimeChannel)supabaseClient.removeChannel(realtimeChannel);
+if(tradeRealtimeChannel)supabaseClient.removeChannel(tradeRealtimeChannel)
+});
+</script>
+<script src="/js/theme.js" defer></script>
+<script src="./js/shared-navigation.js"></script><style>
+
+/* Refined flowing glass — follows the shared P2P Social day/night preference. */
+.market-3d-backdrop{background:radial-gradient(ellipse at 16% 18%,rgba(19,177,151,.18),transparent 36%),radial-gradient(ellipse at 88% 76%,rgba(57,133,191,.18),transparent 38%),linear-gradient(145deg,rgba(2,13,24,.16),transparent 58%)!important}
+.market-3d-backdrop:before{filter:blur(.2px) saturate(1.18);opacity:.48;animation:marketOrbFloat 22s ease-in-out infinite,marketOrbGlow 9s ease-in-out infinite alternate}
+.market-3d-backdrop:after{height:min(39vw,340px);border-width:1px;box-shadow:0 0 34px rgba(65,223,197,.12),inset 0 0 35px rgba(65,223,197,.08);animation:marketRingDrift 42s linear infinite}
+.market-3d-backdrop .market-3d-stars{opacity:.72;animation:marketStarsFlow 32s linear infinite}
+@keyframes marketOrbGlow{from{filter:brightness(.9) saturate(1.05)}to{filter:brightness(1.18) saturate(1.3)}}
+@keyframes marketStarsFlow{from{background-position:0 0,0 0,0 0,0 0,0 0,0 0}to{background-position:230px 190px,-310px 270px,390px -330px,-270px 240px,440px -370px,-350px 300px}}
+header,.market-tabs,.search-box,.offer-card,.modal-box,.trade-payment-field,.trade-amount-field,.trade-value-card,.details,.bottom-nav,.market-profile,.trade-confirm-card{backdrop-filter:blur(24px) saturate(155%)!important;-webkit-backdrop-filter:blur(24px) saturate(155%)!important;transition:background .35s ease,border-color .35s ease,box-shadow .35s ease,color .35s ease}
+.offer-card{position:relative;border-radius:18px!important;overflow:hidden}
+.offer-card:before,.market-tabs:before,.search-box:before,.trade-value-card:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(125deg,rgba(255,255,255,.11),transparent 32%,transparent 68%,rgba(111,238,218,.045));opacity:.9}
+.offer-card>*{position:relative}
+.market-tabs,.search-box,.trade-value-card{position:relative;overflow:hidden}
+.modal-box{border-radius:24px!important}
+.market-tab,.market-action-btn,.view-btn,.refresh-btn,.offer-trade{transition:transform .22s ease,filter .22s ease,box-shadow .22s ease!important}
+.market-tab:active,.market-action-btn:active,.view-btn:active,.refresh-btn:active,.offer-trade:active{transform:scale(.975)}
+body.night-mode{background:radial-gradient(ellipse at 50% -8%,#153b49 0%,#091c2b 48%,#020812 100%)!important;color:#eefbf8!important}
+body.night-mode header{background:rgba(4,17,29,.7)!important;border-color:rgba(155,231,218,.2)!important;box-shadow:0 12px 42px rgba(0,0,0,.24)!important}
+body.night-mode .market-tabs,body.night-mode .search-box,body.night-mode .offer-card,body.night-mode .modal-box,body.night-mode .trade-payment-field,body.night-mode .trade-amount-field,body.night-mode .trade-value-card,body.night-mode .details,body.night-mode .bottom-nav,body.night-mode .market-profile,body.night-mode .trade-confirm-card{background:linear-gradient(145deg,rgba(17,48,61,.78),rgba(5,20,34,.78))!important;border:1px solid rgba(163,232,221,.19)!important;box-shadow:0 18px 48px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.09)!important}
+body.night-mode .offer-card:hover{border-color:rgba(112,235,211,.48)!important;box-shadow:0 20px 48px rgba(0,0,0,.32),0 0 24px rgba(8,127,115,.14)!important}
+body.night-mode .section-title h2,body.night-mode .market-heading h2,body.night-mode .modal-box h3,body.night-mode .modal-box label,body.night-mode .trade-value-title,body.night-mode .detail-row strong,body.night-mode .offer-user,body.night-mode .offer-user-button,body.night-mode .offer-label,body.night-mode .offer-amount{color:#effbf8!important}
+body.night-mode .offer-method,body.night-mode .trade-value-row,body.night-mode .trade-value-row span,body.night-mode .trade-amount-hint,body.night-mode .trade-payment-note{color:#b4cfca!important}
+body:not(.night-mode){background:radial-gradient(ellipse at 50% -8%,#e9f8f5 0%,#d4e9e9 48%,#b9d4df 100%)!important;color:#17343c!important}
+body:not(.night-mode) .market-3d-backdrop{background:radial-gradient(ellipse at 16% 18%,rgba(19,177,151,.13),transparent 36%),radial-gradient(ellipse at 88% 76%,rgba(57,133,191,.13),transparent 38%),linear-gradient(145deg,rgba(255,255,255,.15),transparent 58%)!important}
+body:not(.night-mode) .market-3d-backdrop:before{opacity:.27;filter:saturate(.9)}
+body:not(.night-mode) .market-3d-backdrop:after{border-color:rgba(8,127,115,.2);box-shadow:0 0 32px rgba(8,127,115,.08),inset 0 0 25px rgba(8,127,115,.05)}
+body:not(.night-mode) header{background:rgba(4,17,29,.7)!important;border-color:rgba(155,231,218,.2)!important;box-shadow:0 12px 42px rgba(0,0,0,.24)!important}
+body:not(.night-mode) .market-tabs,body:not(.night-mode) .search-box,body:not(.night-mode) .offer-card,body:not(.night-mode) .modal-box,body:not(.night-mode) .trade-payment-field,body:not(.night-mode) .trade-amount-field,body:not(.night-mode) .trade-value-card,body:not(.night-mode) .details,body:not(.night-mode) .bottom-nav,body:not(.night-mode) .market-profile,body:not(.night-mode) .trade-confirm-card{background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(235,250,247,.58))!important;border:1px solid rgba(67,137,133,.2)!important;box-shadow:0 16px 42px rgba(37,90,97,.11),inset 0 1px 0 rgba(255,255,255,.88)!important}
+body:not(.night-mode) .offer-card:hover{border-color:rgba(8,127,115,.42)!important;box-shadow:0 20px 44px rgba(37,90,97,.15),0 0 22px rgba(8,127,115,.08)!important}
+body:not(.night-mode) .section-title h2,body:not(.night-mode) .market-heading h2,body:not(.night-mode) .modal-box h3,body:not(.night-mode) .modal-box label,body:not(.night-mode) .trade-value-title,body:not(.night-mode) .detail-row strong,body:not(.night-mode) .offer-user,body:not(.night-mode) .offer-user-button,body:not(.night-mode) .offer-label,body:not(.night-mode) .offer-amount{color:#17343c!important}
+body:not(.night-mode) .offer-method,body:not(.night-mode) .trade-value-row,body:not(.night-mode) .trade-value-row span,body:not(.night-mode) .trade-amount-hint,body:not(.night-mode) .trade-payment-note{color:#557477!important}
+body:not(.night-mode) .market-tab{background:rgba(255,255,255,.52)!important;color:#42656a!important}
+body:not(.night-mode) .market-tab.active{background:linear-gradient(135deg,#087f73,#18a88e)!important;color:#fff!important}
+body:not(.night-mode) .bottom-nav a{color:#5b7779!important}
+body:not(.night-mode) .bottom-nav a.active{color:#087f73!important}
+@media(prefers-reduced-motion:reduce){.market-3d-backdrop:before,.market-3d-backdrop:after,.market-3d-stars{animation:none!important}}
+
+/* Day mode: bright atmospheric 3D world, not the night-sky planet. */
+body:not(.night-mode) .market-3d-backdrop{background:radial-gradient(ellipse at 50% 8%,rgba(255,255,255,.96) 0%,rgba(215,245,247,.82) 34%,transparent 68%),radial-gradient(ellipse at 14% 32%,rgba(104,220,207,.34),transparent 38%),radial-gradient(ellipse at 88% 72%,rgba(112,184,231,.3),transparent 42%),linear-gradient(155deg,#eafaff 0%,#d7f0f3 48%,#c7e3ef 100%)!important}
+body:not(.night-mode) .market-3d-backdrop:before{background:radial-gradient(circle at 30% 24%,rgba(255,255,255,1) 0%,rgba(229,255,249,.98) 7%,rgba(112,226,207,.88) 20%,rgba(45,174,169,.8) 43%,rgba(40,133,170,.78) 68%,rgba(33,101,140,.86) 100%)!important;box-shadow:inset -24px -30px 58px rgba(27,92,123,.2),inset 18px 14px 36px rgba(255,255,255,.8),0 0 100px rgba(64,180,190,.22)!important;opacity:.58!important;filter:blur(.15px) saturate(1.08)!important}
+body:not(.night-mode) .market-3d-backdrop:after{border-color:rgba(36,139,159,.26)!important;box-shadow:0 0 38px rgba(65,177,190,.16),inset 0 0 28px rgba(255,255,255,.34)!important;opacity:.68!important}
+body:not(.night-mode) .market-3d-backdrop .market-3d-stars{opacity:.18!important;filter:sepia(.18) hue-rotate(125deg)!important}
+
+
+
+/* The same real, textured 3D Earth used on Buy.html and Sell.html. */
+.market-3d-backdrop{
+  position:fixed!important;inset:0!important;z-index:-1!important;overflow:hidden!important;
+  pointer-events:none!important;
+  background:radial-gradient(ellipse at 50% 43%,rgba(46,142,159,.18),transparent 58%),linear-gradient(160deg,#071b2a,#0a2533 58%,#061522)!important;
+  transition:background .45s ease!important;
+}
+.market-3d-backdrop:before,.market-3d-backdrop:after,
+.market-3d-backdrop .market-3d-stars{display:none!important;animation:none!important}
+#marketEarth{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:pan-y}
+#marketEarth canvas{display:block;width:100%;height:100%;outline:none;touch-action:pan-y}
+body:not(.night-mode) .market-3d-backdrop{
+  background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.9),rgba(221,244,244,.46) 44%,transparent 72%),linear-gradient(160deg,#eaf8f7,#cfe7ec 65%,#c0dce7)!important;
+}
+body.night-mode .market-3d-backdrop{
+  background:radial-gradient(ellipse at 50% 42%,rgba(40,130,145,.12),transparent 54%),linear-gradient(160deg,#071b2a,#0a2533 58%,#061522)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  #marketEarth{pointer-events:none}
+}
+
+</style>
+<script src="https://unpkg.com/globe.gl"></script>
+<script>
+(function(){
+  const host=document.getElementById("marketEarth");
+  if(!host||typeof Globe!=="function")return;
+  try{
+    const globe=Globe()(host)
+      .width(window.innerWidth)
+      .height(window.innerHeight)
+      .backgroundColor("rgba(0,0,0,0)")
+      .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-night.jpg")
+      .showAtmosphere(true)
+      .atmosphereColor("#42c9b0")
+      .atmosphereAltitude(.16);
+    const syncEarthTheme=()=>{
+      globe.globeImageUrl(document.body.classList.contains("night-mode")
+        ?"https://unpkg.com/three-globe/example/img/earth-night.jpg"
+        :"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
+    };
+    syncEarthTheme();
+    new MutationObserver(syncEarthTheme).observe(document.body,{attributes:true,attributeFilter:["class"]});
+    const controls=globe.controls();
+    controls.autoRotate=true;
+    controls.autoRotateSpeed=.38;
+    controls.enableRotate=true;
+    controls.enableZoom=true;
+    controls.enablePan=false;
+    controls.enableDamping=true;
+    controls.dampingFactor=.075;
+    controls.rotateSpeed=.7;
+    controls.zoomSpeed=.8;
+    globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
+    globe.renderer().setClearColor(0x000000,0);
+    globe.pointOfView({lat:15,lng:12,altitude:3.35});
+    let resizeFrame=0;
+    const resize=()=>{
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame=requestAnimationFrame(()=>globe.width(window.innerWidth).height(window.innerHeight));
+    };
+    window.addEventListener("resize",resize,{passive:true});
+    document.addEventListener("visibilitychange",()=>{controls.autoRotate=!document.hidden;});
+  }catch(error){console.error("Market Earth failed to initialize:",error);}
+})();
+</script>
+<script src="./gram-display.js"></script></body>
+</html>

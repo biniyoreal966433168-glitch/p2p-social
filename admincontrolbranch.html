@@ -944,16 +944,27 @@ async function loadReadonlyReports(){
  $("readonlyReportsStamp").textContent="Checked "+new Date().toLocaleString()+" · "+users.length+" user reports · "+posts.length+" post reports · View only";
 }
 async function loadReadonlyStorage(){
- const d=await api("admin-controller","POST",{action:"readonly_storage_usage"});
- const mb=n=>(Number(n||0)/1048576).toFixed(2),gb=n=>(Number(n||0)/1073741824).toFixed(3);
- const buckets=d.buckets||[],photo=buckets.filter(b=>/avatar|post|comment|photo|image|verification/i.test(b.name||""));
- const photoBytes=photo.reduce((s,b)=>s+Number(b.bytes||0),0),photoFiles=photo.reduce((s,b)=>s+Number(b.files||0),0);
- $("storageTotal").textContent=mb(d.total_bytes)+" MB";
- $("storageFiles").textContent="Files: "+Number(d.total_files||0).toLocaleString()+" · "+gb(d.total_bytes)+" GB";
- $("storagePhotos").textContent=mb(photoBytes)+" MB";
- $("storagePhotoFiles").textContent="Photo files: "+photoFiles.toLocaleString();
- $("storageBucketRows").innerHTML=buckets.length?buckets.map(b=>'<tr><td>'+esc(b.name)+'</td><td>'+(/avatar|post|comment|photo|image|verification/i.test(b.name||"")?"Photo / image":"Other files")+'</td><td>'+Number(b.files||0).toLocaleString()+'</td><td>'+mb(b.bytes)+'</td><td>'+gb(b.bytes)+'</td></tr>').join(""):'<tr><td colspan="5" class="empty">No storage buckets found.</td></tr>';
- $("storageCheckedAt").textContent="Measured "+dt(d.measured_at)+" · Read-only · "+(Number(d.total_megabytes||0)).toFixed(2)+" MB total";
+ const button=$("refreshStorageUsage"),stamp=$("storageCheckedAt"),rowsEl=$("storageBucketRows");
+ if(button){button.disabled=true;button.textContent="Checking…";}
+ stamp.textContent="Connecting to Supabase Storage…";
+ rowsEl.innerHTML='<tr><td colspan="5" class="empty">Loading storage records…</td></tr>';
+ try{
+  const d=await api("admin-controller","POST",{action:"readonly_storage_usage"});
+  if(!d||d.success!==true||!Array.isArray(d.buckets))throw Error(d?.error||"Storage monitor returned an invalid response.");
+  const mb=n=>(Number(n||0)/1048576).toFixed(2),gb=n=>(Number(n||0)/1073741824).toFixed(3);
+  const buckets=d.buckets,photo=buckets.filter(b=>/avatar|post|comment|photo|image|verification/i.test(b.name||""));
+  const photoBytes=photo.reduce((s,b)=>s+Number(b.bytes||0),0),photoFiles=photo.reduce((s,b)=>s+Number(b.files||0),0);
+  $("storageTotal").textContent=mb(d.total_bytes)+" MB";
+  $("storageFiles").textContent="Files: "+Number(d.total_files||0).toLocaleString()+" · "+gb(d.total_bytes)+" GB";
+  $("storagePhotos").textContent=mb(photoBytes)+" MB";
+  $("storagePhotoFiles").textContent="Photo files: "+photoFiles.toLocaleString();
+  rowsEl.innerHTML=buckets.length?buckets.map(b=>'<tr><td>'+esc(b.name)+'</td><td>'+(/avatar|post|comment|photo|image|verification/i.test(b.name||"")?"Photo / image":"Other files")+'</td><td>'+Number(b.files||0).toLocaleString()+'</td><td>'+mb(b.bytes)+'</td><td>'+gb(b.bytes)+'</td></tr>').join(""):'<tr><td colspan="5" class="empty">No storage buckets found.</td></tr>';
+  stamp.textContent="Measured "+dt(d.measured_at)+" · Read-only · "+mb(d.total_bytes)+" MB total";
+ }catch(e){
+  rowsEl.innerHTML='<tr><td colspan="5" class="empty">Storage check failed: '+esc(e.message||String(e))+'</td></tr>';
+  stamp.textContent="Storage check failed · "+new Date().toLocaleString();
+  throw e;
+ }finally{if(button){button.disabled=false;button.textContent="Check storage";}}
 }
 $("refreshReadonlyReports").onclick=()=>loadReadonlyReports().catch(e=>notice(e.message,true));
 $("refreshStorageUsage").onclick=()=>loadReadonlyStorage().catch(e=>notice(e.message,true));

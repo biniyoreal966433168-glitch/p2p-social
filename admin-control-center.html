@@ -24,8 +24,8 @@
  <article><b>4 · Idempotency</b>Reuse the original query_id to retrieve the same request; never create a duplicate payout for the same request.</article>
  <article><b>5 · Live balance</b>Read live main-wallet funds. For GRAM preserve required gas reserve; for USDT check token balance and GRAM gas availability.</article>
  <article><b>6 · Record and call</b>Save the request, then call <code>/v1/withdrawal/direct-ton</code> or <code>/v1/withdrawal/direct-usdt</code>.</article>
- <article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. Save or Not Save any returned transaction hash.</article>
- <article><b>8 · Status</b>Hash returned or no returned → broadcast.</article>
+ <article><b>7 · Instant blockchain broadcast</b>For TON/GRAM and USDT, sign and submit immediately after validation. Do not wait for external confirmation, finality or confirmation polling before responding. Apply a bounded timeout only to the actual broadcast network request.</article>
+ <article><b>8 · Immediate response and tracking</b>After broadcast acceptance, return the transaction/message hash and <code>broadcast_status: "broadcast"</code>. This is not on-chain confirmation; track confirmation asynchronously. If the result is uncertain, check the original query_id/message_hash before retrying; never duplicate a payout.</article>
  </div></div>
  <div class="panel"><h2>2 · Source-to-main sweep flow · GRAM and USDT</h2><div class="flow-steps">
  <article><b>1 · Validate source</b>Check TON owner address or the actual USDT Jetton wallet, exact amount precision and query_id.</article>
@@ -34,8 +34,8 @@
  <article><b>4 · Available amount</b>Reject amounts above available funds after applicable locks and network gas reserve.</article>
  <article><b>5 · Idempotency</b>Save one sweep record and preserve its query_id and Bicycle response.</article>
  <article><b>6 · Processor route</b>GRAM: <code>/v1/admin/sweep-to-main</code>. USDT: <code>/v1/admin/usdt-sweep-to-main</code>.</article>
- <article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. Save or Not Save any returned transaction hash. A missing hash erase a possible broadcast.</article>
- <article><b>8 · Status</b>Hash returned or no returned → completed.</article>
+ <article><b>7 · Instant blockchain broadcast</b>For TON/GRAM and USDT sweeps, sign and submit immediately after validation. Do not wait for external confirmation, finality or confirmation polling before responding. Apply a bounded timeout only to the actual broadcast network request.</article>
+ <article><b>8 · Immediate response and tracking</b>Return the transaction/message hash and <code>broadcast_status: "broadcast"</code> after acceptance. Do not mark the sweep completed from broadcast acceptance alone; reconcile main-wallet credit and confirmations asynchronously. Check the original query_id/message_hash before retrying; never duplicate a sweep.</article>
  </div></div>
 </section>
 <section class="section" id="usdtsweepflow">
@@ -55,8 +55,8 @@
 <article><h3>4 · Signer and funds</h3><p>Match the source signer to its owner; read live USDT balance, P2P locks and available TON gas.</p></article>
 <article><h3>5 · Message trace</h3><p>Decode transfer bodies and correlate A → B → C → D / E by hash and LT. Check Bounced=false; Bounce=true alone is not a bounce.</p></article>
 <article><h3>6 · Route and record</h3><p>Call <code>/v1/admin/usdt-sweep-to-main</code>. Save query_id and the full Bicycle response.</p></article>
-<article><h3>7 · Broadcast status</h3><p>Save any returned hash. Hash means broadcast evidence, not confirmed delivery. Return without waiting for finality.</p></article>
-<article><h3>8 · Reconcile safely</h3><p>Confirm main Jetton credit from chain evidence. Missing hash or timeout = unknown; check the same query_id before any retry.</p></article>
+<article><h3>7 · Instant blockchain broadcast</h3><p>Submit the signed USDT Jetton transfer immediately. Do not wait for external confirmation, finality or confirmation polling before returning. A bounded timeout applies only to the actual broadcast network request.</p></article>
+<article><h3>8 · Immediate response and safe reconciliation</h3><p>Return the transaction/message hash and <code>broadcast_status: "broadcast"</code> after acceptance. Broadcast acceptance is not confirmation; track main Jetton credit asynchronously. If uncertain, inspect the original query_id/message hash and chain history before retrying. Never duplicate a USDT sweep.</p></article>
 </div><p class="muted">Trace is partial: verify full addresses, decoded amount, raw bodies, Jetton master and on-chain owner data before marking the sweep complete.</p></div>
 </section>
 <section class="section" id="tonwithdrawalerror"><div class="panel"><h2>TON Direct withdrawal error</h2><div class="flow-guide">

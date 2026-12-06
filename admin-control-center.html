@@ -35,8 +35,8 @@
  <article><b>6 · Correct Bicycle route</b>GRAM: <code>POST /v1/withdrawal/direct-ton</code>. USDT: <code>POST /v1/withdrawal/direct-usdt</code>. Keep the asset-specific route and payload.</article>
  <article><b>7 · Sign and submit</b>After all pre-dispatch checks pass, sign once and submit the transaction to Bicycle/network. Bound the request timeout to the broadcast operation only.</article>
  <article><b>8 · Return immediately</b>Return the actual explicit broadcast acceptance/rejection, original query_id and transaction hash or external-message hash. No confirmation wait, block-inclusion wait, finality wait, polling or background tracking.</article>
- <article><b>9 · Unknown outcome</b>If dispatch may have reached the network but the response is ambiguous, persist <code>broadcast_unknown</code>, retain and block the original query_id, and inspect that same attempt. Never issue a replacement payout.</article>
- <article><b>10 · Honest status</b>Use <code>broadcast</code> only for explicit broadcast acceptance. Use <code>broadcast_unknown</code> for an ambiguous result and <code>failed</code>/<code>rejected</code> only for a definite pre-broadcast or network rejection. Broadcast is not confirmation.</article>
+ <article><b>9 · Positive broadcast receipt</b>Show a financial result only after explicit broadcast acceptance and a valid transaction or external-message hash.</article>
+  <article><b>10 · No unverified result</b>Do not show a negative or success message when broadcast proof is absent. Keep duplicate-dispatch protection internal; never treat an uncertain attempt as a new payout.</article>
  </div></div>
 </section>
 <section class="section" id="usdtsweepflow">
@@ -57,7 +57,7 @@
 <article><b>6 · Amount and idempotency</b>Validate positive USDT amount with at most 6 decimals and a unique UUID query_id. Reserve one sweep; duplicates and unresolved attempts must reuse/block the original query_id.</article>
 <article><b>7 · Dedicated Bicycle endpoint</b>Call only <code>POST /v1/admin/usdt-sweep-to-main</code> with the actual source Jetton wallet, currency and exact token amount. Never fall back to the TON sweep endpoint.</article>
 <article><b>8 · Broadcast and return</b>After all checks pass, sign and submit once. Return immediately on explicit broadcast acknowledgment with the transaction hash or external-message hash. No confirmation, finality, synchronization wait, polling or background tracking.</article>
-<article><b>9 · Ambiguous response</b>Persist <code>broadcast_unknown</code>, retain the original query_id and block duplicate dispatch. Inspect the original attempt before any retry; never submit a second sweep to resolve uncertainty.</article>
+<article><b>9 · Positive receipt only</b>Show a sweep result only after explicit broadcast acceptance with a valid transaction or external-message hash. Keep duplicate-dispatch protection internal.</article>
 <article><b>10 · Final status meaning</b><code>broadcast</code> means accepted for broadcast only. It does not mean included, confirmed, completed or spendable at the destination.</article>
 </div><p class="muted">The supplied trace is partial. Confirm complete raw addresses, decoded Jetton amount, master contract and owner mapping before dispatch. The trace alone is not a live balance or broadcast receipt.</p></div>
 </section>
@@ -336,11 +336,9 @@ function renderOperations(){
  const reason=(status,kind,x)=>{
   const v=String(status||"unknown").toLowerCase();
   const err=x.error||x.last_error||x.failure_reason||x.bicycle_response?.error||x.bicycle_response?.message||"No error detail recorded";
-  if(v==="broadcast_partial")return "PARTIAL: one or more steps may already have moved funds. Reconcile each saved hash and source/main balances before deciding the next action. "+err;
-  if(v==="broadcast_unknown"||v==="unknown")return kind==="withdrawal"?"BROADCAST UNKNOWN: dispatch may have reached the network. Keep the original query_id blocked; inspect that same attempt before any retry. "+err:"BROADCAST UNKNOWN: dispatch may have reached the network. Keep the original query_id blocked; inspect that same attempt before any retry. "+err;
-  if(v==="pending"||v==="processing"||v==="submitted"||v==="created")return "DISPATCH UNRESOLVED: request is recorded but explicit broadcast acceptance is not established. Do not resubmit; inspect the original query_id. "+err;
-  return "UNRECOGNIZED / INCOMPLETE: inspect service logs, query ID and chain balances before retrying. "+err;
- };
+  if(v==="broadcast"||v==="broadcast_submitted"||v==="confirmed"||v==="completed"||v==="success")return "Positive transaction status recorded.";
+   return "";
+  };
  const hash=x=>x.transaction_hash||x.tx_hash||x.hash||x.transaction?.hash||x.result?.transaction_hash||sweepTx(x);
  rows("unresolvedSweepRows",sweepPending,x=>'<tr><td class="audit-time">'+dt(x.created_at)+'<br>↳ '+dt(x.updated_at)+'</td><td class="audit-user">'+esc(x.user_id?.slice(0,8))+'</td><td>'+esc(x.currency)+'<br>'+num(x.amount,x.currency==="TON"?9:6)+'</td><td class="audit-address">'+esc(x.source_address)+'</td><td class="audit-address">'+esc(x.destination_address||"BICYCLE_MAIN_WALLET")+'</td><td class="audit-status">'+statusPill(x.status)+'</td><td>'+esc(x.query_id)+'</td><td>'+txLink(hash(x))+'</td><td class="audit-reason">'+esc(reason(x.status,"sweep",x))+'</td></tr>',9);
  rows("unresolvedWithdrawalRows",withdrawalPending,x=>'<tr><td class="audit-time">'+dt(x.created_at)+'<br>↳ '+dt(x.updated_at)+'</td><td class="audit-user">'+esc(x.user_id?.slice(0,8))+'</td><td>'+esc(x.currency)+'<br>'+num(x.amount,x.currency==="TON"?9:6)+'</td><td class="audit-address">'+esc(x.destination)+'</td><td class="audit-status">'+statusPill(x.status)+'</td><td>'+esc(x.query_id)+'</td><td>'+txLink(x.final_tx_hash)+'</td><td class="audit-reason">'+esc(reason(x.status,"withdrawal",x))+'</td></tr>',8);

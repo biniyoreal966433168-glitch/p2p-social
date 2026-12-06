@@ -107,9 +107,10 @@ function definitiveBroadcastFailure(error:any):boolean{
  const httpStatus=Number(error?.status||0);
  return httpStatus>=400&&httpStatus<500&&![408,409,425,429].includes(httpStatus);
 }
-function transactionStatus(data:any):"completed"|"broadcast"{
- // "completed" here means a transaction hash was returned, not blockchain confirmation.
- return transactionHash(data)?"completed":"broadcast";
+function transactionStatus(_data:any):"broadcast"{
+ // A broadcast acknowledgment is not blockchain confirmation. Keep the request in
+ // broadcast state whether or not Bicycle returned a transaction hash.
+ return "broadcast";
 }
 function uncertainBroadcastMessage(currency:string,stage:string){
  return currency+" "+stage+" response was uncertain or returned no transaction hash. Status is broadcast; inspect the chain before retrying to avoid a duplicate transfer.";
@@ -1001,8 +1002,8 @@ if(action==="sweep_to_main"){
  const amountDecimals=currency==="TON"?9:6;
  const bicycleAmount=amount.toFixed(amountDecimals).replace(/\.?0+$/,"");
  const bicycle=await bicycleFetch(currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main","POST",{
- source_address:sourceAddress,currency,amount:bicycleAmount
- });
+ source_address:sourceAddress,currency,amount:bicycleAmount,query_id:queryId
+ },20_000);
  if(!broadcastAcknowledged(bicycle)){
   throw new Error("Bicycle did not acknowledge the "+currency+" sweep broadcast");
  }
@@ -1142,8 +1143,8 @@ if(action==="withdrawal"){
   const sweepStarted=Date.now();
   console.info("[withdrawal] source-to-main broadcast starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
   sweepResponse=await bicycleFetch(sweepEndpoint,"POST",{
-   source_address:sourceAddress,currency,amount:formattedSweep
-  },currency==="USDT"?120_000:0);
+   source_address:sourceAddress,currency,amount:formattedSweep,query_id:sweepQueryId
+  },20_000);
   console.info("[withdrawal] source-to-main broadcast response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,submitted:sweepResponse?.submitted,broadcast:sweepResponse?.broadcast,transaction_hash:transactionHash(sweepResponse)});
   if(!broadcastAcknowledged(sweepResponse)){
    const rejected=new Error(String(sweepResponse?.error||sweepResponse?.message||"Bicycle did not acknowledge the "+currency+" source-to-main broadcast"));
@@ -1191,7 +1192,7 @@ if(action==="withdrawal"){
   const payoutStarted=Date.now();
   payoutResponse=await bicycleFetch(withdrawalPath,"POST",{
    query_id:queryId,currency,amount:currency==="TON"?rawAmount:numericAmount,destination,comment:"",binary_comment:""
-  },currency==="USDT"?120_000:0);
+  },20_000);
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
   if(!broadcastAcknowledged(payoutResponse)){
    const rejected=new Error(String(payoutResponse?.error||payoutResponse?.message||"Bicycle did not acknowledge the main-wallet "+currency+" payout broadcast"));

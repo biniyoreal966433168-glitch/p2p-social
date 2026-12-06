@@ -27,6 +27,12 @@ async function countRows(admin: ReturnType<typeof createClient>, table: string, 
   return error ? { available: false, rows: null } : { available: true, rows: count ?? 0 };
 }
 
+
+async function countRowsIn(admin: ReturnType<typeof createClient>, table: string, column: string, values: string[]) {
+  const { count, error } = await admin.from(table).select("*", { count: "exact", head: true }).in(column, values);
+  return error ? { available: false, rows: null } : { available: true, rows: count ?? 0 };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "GET") return json({ error: "Method not allowed" }, 405);
@@ -63,7 +69,7 @@ Deno.serve(async (req: Request) => {
     const checkedAt = new Date().toISOString();
     const [profiles, verifiedUsers, unverifiedUsers, trades, disputedTrades, paymentUnconfirmed,
       orders, activeOrders, userReports, openUserReports, postReports, pendingPostReports,
-      deposits, withdrawals, pendingWithdrawals, balanceSnapshots, walletLedger,
+      deposits, withdrawals, pendingWithdrawals, unresolvedWithdrawals, balanceSnapshots, walletLedger,
       tonTransfers, usdtTransfers, notifications, securityEvents, auditLogs, featureRegistry] = await Promise.all([
       countRows(admin, "profiles"),
       countRows(admin, "profiles", { column: "verification_status", value: "verified" }),
@@ -80,6 +86,7 @@ Deno.serve(async (req: Request) => {
       countRows(admin, "bicycle_deposit_addresses"),
       countRows(admin, "bicycle_withdrawals"),
       countRows(admin, "bicycle_withdrawals", { column: "status", value: "pending" }),
+      countRowsIn(admin, "bicycle_withdrawals", "status", ["pending", "processing", "queued", "unknown", "broadcast_unknown", "broadcast_partial", "broadcast", "broadcast_accepted", "broadcast_submitted"]),
       countRows(admin, "bicycle_balance_snapshots"),
       countRows(admin, "wallet_balance_ledger"),
       countRows(admin, "ton_transfers"),
@@ -95,7 +102,7 @@ Deno.serve(async (req: Request) => {
       trades, disputed_trades: disputedTrades, payment_unconfirmed_trades: paymentUnconfirmed,
       orders, active_orders: activeOrders, user_reports: userReports, open_user_reports: openUserReports,
       post_reports: postReports, pending_post_reports: pendingPostReports,
-      deposit_addresses: deposits, withdrawals, pending_withdrawals: pendingWithdrawals,
+      deposit_addresses: deposits, withdrawals, pending_withdrawals: pendingWithdrawals, unresolved_withdrawals: unresolvedWithdrawals,
       balance_snapshots: balanceSnapshots, wallet_ledger: walletLedger,
       ton_transfers: tonTransfers, usdt_transfers: usdtTransfers, notifications,
       security_events: securityEvents, admin_audit_logs: auditLogs, admin_feature_registry: featureRegistry,

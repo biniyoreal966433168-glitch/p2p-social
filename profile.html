@@ -624,11 +624,12 @@ async function submitTransfer(){
   const queryId=crypto.randomUUID();
   const response=await bicycle({action:"transfer",currency:transferCurrency,recipient_username:recipientUsername,amount,query_id:queryId},user);
   const status=String(response?.status||response?.bicycle?.status||"").toLowerCase();
-  const broadcasted=["broadcast","broadcast_accepted","broadcasted"].includes(status),confirmed=["completed","complete","success","successful","confirmed","done","sent"].includes(status)||broadcasted||response?.success===true;
+  const broadcasted=["broadcast","broadcast_accepted","broadcasted"].includes(status);
   const failed=["failed","failure","error","rejected","cancelled","canceled"].includes(status);
-  profileStatus(failed?"Transfer failed":confirmed?"Transfer successful":"Transfer pending",failed?"The wallet service rejected the transfer.":broadcasted?"The blockchain broadcast was accepted by the wallet service; on-chain confirmation may still be pending.":confirmed?"The transfer was confirmed by the wallet service.":"The request was sent. Waiting for blockchain confirmation.",failed?"error":confirmed?"success":"loading");
+  const uncertain=["broadcast_unknown","broadcast_partial","unknown","processing","pending"].includes(status)||(!broadcasted&&!failed);
+  profileStatus(failed?"Transfer rejected":broadcasted?"Broadcast accepted":"Broadcast outcome unknown",failed?"The wallet service rejected the transfer.":broadcasted?"Bicycle accepted the broadcast. On-chain confirmation is not checked.":"Do not retry this transfer. Inspect the original query ID before taking further action.",failed?"error":broadcasted?"success":"loading");
   result.hidden=false;
-  result.textContent=failed?"Transfer failed. "+(response?.error||"The wallet service rejected the transfer."):(broadcasted?"Transfer successful — blockchain broadcast accepted. On-chain confirmation may still be pending. ":confirmed?"Blockchain transfer confirmed. ":"Transfer sent to the wallet service; blockchain confirmation may still be processing. ");
+  result.textContent=failed?"Transfer rejected. "+(response?.error||"The wallet service rejected the transfer."):(broadcasted?"Broadcast accepted. On-chain confirmation is not checked. ":"Broadcast outcome unknown. Do not retry; inspect the original query ID. ");
   const txHash=response?.transaction_hash||response?.tx_hash||response?.message_hash||response?.hash||response?.bicycle?.transaction_hash||response?.bicycle?.tx_hash||response?.bicycle?.hash||response?.bicycle?.transaction?.hash||response?.bicycle?.data?.transaction_hash;
   if(txHash){
    const txLink=document.createElement("a");

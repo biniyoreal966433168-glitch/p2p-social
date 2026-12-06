@@ -991,16 +991,22 @@ Deno.serve(async (req: Request) => {
         ? await liveWalletBalance("USDT", sourceAddress, sourceJettonAddress)
         : await liveWalletBalance("TON", sourceAddress);
       let lockedBalance = 0;
+      let adminLockedBalance = 0;
       if (linkedUserIds.length) {
-        const lockResults = await Promise.all(linkedUserIds.map((id: string) =>
-          admin.rpc("get_p2p_locked_balance", { p_user_id: id, p_currency: currency })
-        ));
+        const [lockResults, adminLocksResult] = await Promise.all([
+          Promise.all(linkedUserIds.map((id: string) =>
+            admin.rpc("get_p2p_locked_balance", { p_user_id: id, p_currency: currency })
+          )),
+          admin.from("admin_wallet_amount_locks").select("remaining_amount").in("user_id", linkedUserIds).eq("currency", currency).in("status", ["locked", "partially_unlocked"]),
+        ]);
         if (lockResults.some((result: any) => result.error)) return reply({ error: "Could not verify P2P-locked funds for linked accounts." }, 500);
+        if (adminLocksResult.error) return reply({ error: "Could not verify admin-locked funds for linked accounts." }, 500);
         lockedBalance = lockResults.reduce((total: number, result: any) => total + Math.max(0, Number(result.data || 0)), 0);
+        adminLockedBalance = (adminLocksResult.data || []).reduce((total: number, row: any) => total + Math.max(0, Number(row.remaining_amount || 0)), 0);
       }
       const feeReserve = currency === "TON" ? 0.05 : 0;
-      const availableBalance = Math.max(0, liveBalance - lockedBalance - feeReserve);
-      if (amount > availableBalance) return reply({ error: "Requested sweep exceeds available " + currency + " balance.", live_balance: liveBalance, locked_balance: lockedBalance, fee_reserve: feeReserve, available_balance: availableBalance, requested_amount: amount }, 400);
+      const availableBalance = Math.max(0, liveBalance - lockedBalance - adminLockedBalance - feeReserve);
+      if (amount > availableBalance) return reply({ error: "Requested sweep exceeds available " + currency + " balance after P2P and admin locks.", live_balance: liveBalance, locked_balance: lockedBalance, admin_locked_balance: adminLockedBalance, fee_reserve: feeReserve, available_balance: availableBalance, requested_amount: amount }, 400);
 
       let usdtSweepPreview: any = null;
 
@@ -1101,7 +1107,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ...updated, success: true, accepted: true, status: "broadcast", broadcast_only: true, query_id: queryId,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
           transaction_hash: txHash, message_hash: messageHash, live_balance: liveBalance,
-          locked_balance: lockedBalance, available_balance: availableBalance, ton_fee_balance: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_balance || 0) / 1_000_000_000 : null, ton_fee_reserve: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_reserve || 0) / 1_000_000_000 : null,
+          locked_balance: lockedBalance, admin_locked_balance: adminLockedBalance, available_balance: availableBalance, ton_fee_balance: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_balance || 0) / 1_000_000_000 : null, ton_fee_reserve: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_reserve || 0) / 1_000_000_000 : null,
           processor_readiness: processorReadiness, confirmation: "not_checked", retry_blocked: true }, 202);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

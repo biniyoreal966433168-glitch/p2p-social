@@ -68,13 +68,32 @@ function tonViewerUrl(data:any):string|null{
 
 function broadcastAcknowledged(data:any):boolean{
  if(!data||typeof data!=="object")return false;
- // The hash is the strongest returned broadcast evidence; submitted=true is not required.
+ // A real transaction hash is direct evidence of a submitted blockchain transaction.
  if(transactionHash(data))return true;
  if(data.success===false||data.error)return false;
  const status=String(data.status??"").toLowerCase();
  const confirmation=String(data.confirmation_status??"").toLowerCase();
- if(status==="failed"||status==="rejected"||status==="error"||
-    status==="broadcast_unknown"||confirmation==="confirmation_unknown")return false;
+ if(["failed","rejected","error","broadcast_unknown"].includes(status)||
+    ["failed","rejected","error","confirmation_unknown"].includes(confirmation))return false;
+
+ // Bicycle's sweep handler can return the external-message hash when the Lite
+ // Server accepts the broadcast. This is NOT an on-chain transaction hash, so
+ // keep it separate from transactionHash()/Tonviewer transaction links.
+ const messageHashCandidates=[
+  data.message_hash,data.external_message_hash,
+  data.message?.hash,data.external_message?.hash,
+  data.result?.message_hash,data.result?.external_message_hash,
+  data.result?.message?.hash
+ ];
+ const hasMessageHash=messageHashCandidates.some(value=>{
+  const hash=String(value??"").replace(/^0x/i,"").trim();
+  return /^[0-9a-f]{64}$/i.test(hash)||/^[A-Za-z0-9_-]{43,44}$/.test(hash);
+ });
+ const acceptedStatus=["broadcast","broadcast_submitted","submitted","accepted"].includes(status)||
+  ["broadcast","broadcast_submitted","submitted","accepted"].includes(confirmation)||
+  data.submitted===true||String(data.broadcast??"").toLowerCase()==="true";
+ if(hasMessageHash&&acceptedStatus)return true;
+
  return data.success===true||data.submitted===true||
   String(data.broadcast??"").toLowerCase()==="true"||
   status==="broadcast"||confirmation==="broadcast_submitted";

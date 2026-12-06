@@ -49,16 +49,16 @@
 <article><b>E · Excess return</b><code>UQCt8Gf5...IwE8NYUV</code><br>Interface: <code>wallet_highload_v2r2</code><br>Hash: <code>a7b92b9c...0a5af9176</code><br>LT: <code>117293900000012</code><br>Excess · <code>0xd53276db</code><br>Value: 0.0995 GRAM · Fee: 0.0000272 GRAM<br>Bounce: false · Bounced: false</article>
 </div>
 </div>
-<div class="panel"><h2>USDT sweep execution rules</h2><div class="flow-guide">
-<article><h3>1 · Identify both Jetton wallets</h3><p>Keep the TON owner, source USDT Jetton wallet, main USDT Jetton wallet and configured USDT master as separate identities. The abbreviated addresses in this trace are not enough to prove which Jetton wallet belongs to which owner.</p></article>
-<article><h3>2 · Decode the raw bodies</h3><p>Decode the Jetton Transfer and Jetton Internal Transfer bodies to read the USDT amount in base units, query_id, sender owner, recipient owner and forward TON amount. Never infer the USDT amount from the GRAM values.</p></article>
-<article><h3>3 · Verify source and destination</h3><p>Read on-chain Jetton wallet data and verify both wallet owners and the same configured USDT master. Confirm the destination is the configured main-wallet Jetton wallet before accepting the sweep.</p></article>
-<article><h3>4 · Check live available funds</h3><p>Read the live source Jetton balance, subtract active P2P locks and other holds, enforce USDT precision of 6 decimals, and confirm sufficient TON gas on the signing owner.</p></article>
-<article><h3>5 · Correlate the transaction tree</h3><p>Match parent and child hashes and logical times across A → B → C → D / E. Require Bounced=false for the observed messages; Bounce=true alone does not mean a message bounced.</p></article>
-<article><h3>6 · Record broadcast evidence</h3><p>Persist the original query_id, raw Bicycle response and returned transaction hash immediately. A returned hash is broadcast evidence, not proof of finality or token delivery.</p></article>
-<article><h3>7 · Record main-wallet evidence</h3><p>Save the observed main Jetton wallet credit as reconciliation evidence when available. Do not wait for this check before returning the broadcast response; keep broadcast and delivery/finality states distinct.</p></article>
-<article><h3>8 · Unknown response / retry protection</h3><p>If the processor times out or a hash is missing, retain broadcast/needs-reconciliation status and inspect the original query_id and chain history. Never blind-retry or create a second sweep while the first broadcast may have succeeded.</p></article>
-</div><p class="muted">Evidence limitation: this Event Overview excerpt does not include the decoded USDT amount, raw bodies, full addresses, Jetton master, or owner/master getter results. Those values must be verified before declaring the sweep successful.</p></div>
+<div class="panel"><h2>USDT sweep · execution rules</h2><div class="flow-guide">
+<article><h3>1 · Admin security</h3><p>Require signed-in admin, permission and AAL2.</p></article>
+<article><h3>2 · Wallet identity</h3><p>Verify source TON owner, source Jetton wallet, main Jetton wallet and configured USDT master separately.</p></article>
+<article><h3>3 · Request check</h3><p>Validate destination, positive amount, 6-decimal precision and one unique query_id.</p></article>
+<article><h3>4 · Signer and funds</h3><p>Match the source signer to its owner; read live USDT balance, P2P locks and available TON gas.</p></article>
+<article><h3>5 · Message trace</h3><p>Decode transfer bodies and correlate A → B → C → D / E by hash and LT. Check Bounced=false; Bounce=true alone is not a bounce.</p></article>
+<article><h3>6 · Route and record</h3><p>Call <code>/v1/admin/usdt-sweep-to-main</code>. Save query_id and the full Bicycle response.</p></article>
+<article><h3>7 · Broadcast status</h3><p>Save any returned hash. Hash means broadcast evidence, not confirmed delivery. Return without waiting for finality.</p></article>
+<article><h3>8 · Reconcile safely</h3><p>Confirm main Jetton credit from chain evidence. Missing hash or timeout = unknown; check the same query_id before any retry.</p></article>
+</div><p class="muted">Trace is partial: verify full addresses, decoded amount, raw bodies, Jetton master and on-chain owner data before marking the sweep complete.</p></div>
 </section>
 <section class="section" id="tonwithdrawalerror"><div class="panel"><h2>TON Direct withdrawal error</h2><div class="flow-guide">
 <article><h3>Main signer mismatch</h3><p>Configured signer or sender does not match expected main address.</p><ul><li>Check BICYCLE_MAIN_WALLET_ADDRESS secret.</li><li>Normalize friendly/raw addresses.</li><li>Verify processor signing wallet derives the same address; do not bypass guard.</li></ul></article>

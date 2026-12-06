@@ -428,21 +428,32 @@ async function submitWithdrawalSweep(){
  let available=getAvailableBalance(withdrawCurrency);
  if(amount>available)return alert("Insufficient available balance. Available: "+num(available)+" "+withdrawCurrency+".");
  if(!confirm("Sweep "+num(amount)+" "+withdrawCurrency+" from your deposit address to the Bicycle main wallet? This is an on-chain transfer."))return;
- let queryId=crypto.randomUUID();button.disabled=true;button.textContent="Broadcasting…";
+ const sweepRequestKey=JSON.stringify([withdrawCurrency,amount]);
+ if(button.dataset.sweepRequestKey!==sweepRequestKey){button.dataset.sweepRequestKey=sweepRequestKey;button.dataset.sweepQueryId=crypto.randomUUID();}
+ const queryId=button.dataset.sweepQueryId;let result=null;button.disabled=true;button.textContent="Broadcasting…";
  try{
-  let result=await bicycle({action:"sweep_to_main",currency:withdrawCurrency,amount,query_id:queryId},user);
+  result=await bicycle({action:"sweep_to_main",currency:withdrawCurrency,amount,query_id:queryId},user);
   if(!result)throw new Error("Bicycle returned an empty broadcast response.");
-  const proofHash=result.transaction_hash||result.tx_hash||result.message_hash||result.external_message_hash||result.sweep?.transaction_hash||result.sweep?.message_hash;
-   if(result.success===false||String(result.status||"").toLowerCase()!=="broadcast")throw new Error(result.error||result.message||"Bicycle did not accept the sweep broadcast.");
-   closeWithdraw();
-   showWithdrawalTxLinks({...result,status:"broadcast",sweep_only:true,sweep_tonviewer_url:result.tonviewer_url||result.sweep_tonviewer_url||"https://tonviewer.com/transaction/"+encodeURIComponent(String(proofHash))});
+  const proofHash=result.transaction_hash||result.tx_hash||result.sweep?.transaction_hash||result.sweep_tx_hash;
+   const sweepStatus=String(result.status||"").toLowerCase();
+   if(sweepStatus==="broadcast"&&result.success!==false&&result.accepted!==false){
+    delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;
+    closeWithdraw();
+    showWithdrawalTxLinks({...result,status:"broadcast",sweep_only:true,sweep_tonviewer_url:result.sweep_tonviewer_url||(proofHash?"https://tonviewer.com/transaction/"+encodeURIComponent(String(proofHash)):null)});
+    void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
+   }else if(sweepStatus==="broadcast_unknown"){
+    showWithdrawalTxLinks({...result,status:"broadcast_unknown",sweep_only:true});
+   }else{
+    if(sweepStatus==="failed"){delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;}
+    throw new Error(result.error||result.message||"Bicycle did not accept the sweep broadcast.");
+   }
    void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
  }catch(error){
-   alert("Sweep error: "+(error?.message||String(error)));
+   alert("Sweep status: "+(error?.message||String(error))+" If the response was lost, keep the same request and inspect its query_id before retrying.");
   }finally{button.disabled=false;button.textContent="Sweep amount to main wallet"}
 }
 function showWithdrawalTxLinks(result){
- const txHash=result?.withdrawal_tx_hash||result?.final_tx_hash||result?.transaction_hash||result?.tx_hash||result?.withdrawal?.transaction_hash||result?.withdrawal?.response?.transaction_hash||result?.sweep?.transaction_hash||result?.sweep?.response?.transaction_hash||result?.message_hash||result?.bicycle?.transaction_hash,hashUrl=result?.withdrawal_tonviewer_url||(txHash?"https://tonviewer.com/transaction/"+encodeURIComponent(String(txHash)):null),sweepHash=result?.sweep?.transaction_hash||result?.sweep_transaction_hash,sweepUrl=result?.sweep_tonviewer_url||(sweepHash?"https://tonviewer.com/transaction/"+encodeURIComponent(String(sweepHash)):null),destinationAddress=String(result?.destination_address||result?.destination||result?.to_address||"").trim(),destinationUrl=destinationAddress?"https://tonviewer.com/"+encodeURIComponent(destinationAddress):"",isTon=String(result?.currency||withdrawCurrency||"").toUpperCase()==="TON";
+ const txHash=result?.withdrawal_tx_hash||result?.final_tx_hash||result?.transaction_hash||result?.tx_hash||result?.withdrawal?.transaction_hash||result?.withdrawal?.response?.transaction_hash||result?.sweep?.transaction_hash||result?.sweep?.response?.transaction_hash||result?.bicycle?.transaction_hash,hashUrl=result?.withdrawal_tonviewer_url||(txHash?"https://tonviewer.com/transaction/"+encodeURIComponent(String(txHash)):null),sweepHash=result?.sweep_tx_hash||result?.sweep?.transaction_hash||result?.sweep_transaction_hash,sweepUrl=result?.sweep_tonviewer_url||(sweepHash?"https://tonviewer.com/transaction/"+encodeURIComponent(String(sweepHash)):null),destinationAddress=String(result?.destination_address||result?.destination||result?.to_address||"").trim(),destinationUrl=destinationAddress?"https://tonviewer.com/"+encodeURIComponent(destinationAddress):"",isTon=String(result?.currency||withdrawCurrency||"").toUpperCase()==="TON";
  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px";
  const panel=document.createElement("div");panel.style.cssText="width:100%;max-width:380px;background:#fff;border-radius:16px;padding:20px;box-shadow:0 12px 36px #0004;color:#172033";
  const currentStatus=String(result?.status||"broadcast").toLowerCase(),sweepOnly=result?.sweep_only===true;
@@ -477,19 +488,28 @@ async function submitWithdrawal(){
  $("withdrawNetwork").value=currency;
  updateWithdrawCurrency(currency);
  if(!withdrawalPolicyLoaded){try{await loadWithdrawalPolicy()}catch(policyError){return alert("Could not verify admin withdrawal fees. "+(policyError.message||String(policyError)))}}
- const queryId=crypto.randomUUID();
+ const requestKey=JSON.stringify([currency,amountText,address]);
+ if(button.dataset.withdrawalRequestKey!==requestKey){button.dataset.withdrawalRequestKey=requestKey;button.dataset.withdrawalQueryId=crypto.randomUUID();}
+ const queryId=button.dataset.withdrawalQueryId;
+ let result=null;
  button.disabled=true;
  button.textContent="Broadcasting…";
  try{
-  const result=await bicycle({action:"withdrawal",currency,amount:amountText,destination:address,query_id:queryId},user);
+  result=await bicycle({action:"withdrawal",currency,amount:amountText,destination:address,query_id:queryId},user);
   if(!result)throw new Error("Bicycle returned an empty withdrawal response.");
   const status=String(result.status||"").toLowerCase();
    if(status==="broadcast"&&result.success!==false&&result.accepted!==false){
+    delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;
     closeWithdraw();
     showWithdrawalTxLinks({...result,destination_address:address,currency});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
     return;
    }
+  if(status==="broadcast_unknown"||status==="broadcast_partial"){
+   showWithdrawalTxLinks({...result,destination_address:address,currency});
+   return;
+  }
+  if(status==="failed"){delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;}
   const responseError=result.error||result.withdrawal_error||result.message;
   throw new Error(responseError||"Bicycle did not explicitly accept the broadcast. No payment was marked successful.");
  }catch(error){
@@ -497,8 +517,8 @@ async function submitWithdrawal(){
    const lower=message.toLowerCase();
    const isBusy=/\b(429|502|503|504)\b|too many requests|rate.?limit|system busy|temporarily unavailable|overloaded|capacity/.test(lower);
    const isOffline=error?.name==="TypeError"||/failed to fetch|networkerror|network request failed|connection refused|dns|unreachable|bicycle is offline/.test(lower);
-   const userMessage=isBusy?"System is too busy or unavailable. Please try again later.":isOffline?"Bicycle is offline or unreachable. Please try again later.":message;
-   alert("Withdrawal error: "+userMessage);
+   const userMessage=isBusy||isOffline?"The broadcast response could not be verified. The original request ID is retained. Do not submit a new request until this attempt is checked.":message;
+   alert("Withdrawal status: "+userMessage);
   }finally{
   button.disabled=false;
   button.textContent="Withdraw";

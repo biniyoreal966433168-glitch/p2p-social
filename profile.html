@@ -485,19 +485,21 @@ async function submitWithdrawal(){
   const result=await bicycle({action:"withdrawal",currency,amount:amountText,destination:address,query_id:queryId},user);
   if(!result)throw new Error("Bicycle returned an empty withdrawal response.");
   const status=String(result.status||"").toLowerCase();
-  const proofHash=result.transaction_hash||result.tx_hash||result.message_hash||result.external_message_hash||result.final_tx_hash||result.withdrawal?.transaction_hash||result.withdrawal?.message_hash;
    if(status==="broadcast"&&result.success!==false&&result.accepted!==false){
     closeWithdraw();
     showWithdrawalTxLinks({...result,destination_address:address,currency});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
     return;
    }
-  if(result.success===false||status==="failed"||status==="processor_not_ready"){
-   throw new Error(result.error||result.withdrawal_error||result.message||"Withdrawal was rejected before broadcast.");
-  }
-  throw new Error("Bicycle did not return an explicit broadcast acknowledgment. Keep query ID "+queryId+" and check withdrawal history before retrying.");
+  const responseError=result.error||result.withdrawal_error||result.message;
+  throw new Error(responseError||"Bicycle did not explicitly accept the broadcast. No payment was marked successful.");
  }catch(error){
-   alert("Withdrawal error: "+(error?.message||String(error)));
+   const message=String(error?.message||error||"Withdrawal failed.");
+   const lower=message.toLowerCase();
+   const isBusy=/\b(429|502|503|504)\b|too many requests|rate.?limit|system busy|temporarily unavailable|overloaded|capacity/.test(lower);
+   const isOffline=error?.name==="TypeError"||/failed to fetch|networkerror|network request failed|connection refused|dns|unreachable|bicycle is offline/.test(lower);
+   const userMessage=isBusy?"System is too busy or unavailable. Please try again later.":isOffline?"Bicycle is offline or unreachable. Please try again later.":message;
+   alert("Withdrawal error: "+userMessage);
   }finally{
   button.disabled=false;
   button.textContent="Withdraw";

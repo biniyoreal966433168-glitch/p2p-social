@@ -86,7 +86,7 @@ Deno.serve(async (req: Request) => {
       countRows(admin, "bicycle_deposit_addresses"),
       countRows(admin, "bicycle_withdrawals"),
       countRows(admin, "bicycle_withdrawals", { column: "status", value: "pending" }),
-      countRowsIn(admin, "bicycle_withdrawals", "status", ["pending", "processing", "broadcast_unknown", "broadcast_partial", "broadcast", "broadcast_accepted", "broadcast_submitted"]),
+      countRowsIn(admin, "bicycle_withdrawals", "status", ["pending", "processing", "queued", "unknown", "broadcast_unknown", "broadcast_partial", "broadcast", "broadcast_accepted", "broadcast_submitted"]),
       countRows(admin, "bicycle_balance_snapshots"),
       countRows(admin, "wallet_balance_ledger"),
       countRows(admin, "ton_transfers"),

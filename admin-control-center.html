@@ -17,26 +17,26 @@
 <style>
 .flow-guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:9px}.flow-guide article,.flow-steps article{border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0}.flow-guide h3{font-size:12px;margin:0 0 7px}.flow-guide p,.flow-guide li,.flow-steps article{font-size:10px;line-height:1.55}.flow-guide ul{padding-left:17px;margin:6px 0}.flow-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.flow-steps b{display:block;margin-bottom:5px}
 </style>
-<div class="panel"><div class="panelhead"><div><h2>TON / USDT transaction rules · withdrawal and sweep</h2><div class="muted">Shared broadcast and status rules for TON and USDT</div></div><button class="btn primary" id="flowRulesRefresh" type="button">Refresh status data</button></div><p class="muted">Both currencies use the same evidence rule. TON uses 9 decimal places and USDT uses 6. A returned transaction hash is saved and linked to Tonviewer. The admin guide does not itself submit a transaction.</p></div>
-<div class="panel"><h2>1 · Direct withdrawal flow · TON and USDT</h2><div class="flow-steps">
+<div class="panel"><div class="panelhead"><div><h2>GRAM / USDT transaction rules · withdrawal and sweep</h2><div class="muted">Shared broadcast and status rules for TON and USDT</div></div><button class="btn primary" id="flowRulesRefresh" type="button">Refresh status data</button></div><p class="muted">Both currencies use the same request and broadcast-evidence rules. GRAM uses 9 decimal places and USDT uses 6. A returned transaction hash is saved and linked to Tonviewer. The admin guide does not itself submit a transaction.</p></div>
+<div class="panel"><h2>1 · Direct withdrawal flow · GRAM and USDT</h2><div class="flow-steps">
 <article><b>1 · Admin security</b>Validate the signed-in user, admin permission and required AAL2 security level.</article>
 <article><b>2 · Main signer</b>Verify configured main-wallet signer and sender address. For USDT also verify the configured token master and main Jetton wallet.</article>
-<article><b>3 · Request validation</b>Validate destination, positive amount, currency precision (TON 9 / USDT 6) and unique query_id.</article>
+<article><b>3 · Request validation</b>Validate destination, positive amount, currency precision (GRAM 9 / USDT 6) and unique query_id.</article>
 <article><b>4 · Idempotency</b>Reuse the original query_id to retrieve the same request; never create a duplicate payout for the same request.</article>
-<article><b>5 · Live balance</b>Read live main-wallet funds. For TON preserve required gas reserve; for USDT check token balance and TON gas availability.</article>
+<article><b>5 · Live balance</b>Read live main-wallet funds. For GRAM preserve the required gas reserve; for USDT check token balance and GRAM gas availability.</article>
 <article><b>6 · Record and call</b>Save the request, then call <code>/v1/withdrawal/direct-ton</code> or <code>/v1/withdrawal/direct-usdt</code>.</article>
 <article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. A returned transaction hash is sufficient evidence; save it and create the Tonviewer link.</article>
-<article><b>8 · Status</b>Hash returned → <code>completed</code>. No hash returned or uncertain response → <code>broadcast</code>. Do not wait for confirmation to record the broadcast status.</article>
+<article><b>8 · Status</b>Hash returned → save the hash and set <code>broadcast</code>. No hash or uncertain response → retain <code>broadcast</code> and reconcile using the original query_id. Do not wait for on-chain confirmation.</article>
 </div></div>
-<div class="panel"><h2>2 · Source-to-main sweep flow · TON and USDT</h2><div class="flow-steps">
-<article><b>1 · Validate source</b>Check TON owner address or the actual USDT Jetton wallet, exact amount precision and query_id.</article>
+<div class="panel"><h2>2 · Source-to-main sweep flow · GRAM and USDT</h2><div class="flow-steps">
+<article><b>1 · Validate source</b>Check GRAM owner address or the actual USDT Jetton wallet, exact amount precision and query_id.</article>
 <article><b>2 · Resolve signer</b>Resolve the source signing wallet. For USDT verify the Jetton wallet belongs to the expected TON owner and configured master.</article>
-<article><b>3 · Live funds</b>Read the live source TON / USDT balance and linked P2P locks. Do not rely on stale snapshots.</article>
+<article><b>3 · Live funds</b>Read the live source GRAM / USDT balance and linked P2P locks. Do not rely on stale snapshots.</article>
 <article><b>4 · Available amount</b>Reject amounts above available funds after applicable locks and network gas reserve.</article>
 <article><b>5 · Idempotency</b>Save one sweep record and preserve its query_id and Bicycle response.</article>
-<article><b>6 · Processor route</b>TON: <code>/v1/admin/sweep-to-main</code>. USDT: <code>/v1/admin/usdt-sweep-to-main</code>.</article>
+<article><b>6 · Processor route</b>GRAM: <code>/v1/admin/sweep-to-main</code>. USDT: <code>/v1/admin/usdt-sweep-to-main</code>.</article>
 <article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. Save any returned transaction hash. A missing hash does not erase a possible broadcast.</article>
-<article><b>8 · Status</b>Hash returned → <code>completed</code>. No hash or uncertain response → <code>broadcast</code>. Keep the original request record for reconciliation.</article>
+<article><b>8 · Status</b>Hash returned → save the hash and set <code>broadcast</code>. No hash or uncertain response → retain <code>broadcast</code> and keep the original request/query_id for reconciliation.</article>
 </div></div>
 <div class="panel"><h2>3 · Withdrawal sequence · source wallet to destination</h2><div class="flow-steps">
 <article><b>Step A · Source sweep</b>Move the requested available amount from the user's source wallet to the main wallet and save the sweep hash when returned.</article>

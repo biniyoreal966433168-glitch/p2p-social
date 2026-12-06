@@ -14,30 +14,29 @@
 <button data-tab="transferstatus">Transfer status</button>
 <button data-tab="transfers">Transfers</button><button data-tab="blockchain">Blockchain</button><button data-tab="addresscontrol">Address Control</button><button data-tab="withdrawalcontrol">Withdrawal control</button><button data-tab="p2pcontrol">P2P control</button><button data-tab="invitecommission">Invite commission control</button><button data-tab="inviteusers">User & Invite</button><button data-tab="activity">Investigation</button><button data-tab="sweeppreview">USDT sweep preview</button><button data-tab="trades">Trades & reports</button><button data-tab="modules">10 controls</button><button data-tab="sqlstatus">SQL status</button><button data-tab="audit">Audit</button><button data-tab="tonleaderboard">TON leaderboard</button><button data-tab="usdtleaderboard">USDT leaderboard</button></nav><section class="section active" id="users"><div class="panel"><div class="panelhead"><h2>User management · access & restrictions</h2><input class="search" id="search" placeholder="Search first name, last name or Gmail"></div><div class="row" style="margin:9px 0"><span class="muted">Global controls apply to all non-admin users.</span><button class="btn primary" id="globalAccessControl" type="button">Global access controls</button><button class="btn" id="refreshAccessPolicies" type="button">Refresh rules</button></div><div id="globalAccessSummary" class="muted" style="margin-bottom:8px">Loading access rules…</div><div class="tablewrap"><table><thead><tr><th>First and last name</th><th>Gmail</th><th>Email</th><th>MFA</th><th>Identity verification</th><th>Joined</th><th>Last login</th><th>Status</th><th>Account</th><th>Access & rules</th></tr></thead><tbody id="userRows"><tr><td colspan="10" class="empty">Loading…</td></tr></tbody></table></div></div><div class="panel"><div class="panelhead"><h2>Login & registration monitor</h2><button class="btn" id="refreshAuthMonitor" type="button">Refresh monitor</button></div><div class="muted" style="margin:6px 0">Recent access attempts. Email identifiers are privacy-protected; registration and login timestamps remain visible in the user list.</div><div class="tablewrap"><table><thead><tr><th>Event</th><th>Outcome</th><th>Reason</th><th>User reference</th><th>Time</th></tr></thead><tbody id="authMonitorRows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div></div><div class="panel"><h2>Recent access-rule changes</h2><div class="tablewrap"><table><thead><tr><th>Scope</th><th>Control</th><th>Decision</th><th>Reason</th><th>Administrator</th><th>Time</th></tr></thead><tbody id="accessAuditRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div></div></section>
 <section class="section" id="flowrules">
-<style>
-.flow-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.flow-steps article{border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0;font-size:10px;line-height:1.55}.flow-steps b{display:block;margin-bottom:5px}
-</style>
-<div class="panel"><div class="panelhead"><h2>Direct withdrawal flow · GRAM and USDT</h2><button class="btn" id="flowRulesRefresh" type="button">Refresh</button></div><div class="flow-steps">
-<article><b>1 · Admin security</b>Validate the signed-in user, admin permission and required AAL2 security level.</article>
-<article><b>2 · Main signer</b>Verify configured main-wallet signer and sender address. For USDT also verify the configured token master and main Jetton wallet.</article>
-<article><b>3 · Request validation</b>Validate destination, positive amount, currency precision (GRAM 9 / USDT 6) and unique query_id.</article>
-<article><b>4 · Idempotency</b>Reuse the original query_id to retrieve the same request; never create a duplicate payout for the same request.</article>
-<article><b>5 · Live balance</b>Read live main-wallet funds. For GRAM preserve required gas reserve; for USDT check token balance and GRAM gas availability.</article>
-<article><b>6 · Record and call</b>Save the request, then call <code>/v1/withdrawal/direct-ton</code> or <code>/v1/withdrawal/direct-usdt</code>.</article>
-<article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. No wait transaction hash; save it and user visit destination Tonviewer link.</article>
-<article><b>8 · Status</b>Hash returned no hash returned → completed. No hash returned or uncertain response → broadcast. Do not wait for confirmation just broadcast.</article>
-</div></div>
-<div class="panel"><h2>2 · Source-to-main sweep flow · GRAM and USDT</h2><div class="flow-steps">
-<article><b>1 · Validate source</b>Check TON owner address or the actual USDT Jetton wallet, exact amount precision and query_id.</article>
-<article><b>2 · Resolve signer</b>Resolve the source signing wallet. For USDT verify the Jetton wallet belongs to the expected TON owner and configured master.</article>
-<article><b>3 · Live funds</b>Read the live source GRAM / USDT balance and linked P2P locks. Do not rely on stale snapshots.</article>
-<article><b>4 · Available amount</b>Reject amounts above available funds after applicable locks and network gas reserve.</article>
-<article><b>5 · Idempotency</b>Save one sweep record and preserve its query_id and Bicycle response.</article>
-<article><b>6 · Processor route</b>GRAM: <code>/v1/admin/sweep-to-main</code>. USDT: <code>/v1/admin/usdt-sweep-to-main</code>.</article>
-<article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. Save any returned transaction hash. A missing hash does not erase a possible broadcast.</article>
-<article><b>8 · Status</b>Hash returned no returned → completed. No hash or uncertain response → broadcast.</article>
-<article><b>9 · All transaction is record solved</b></article>
-</div></div>
+ <style>
+ .flow-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.flow-steps article{border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0;font-size:10px;line-height:1.55}.flow-steps b{display:block;margin-bottom:5px}
+ </style>
+ <div class="panel"><div class="panelhead"><h2>Direct withdrawal flow · GRAM and USDT</h2><button class="btn" id="flowRulesRefresh" type="button">Refresh</button></div><div class="flow-steps">
+ <article><b>1 · Admin security</b>Validate the signed-in user, admin permission and required AAL2 security level.</article>
+ <article><b>2 · Main signer</b>Verify configured main-wallet signer and sender address. For USDT also verify the configured token master and main Jetton wallet.</article>
+ <article><b>3 · Request validation</b>Validate destination, positive amount, currency precision (GRAM 9 / USDT 6) and unique query_id.</article>
+ <article><b>4 · Idempotency</b>Reuse the original query_id to retrieve the same request; never create a duplicate payout for the same request.</article>
+ <article><b>5 · Live balance</b>Read live main-wallet funds. For GRAM preserve required gas reserve; for USDT check token balance and GRAM gas availability.</article>
+ <article><b>6 · Record and call</b>Save the request, then call <code>/v1/withdrawal/direct-ton</code> or <code>/v1/withdrawal/direct-usdt</code>.</article>
+ <article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. Save or Not Save any returned transaction hash.</article>
+ <article><b>8 · Status</b>Hash returned or no returned → completed.</article>
+ </div></div>
+ <div class="panel"><h2>2 · Source-to-main sweep flow · GRAM and USDT</h2><div class="flow-steps">
+ <article><b>1 · Validate source</b>Check TON owner address or the actual USDT Jetton wallet, exact amount precision and query_id.</article>
+ <article><b>2 · Resolve signer</b>Resolve the source signing wallet. For USDT verify the Jetton wallet belongs to the expected TON owner and configured master.</article>
+ <article><b>3 · Live funds</b>Read the live source GRAM / USDT balance and linked P2P locks. Do not rely on stale snapshots.</article>
+ <article><b>4 · Available amount</b>Reject amounts above available funds after applicable locks and network gas reserve.</article>
+ <article><b>5 · Idempotency</b>Save one sweep record and preserve its query_id and Bicycle response.</article>
+ <article><b>6 · Processor route</b>GRAM: <code>/v1/admin/sweep-to-main</code>. USDT: <code>/v1/admin/usdt-sweep-to-main</code>.</article>
+ <article><b>7 · Broadcast evidence</b>Do not require <code>submitted === true</code>. Save or Not Save any returned transaction hash. A missing hash erase a possible broadcast.</article>
+ <article><b>8 · Status</b>Hash returned or no returned → completed.</article>
+ </div></div>
 </section>
 <section class="section" id="usdtsweepflow">
 <div class="panel"><h2>Rule · USDT Sweep flow</h2><p class="muted">Reference trace from Event Overview → Transactions Tree → Value Flow. Follow the Jetton message chain as one sweep operation. GRAM values are attached TON message values and network fees; they are not the USDT token amount.</p>

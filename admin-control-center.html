@@ -26,18 +26,42 @@
  <article><b>5 · Asset identity</b>For GRAM/native TON verify the native-wallet signer and available native balance. For USDT verify the configured master, main Jetton wallet and its owner.</article>
  <article><b>6 · Fail closed</b>If any signer, address, service, asset master or live balance check fails, stop before signing and report the exact failed check.</article>
  </div></div>
- <div class="panel"><div class="panelhead"><h2>Rule · GRAM / USDT flow</h2><button class="btn" id="flowRulesRefresh" type="button">Refresh</button></div><div class="flow-steps">
- <article><b>1 · Authorization</b>Validate the signed-in user, admin permission and required AAL2 security level for admin-controlled payouts.</article>
- <article><b>2 · Sender and signer</b>Verify the configured main signer and its exact raw sender address. GRAM uses the native TON wallet; USDT uses the main TON owner signer plus its verified USDT Jetton wallet.</article>
- <article><b>3 · Request validation</b>Validate destination, positive amount, precision (GRAM 9 / USDT 6), supported currency and unique UUID query_id.</article>
- <article><b>4 · Idempotency</b>Reserve one request before dispatch. A duplicate query_id returns the original request; never create a second payout.</article>
- <article><b>5 · Live funds and fees</b>Read live spendable balance. Preserve the required native TON gas reserve; for USDT verify token balance and enough TON for Jetton network fees.</article>
- <article><b>6 · Correct Bicycle route</b>GRAM: <code>POST /v1/withdrawal/direct-ton</code>. USDT: <code>POST /v1/withdrawal/direct-usdt</code>. Keep the asset-specific route and payload.</article>
- <article><b>7 · Sign and submit</b>After all pre-dispatch checks pass, sign once and submit the transaction to Bicycle/network. Bound the request timeout to the broadcast operation only.</article>
- <article><b>8 · Return immediately</b>Return the actual explicit broadcast acceptance/rejection, original query_id and transaction hash or external-message hash. No confirmation wait, block-inclusion wait, finality wait, polling or background tracking.</article>
- <article><b>9 · Positive broadcast receipt</b>Show Success only after explicit broadcast acceptance. A transaction hash is optional.</article>
-  <article><b>10 · No unverified result</b>Do not show a negative or success message when broadcast proof is absent. Keep duplicate-dispatch protection internal; never treat an uncertain attempt as a new payout.</article>
- </div></div>
+ <div class="panel"><div class="panelhead"><h2>Rule · GRAM / USDT flow</h2><button class="btn" id="flowRulesRefresh" type="button">Refresh</button></div>
+ <p class="muted">Independent TON and USDT rules · broadcast acknowledgement is not on-chain confirmation. Save each request and preserve its original query_id and processor evidence.</p>
+ <h3 style="font-size:11px;margin:12px 0 7px">Direct withdrawal flow · TON and USDT</h3>
+ <div class="flow-steps">
+ <article><b>1 · Admin security</b>Validate the signed-in user, admin permission and required AAL2 security level.</article>
+ <article><b>2 · Main signer</b>Verify the configured main-wallet signer and sender address. For USDT, also verify the configured token master and main Jetton wallet.</article>
+ <article><b>3 · Request validation</b>Validate destination, positive amount, currency precision (TON: 9 decimals / USDT: 6 decimals) and unique query_id.</article>
+ <article><b>4 · Idempotency</b>Reuse the original query_id to retrieve the same request. Never create a duplicate payout for the same request.</article>
+ <article><b>5 · Live balance</b>Read live main-wallet funds. Preserve the required TON gas reserve; for USDT, check token balance and TON gas availability.</article>
+ <article><b>6 · Record and call</b>Save the request before calling the matching Bicycle route: TON <code>POST /v1/withdrawal/direct-ton</code> or USDT <code>POST /v1/withdrawal/direct-usdt</code>. Preserve the exact processor response.</article>
+ </div>
+ <h3 style="font-size:11px;margin:14px 0 7px">Source-to-main sweep flow · TON and USDT</h3>
+ <div class="flow-steps">
+ <article><b>1 · Validate source</b>Check the TON owner address or actual USDT Jetton wallet, exact amount precision and unique query_id.</article>
+ <article><b>2 · Resolve signer</b>Resolve the source signing wallet. For USDT, verify the Jetton wallet belongs to the expected TON owner and configured token master.</article>
+ <article><b>3 · Live funds</b>Read live source TON/USDT balances and linked P2P locks. Do not rely on stale snapshots.</article>
+ <article><b>4 · Available amount</b>Reject amounts above available funds after applicable P2P/admin locks and required network gas reserve.</article>
+ <article><b>5 · Idempotency</b>Save one sweep record and preserve its original query_id and Bicycle response. Duplicate requests must resolve to the original operation.</article>
+ <article><b>6 · Processor route</b>Call the matching TON or USDT source-to-main sweep endpoint with the verified source, currency and exact amount. Never substitute the TON route for USDT.</article>
+ </div>
+ <h3 style="font-size:11px;margin:14px 0 7px">Shared repair checklist</h3>
+ <div class="flow-steps">
+ <article><b>Signer and address</b>Verify owner versus Jetton wallet, sender derivation, source ownership, destination and main signer configuration. For USDT verify the configured master and main Jetton wallet.</article>
+ <article><b>Balance and gas</b>Check live chain balances, linked P2P locks, admin locks, TON gas reserves and currency precision (TON 9 / USDT 6).</article>
+ <article><b>Processor and network</b>Check the correct TON/USDT route, Bearer API token, processor health and RPC/Lite Server connectivity. A timeout alone does not prove that no transaction was sent.</article>
+ <article><b>Evidence and reconciliation</b>Preserve the complete withdrawal sequence from source wallet to main wallet to destination, including request IDs, processor responses, statuses and hashes.</article>
+ </div>
+ <h3 style="font-size:11px;margin:14px 0 7px">Verified withdrawal sequence · source to destination</h3>
+ <div class="flow-steps">
+ <article><b>Step A · Source sweep</b>Move the requested available amount from the user's source wallet to the main wallet. Save the sweep hash when returned.</article>
+ <article><b>Step B · Main-wallet payout</b>Continue only after the processor explicitly acknowledges the source sweep broadcast. Then send from the configured main wallet to the destination using the matching TON or USDT route. Do not continue when the sweep outcome is uncertain.</article>
+ <article><b>Step C · Record both hashes</b>Store the source sweep transaction hash and final payout tx_hash separately. Show separate Tonviewer links whenever each hash exists.</article>
+ <article><b>Step D · No blind duplicate</b>If a response is uncertain, retain broadcast/reconciliation-pending status and inspect chain history before deciding whether another submission is safe. Never blindly resubmit, but do not permanently block unrelated future requests.</article>
+ </div>
+ <p class="muted" style="margin:10px 0 0">Broadcast acceptance is not confirmation. Keep sweep and payout records independently traceable; an uncertain broadcast must be reconciled before any retry.</p>
+</div>
 </section>
 <section class="section" id="usdtsweepflow">
 <div class="panel"><h2>Rule · USDT Sweep flow</h2><p class="muted">Broadcast-only execution. The TON owner is the signer and native-gas account; the actual USDT Jetton wallet contract is the token source. The transaction trace is diagnostic evidence only and does not justify waiting for confirmation.</p>

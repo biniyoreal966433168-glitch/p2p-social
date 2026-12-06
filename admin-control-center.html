@@ -51,7 +51,7 @@
  </div></div>
 </section>
 <section class="section" id="usdtsweepflow">
-<div class="panel"><h2>Rule · USDT Sweep flow</h2><p class="muted">Reference trace from Event Overview → Transactions Tree → Value Flow. Follow the Jetton message chain as one sweep operation. GRAM values are attached TON message values and network fees; they are not the USDT token amount.</p>
+<div class="panel"><h2>Rule · USDT Sweep flow</h2><p class="muted">Reference trace from Event Overview → Transactions Tree → Value Flow. The TON owner identifies the signer and gas wallet; the actual USDT Jetton wallet contract is the sweep source. GRAM values are attached TON message values and network fees, not the USDT token amount. The trace is diagnostic evidence, not a reason to wait for confirmation.</p>
 <div class="flow-steps">
 <article><b>A · Source owner signer</b><code>UQCt8Gf5...IwE8NYUV</code><br>Interface: <code>wallet_highload_v2r2</code><br>Hash: <code>55e9edba...4c2affdf</code><br>LT: <code>117293900000005</code><br>Highload Wallet Signed V2 · <code>0x34abfa33</code><br>Value: 0 GRAM · Fee: 0.000701 GRAM<br>Bounce: false · Bounced: false</article>
 <article><b>B · Jetton Transfer message</b><code>EQCn2BW0..._8EznvxM</code><br>Interface: <code>jetton_wallet_governed</code><br>Hash: <code>47f94b3f...61bd14de</code><br>LT: <code>117293900000007</code><br>Jetton Transfer · <code>0x0f8a7ea5</code><br>Attached value: 0.1 GRAM · Fee: 0.000138 GRAM<br>Bounce: true · Bounced: false</article>
@@ -61,14 +61,14 @@
 </div>
 </div>
 <div class="panel"><h2>USDT sweep · execution rules</h2><div class="flow-guide">
-<article><h3>1 · Admin security</h3><p>Require signed-in admin, permission and AAL2.</p></article>
-<article><h3>2 · Wallet identity</h3><p>Verify source TON owner, source Jetton wallet, main Jetton wallet and configured USDT master separately.</p></article>
-<article><h3>3 · Request check</h3><p>Validate destination, positive amount, 6-decimal precision and one unique query_id.</p></article>
-<article><h3>4 · Signer and funds</h3><p>Match the source signer to its owner; read live USDT balance, P2P locks and available TON gas.</p></article>
-<article><h3>5 · Message trace</h3><p>Decode transfer bodies and correlate A → B → C → D / E by hash and LT. Check Bounced=false; Bounce=true alone is not a bounce.</p></article>
-<article><h3>6 · Route and record</h3><p>Call <code>/v1/admin/usdt-sweep-to-main</code>. Save query_id and the full Bicycle response.</p></article>
-<article><h3>7 · Instant blockchain broadcast</h3><p>Submit the signed USDT Jetton transfer immediately. Do not wait for external confirmation, finality or confirmation polling before returning. A bounded timeout applies only to the actual broadcast network request.</p></article>
-<article><h3>8 · Immediate response and safe reconciliation</h3><p>Return the transaction/message hash and <code>broadcast_status: "broadcast"</code> after acceptance. Broadcast acceptance is not confirmation; track main Jetton credit asynchronously. If uncertain, inspect the original query_id/message hash and chain history before retrying. Never duplicate a USDT sweep.</p></article>
+<article><h3>1 · Admin security</h3><p>Require a signed-in admin, admin permission and AAL2 before any dispatch.</p></article>
+<article><h3>2 · Separate wallet identities</h3><p>Resolve the TON owner for ownership and gas checks. Send the actual registered USDT Jetton wallet contract (<code>0:workchain-hash</code>) as Bicycle's <code>source_address</code>. Verify its owner and configured USDT master on-chain.</p></article>
+<article><h3>3 · Main destination</h3><p>Verify the configured main USDT Jetton wallet belongs to the expected main TON owner and the same USDT master. Never substitute a TON owner address for a Jetton wallet.</p></article>
+<article><h3>4 · Live funds and gas</h3><p>Read live USDT balance from the verified source Jetton wallet, subtract linked P2P locks, and verify the source TON owner has at least 0.05 TON for network fees. Reject stale or mismatched wallet data.</p></article>
+<article><h3>5 · Request identity</h3><p>Validate a positive amount with at most 6 decimals and a unique UUID query_id. Reuse the original request on duplicates; never create a second sweep.</p></article>
+<article><h3>6 · Dedicated Bicycle route</h3><p>Call only <code>POST /v1/admin/usdt-sweep-to-main</code> with the actual source Jetton wallet, currency and exact amount. Do not fall back to the shared TON sweep route.</p></article>
+<article><h3>7 · Sign and broadcast</h3><p>After all checks pass, Bicycle signs and submits the USDT Jetton transfer immediately. Keep the timeout bounded to this broadcast request. Do not wait for confirmation, finality, polling or background confirmation tracking.</p></article>
+<article><h3>8 · Receipt and uncertainty</h3><p>Return <code>broadcast</code> only when Bicycle explicitly acknowledges acceptance and returns a transaction hash or external-message hash. Otherwise record <code>broadcast_unknown</code> after an ambiguous dispatch, preserve and block the original query_id, and inspect that same request before any retry. Broadcast acceptance is not on-chain confirmation.</p></article>
 </div><p class="muted">Trace is partial: verify full addresses, decoded amount, raw bodies, Jetton master and on-chain owner data before marking the sweep complete.</p></div>
 </section>
 <section class="section" id="tonwithdrawalerror"><div class="panel"><h2>TON Direct withdrawal error</h2><div class="flow-guide">

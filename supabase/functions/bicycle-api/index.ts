@@ -52,7 +52,7 @@ const corsHeaders={
 
 async function bicycleReadiness(){
  if(!BICYCLE_API_TOKEN)throw new Error("Bicycle API token is not configured");
- const checks=await Promise.all(["v1/system/sync","v1/metrics"].map(async path=>{
+ const checks=await Promise.all(["v1/system/sync","metrics"].map(async path=>{
   const data=await bicycleFetch(path,"GET",undefined,6000);
   return {path:"/"+path,reachable:true,response_status:data?.status||"available"};
  }));
@@ -490,7 +490,7 @@ if(action==="admin_blockchain_status"){
 
  const[systemSync,metrics,tonSweepRoute,usdtSweepRoute,sweepsResult,withdrawalsResult]=await Promise.all([
   probeGet("/v1/system/sync"),
-  probeGet("/v1/metrics"),
+  probeGet("/metrics"),
   probePost("/v1/admin/sweep-to-main"),
   probePost("/v1/admin/usdt-sweep-to-main"),
   supabase.from("bicycle_sweep_requests").select("*").order("created_at",{ascending:false}).limit(10),
@@ -501,7 +501,7 @@ if(action==="admin_blockchain_status"){
 
  const routes=[
   {method:"GET",path:"/v1/system/sync",purpose:"Bicycle mainnet synchronization and node health",status:systemSync.status,probe:"live safe GET"},
-  {method:"GET",path:"/v1/metrics",purpose:"Processor metrics and runtime counters",status:metrics.status,probe:"live safe GET"},
+  {method:"GET",path:"/metrics",purpose:"Processor metrics and runtime counters",status:metrics.status,probe:"live safe GET"},
   {method:"GET",path:"/v1/address/all",purpose:"List generated deposit addresses for a user",status:"integration_configured",probe:"not called by diagnostics"},
   {method:"POST",path:"/v1/address/new",purpose:"Create or retrieve a TON/USDT deposit address",status:"integration_configured",probe:"not called; may create an address"},
   {method:"POST",path:"/v1/admin/sweep-preview",purpose:"Read-only USDT ownership, sweepable amount and TON fee preflight",status:"integration_configured",probe:"not called by diagnostics"},
@@ -957,7 +957,6 @@ if(action==="transfer"){
    throw e;
   }
   const hash=transactionHash(bicycle),bicycleId=bicycle?.ID||bicycle?.id||null;
-  const messageHash=[bicycle?.message_hash,bicycle?.external_message_hash,bicycle?.message?.hash,bicycle?.external_message?.hash,bicycle?.result?.message_hash,bicycle?.result?.external_message_hash].find((value:any)=>/^[0-9a-f]{64}$/i.test(String(value??"").replace(/^0x/i,"").trim())||/^[A-Za-z0-9_-]{43,44}$/.test(String(value??"").trim()))||null;
   const messageHash=externalMessageHash(bicycle);
   const{error:updateError}=await supabase.from("bicycle_withdrawals").update({bicycle_id:bicycleId,final_tx_hash:hash,message_hash:messageHash,bicycle_response:bicycle,status:"broadcast",error:null,updated_at:new Date().toISOString()}).eq("id",transfer.id);
   if(updateError)throw updateError;

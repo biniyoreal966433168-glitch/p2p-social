@@ -1001,20 +1001,23 @@ if(action==="sweep_to_main"){
  const{data:uncertainPrior,error:uncertainPriorError}=await supabase.from("bicycle_sweep_requests").select("*").eq("user_id",userId).eq("currency",currency).eq("amount",amount).eq("source_address",sourceForDuplicate).in("status",["broadcast_unknown","processing"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(uncertainPriorError)throw uncertainPriorError;
  if(uncertainPrior)return json({...uncertainPrior,already_recorded:true,retry_blocked:true,message:"A matching sweep already has an unresolved outcome. Inspect its original query_id before any new sweep."},202);
- const[live,lockedResult,tonFeeBalance]=await Promise.all([
+ const[live,lockedResult,adminLocksResult,tonFeeBalance]=await Promise.all([
   currency==="TON"?getTonBalance(sourceAddress):getUsdtBalance(sourceAddress),
   supabase.rpc("get_p2p_locked_balance",{p_user_id:userId,p_currency:currency}),
+  supabase.from("admin_wallet_amount_locks").select("remaining_amount").eq("user_id",userId).eq("currency",currency).in("status",["locked","partially_unlocked"]),
   currency==="USDT"?getTonBalance(sourceAddress):Promise.resolve(null)
  ]);
  if(lockedResult.error)throw lockedResult.error;
+ if(adminLocksResult.error)throw adminLocksResult.error;
+ const adminLocked=Math.max(0,(adminLocksResult.data||[]).reduce((total:any,row:any)=>total+Math.max(0,Number(row.remaining_amount||0)),0));
  if(currency==="USDT"){
   const liveJetton=normalizeTonAddress(String(live.jetton_wallet||""));
   const registeredJetton=normalizeTonAddress(sourceJettonAddress);
   if(!liveJetton||!registeredJetton||liveJetton!==registeredJetton)return json({error:"Registered USDT Jetton wallet does not match the live on-chain Jetton wallet. No sweep was submitted."},409);
   if(Number(tonFeeBalance?.balance||0)<0.05)return json({error:"Insufficient TON gas reserve in the source owner wallet. At least 0.05 TON is required before USDT sweep.",ton_fee_balance:Number(tonFeeBalance?.balance||0),required_ton_reserve:0.05},400);
  }
- const locked=Math.max(0,Number(lockedResult.data||0)),feeReserve=currency==="TON"?0.05:0,available=Math.max(0,Number(live.balance||0)-locked-feeReserve);
- if(amount>available)return json({error:"Insufficient available "+currency+" balance for main-wallet sweep",blockchain_balance:live.balance,locked_balance:locked,fee_reserve:feeReserve,available_balance:available,requested_amount:amount},400);
+ const locked=Math.max(0,Number(lockedResult.data||0)),feeReserve=currency==="TON"?0.05:0,available=Math.max(0,Number(live.balance||0)-locked-adminLocked-feeReserve);
+ if(amount>available)return json({error:"Insufficient available "+currency+" balance for main-wallet sweep",blockchain_balance:live.balance,locked_balance:locked,admin_locked_balance:adminLocked,fee_reserve:feeReserve,available_balance:available,requested_amount:amount},400);
  let processorReadiness:any;
  try{processorReadiness=await bicycleReadiness()}catch(error){return json({success:false,status:"processor_not_ready",error:error instanceof Error?error.message:String(error),no_transaction_submitted:true},503)}
  const{data:created,error:insertError}=await supabase.from("bicycle_sweep_requests").insert({user_id:userId,requested_by:userId,currency,amount,source_address:currency==="USDT"?sourceJettonAddress:sourceAddress,destination_address:"BICYCLE_MAIN_WALLET",query_id:queryId,status:"processing"}).select().single();
@@ -1070,7 +1073,7 @@ if(action==="withdrawal"){
  const totalDebitRaw=rawAmount+feeRaw;
  if(!Number.isSafeInteger(totalDebitRaw))return json({error:"Total withdrawal debit is too large"},400);
  const totalDebit=totalDebitRaw/scale;
- const lockedAdmin=0;
+
 
  const{data:existing,error:existingError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(existingError)throw existingError;
@@ -1149,12 +1152,15 @@ if(action==="withdrawal"){
  let sweepAttempted=false;
  try{
   console.info("[withdrawal] synchronous dispatch started",{query_id:queryId,currency,sweep_query_id:sweepQueryId});
-   const[live,lockedResult,tonFeeBalance]=await Promise.all([
+   const[live,lockedResult,adminLocksResult,tonFeeBalance]=await Promise.all([
   currency==="TON"?getTonBalance(sourceAddress):getUsdtBalance(sourceAddress),
   supabase.rpc("get_p2p_locked_balance",{p_user_id:userId,p_currency:currency}),
+  supabase.from("admin_wallet_amount_locks").select("remaining_amount").eq("user_id",userId).eq("currency",currency).in("status",["locked","partially_unlocked"]),
   currency==="USDT"?getTonBalance(sourceAddress):Promise.resolve(null)
  ]);
  if(lockedResult.error)throw lockedResult.error;
+ if(adminLocksResult.error)throw adminLocksResult.error;
+ const lockedAdmin=(adminLocksResult.data||[]).reduce((total:any,row:any)=>total+Math.max(0,Number(row.remaining_amount||0)),0);
  if(currency==="USDT"){
   const liveJetton=normalizeTonAddress(String(live.jetton_wallet||""));
   const registeredJetton=normalizeTonAddress(sourceJettonAddress);
@@ -1167,10 +1173,10 @@ if(action==="withdrawal"){
  }
  const locked=Math.max(0,Number(lockedResult.data||0));
  const feeReserve=currency==="TON"?0.05:0;
- const available=Math.max(0,Number(live.balance||0)-locked-feeReserve);
- console.info("[withdrawal] live balance checked",{query_id:queryId,currency,live_balance:Number(live.balance||0),locked_balance:locked,available_balance:available,requested_debit:totalDebit});
+ const available=Math.max(0,Number(live.balance||0)-locked-lockedAdmin-feeReserve);
+ console.info("[withdrawal] live balance checked",{query_id:queryId,currency,live_balance:Number(live.balance||0),locked_balance:locked,admin_locked_balance:lockedAdmin,available_balance:available,requested_debit:totalDebit});
  if(totalDebit>available){
- const reason="Insufficient available "+currency+" balance after P2P reservations, withdrawal fee, and network reserve";
+ const reason="Insufficient available "+currency+" balance after P2P locks, admin locks, withdrawal fee, and network reserve";
  await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
  await supabase.from("bicycle_sweep_requests").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",sweepRow.id);
  console.warn("[withdrawal] rejected before sweep",reason,{available,requested_debit:totalDebit});

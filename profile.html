@@ -433,12 +433,12 @@ async function submitWithdrawalSweep(){
   let result=await bicycle({action:"sweep_to_main",currency:withdrawCurrency,amount,query_id:queryId},user);
   if(!result)throw new Error("Bicycle returned an empty broadcast response.");
   const proofHash=result.transaction_hash||result.tx_hash||result.message_hash||result.external_message_hash||result.sweep?.transaction_hash||result.sweep?.message_hash;
-   if(result.success===false||String(result.status||"").toLowerCase()!=="broadcast"||!proofHash)throw new Error("No positive broadcast receipt.");
+   if(result.success===false||String(result.status||"").toLowerCase()!=="broadcast")throw new Error(result.error||result.message||"Bicycle did not accept the sweep broadcast.");
    closeWithdraw();
    showWithdrawalTxLinks({...result,status:"broadcast",sweep_only:true,sweep_tonviewer_url:result.tonviewer_url||result.sweep_tonviewer_url||"https://tonviewer.com/transaction/"+encodeURIComponent(String(proofHash))});
    void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
  }catch(error){
-   // No financial result is shown without positive broadcast proof.
+   alert("Sweep error: "+(error?.message||String(error)));
   }finally{button.disabled=false;button.textContent="Sweep amount to main wallet"}
 }
 function showWithdrawalTxLinks(result){
@@ -452,7 +452,7 @@ function showWithdrawalTxLinks(result){
  if(destinationUrl){const a=document.createElement("a");a.href=destinationUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View destination on TONviewer";a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)}
  if(sweepUrl){const a=document.createElement("a");a.href=sweepUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent=isTon?"View TON deposit-to-main sweep":"View USDT deposit-to-main sweep";a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)}
  if(hashUrl){const a=document.createElement("a");a.href=hashUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent=isTon?"View TON withdrawal payout":"View USDT withdrawal payout";a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)}
- else{const messageHash=result?.message_hash||result?.external_message_hash||result?.sweep?.message_hash||result?.sweep?.response?.message_hash||result?.withdrawal?.message_hash||result?.withdrawal?.response?.message_hash||result?.sweep_response?.message_hash;const missing=document.createElement("p");missing.textContent=messageHash?"External message hash: "+String(messageHash):"No transaction hash was returned. Keep this request ID and check the existing request before retrying.";missing.style.cssText="font-size:12px;color:#596579;overflow-wrap:anywhere";panel.append(missing)}
+ else{const messageHash=result?.message_hash||result?.external_message_hash||result?.sweep?.message_hash||result?.sweep?.response?.message_hash||result?.withdrawal?.message_hash||result?.withdrawal?.response?.message_hash||result?.sweep_response?.message_hash;const missing=document.createElement("p");missing.textContent=messageHash?"External message hash: "+String(messageHash):"Broadcast was accepted. Bicycle did not return a transaction hash.";missing.style.cssText="font-size:12px;color:#596579;overflow-wrap:anywhere";panel.append(missing)}
  const close=document.createElement("button");close.type="button";close.textContent="Close";close.style.cssText="width:100%;margin-top:12px;border:0;border-radius:10px;padding:12px;background:#087f73;color:#fff;font-weight:700";close.onclick=()=>overlay.remove();panel.append(close);overlay.append(panel);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});document.body.append(overlay);
 }
 async function submitWithdrawal(){
@@ -486,7 +486,7 @@ async function submitWithdrawal(){
   if(!result)throw new Error("Bicycle returned an empty withdrawal response.");
   const status=String(result.status||"").toLowerCase();
   const proofHash=result.transaction_hash||result.tx_hash||result.message_hash||result.external_message_hash||result.final_tx_hash||result.withdrawal?.transaction_hash||result.withdrawal?.message_hash;
-   if(status==="broadcast"&&proofHash){
+   if(status==="broadcast"&&result.success!==false&&result.accepted!==false){
     closeWithdraw();
     showWithdrawalTxLinks({...result,destination_address:address,currency});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
@@ -497,7 +497,7 @@ async function submitWithdrawal(){
   }
   throw new Error("Bicycle did not return an explicit broadcast acknowledgment. Keep query ID "+queryId+" and check withdrawal history before retrying.");
  }catch(error){
-   // No financial result is shown without positive broadcast proof.
+   alert("Withdrawal error: "+(error?.message||String(error)));
   }finally{
   button.disabled=false;
   button.textContent="Withdraw";

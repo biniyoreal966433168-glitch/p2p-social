@@ -90,7 +90,7 @@ function broadcastAcknowledged(data:any):boolean{
    data.submitted===true||String(data.broadcast??"").toLowerCase()==="true";
   const txHash=transactionHash(data);
   const messageHash=externalMessageHash(data)!==null;
-  const canonicalBroadcastAccepted=data.success===true&&data.submitted===true&&confirmation==="broadcast"&&messageHash;
+  // Canonical acknowledgment remains valid when transaction_hash is missing; message_hash is the broadcast evidence.\n  const canonicalBroadcastAccepted=data.success===true&&data.submitted===true&&confirmation==="broadcast"&&messageHash;
   return canonicalBroadcastAccepted||(accepted&&(messageHash||!!txHash));
  }
 function definitiveBroadcastFailure(error:any):boolean{
@@ -958,7 +958,7 @@ if(action==="transfer"){
   const{error:updateError}=await supabase.from("bicycle_withdrawals").update({bicycle_id:bicycleId,final_tx_hash:hash,message_hash:messageHash,bicycle_response:bicycle,status:"broadcast",error:null,updated_at:new Date().toISOString()}).eq("id",transfer.id);
   if(updateError)throw updateError;
   console.info("[transfer] broadcast acknowledged",{query_id:queryId,currency,elapsed_ms:Date.now()-dispatchStarted,transaction_hash:hash,message_hash:messageHash});
-  return json({success:true,accepted:true,submitted:true,status:"broadcast",confirmation_status:"broadcast",broadcast_only:true,confirmation:"not_checked",query_id:queryId,withdrawal_id:transfer.id,currency,amount:numericAmount,destination,...(hash?{transaction_hash:hash}:{}),message_hash:messageHash,bicycle_response:bicycle,retry_blocked:true,message:"Bicycle acknowledged the broadcast. No blockchain confirmation, finality wait, polling or background tracking was performed."},202);
+  return json({success:true,accepted:true,submitted:true,status:"broadcast",confirmation_status:"broadcast",broadcast_only:true,confirmation:"not_checked",query_id:queryId,withdrawal_id:transfer.id,currency,amount:numericAmount,destination,transaction_hash:hash,transaction_hash_missing:!hash,message_hash:messageHash,bicycle_response:bicycle,retry_blocked:true,message:"Bicycle acknowledged the broadcast. No blockchain confirmation, finality wait, polling or background tracking was performed."},202);
  }catch(error){
   const definite=definitiveBroadcastFailure(error),message=error instanceof Error?error.message:String(error);
   const status=definite?"failed":"broadcast_unknown";
@@ -1027,7 +1027,7 @@ if(action==="sweep_to_main"){
   const txHash=transactionHash(bicycle);
   const{error:updateError}=await supabase.from("bicycle_sweep_requests").update({status:"broadcast",bicycle_response:bicycle,error:null,destination_address:String(bicycle?.destination_address||bicycle?.destination||"BICYCLE_MAIN_WALLET"),updated_at:new Date().toISOString()}).eq("id",created.id);
   if(updateError)throw updateError;
-  return json({success:true,accepted:true,submitted:true,status:"broadcast",confirmation_status:"broadcast",query_id:queryId,sweep_id:created.id,currency,amount,source_address:sourceAddress,source_jetton_wallet:sourceJettonAddress||null,...(txHash?{transaction_hash:txHash}:{}),message_hash:externalMessageHash(bicycle),bicycle_response:bicycle,confirmation:"not_checked",processor_readiness:processorReadiness,retry_blocked:true,message:"Bicycle acknowledged the sweep broadcast. No blockchain confirmation was awaited."},202);
+  return json({success:true,accepted:true,submitted:true,status:"broadcast",confirmation_status:"broadcast",query_id:queryId,sweep_id:created.id,currency,amount,source_address:sourceAddress,source_jetton_wallet:sourceJettonAddress||null,transaction_hash:txHash,transaction_hash_missing:!txHash,message_hash:externalMessageHash(bicycle),bicycle_response:bicycle,confirmation:"not_checked",processor_readiness:processorReadiness,retry_blocked:true,message:"Bicycle acknowledged the sweep broadcast. No blockchain confirmation was awaited."},202);
  }catch(error){
   const httpStatus=Number((error as any)?.status||0);
   const definite=(error as any)?.definitive===true||(error as any)?.bicycleResponse?.success===false||(httpStatus>=400&&httpStatus<500&&![408,409,425,429].includes(httpStatus));
@@ -1269,7 +1269,7 @@ if(action==="withdrawal"){
  if(updateWithdrawalError)throw updateWithdrawalError;
 
  return json({success:true,accepted:true,submitted:true,status:"broadcast",confirmation_status:"broadcast",query_id:queryId,withdrawal_id:withdrawal.id,
-  currency,amount:numericAmount,destination,destination_tonviewer_url:"https://tonviewer.com/"+encodeURIComponent(destination),...(finalHash?{transaction_hash:finalHash}:{}),message_hash:finalMessageHash,
+  currency,amount:numericAmount,destination,destination_tonviewer_url:"https://tonviewer.com/"+encodeURIComponent(destination),transaction_hash:finalHash,transaction_hash_missing:!finalHash,message_hash:finalMessageHash,
   fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,total_debit:totalDebit,
   confirmation:"not_checked",admin_review_required:false,
   message:"Bicycle acknowledged the source sweep and final destination payout for broadcast. No on-chain confirmation wait was performed."});

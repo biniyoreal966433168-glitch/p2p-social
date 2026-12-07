@@ -477,7 +477,7 @@ function showWithdrawalTxLinks(result){
  const payoutHashIsMessage=!payoutTransactionHash;
  const payoutUrl=payoutHash? "https://tonviewer.com/transaction/"+encodeURIComponent(payoutHash):"";
  const payoutMessageUrl=/^[0-9a-f]{64}$/i.test(payoutMessageHash)||/^[A-Za-z0-9_-]{43,44}$/.test(payoutMessageHash)?"https://tonviewer.com/transaction/"+encodeURIComponent(payoutMessageHash):"";
- const sweepHash=String(result?.sweep_message_hash||result?.sweep?.message_hash||result?.sweep_response?.message_hash||"").replace(/^0x/i,"").trim();
+ const sweepHash=String(result?.sweep_message_hash||result?.sweep?.message_hash||result?.sweep_response?.message_hash||(result?.sweep_only?result?.message_hash:"")||"").replace(/^0x/i,"").trim();
  const sweepUrl=String(result?.sweep_tonviewer_url||"").trim()||(sweepHash?"https://tonviewer.com/transaction/"+encodeURIComponent(sweepHash):"");
  const accepted=hasCanonicalWithdrawalBroadcast(result);
  const queryId=String(result?.query_id||result?.request_id||"").trim();
@@ -490,11 +490,11 @@ function showWithdrawalTxLinks(result){
  if(adminReview){
   const title=document.createElement("h3");title.textContent="Under admin review";title.style.cssText="margin:0 0 8px;font-size:17px";panel.append(title);
   const note=document.createElement("p");note.textContent="The broadcast result is not verified. This is not a confirmed failure. Do not submit another withdrawal with a new request ID. Admin can review this request in Withdrawal status.";note.style.cssText="font-size:12px;line-height:1.5;color:#596579;margin-bottom:14px";panel.append(note);
-  addTonviewerLink(payoutMessageUrl,"View payout broadcast message on TONviewer");
-  if(sweepUrl)addTonviewerLink(sweepUrl,"View source-to-main sweep on TONviewer");
+  addTonviewerLink(payoutMessageUrl,result?.sweep_only?"View source-to-main sweep on TONviewer":"View payout broadcast message on TONviewer");
+  if(sweepUrl&&!result?.sweep_only)addTonviewerLink(sweepUrl,"View source-to-main sweep on TONviewer");
  }else{
-  const title=document.createElement("h3");title.textContent=accepted?"Success":"Failed";title.style.cssText="margin:0 0 8px;font-size:17px";
-  const note=document.createElement("p");note.textContent=accepted?"Withdrawal successful.":"Withdrawal failed.";note.style.cssText="font-size:12px;line-height:1.5;color:#596579;margin-bottom:14px";panel.append(title,note);
+  const title=document.createElement("h3");title.textContent=accepted?(result?.sweep_only?"Sweep successful":"Success"):"Failed";title.style.cssText="margin:0 0 8px;font-size:17px";
+  const note=document.createElement("p");note.textContent=accepted?(result?.sweep_only?"Source-to-main sweep broadcast accepted.":"Withdrawal successful."):"Withdrawal failed.";note.style.cssText="font-size:12px;line-height:1.5;color:#596579;margin-bottom:14px";panel.append(title,note);
   if(accepted){
    const receipt=document.createElement("pre");
    receipt.textContent='success: true\\nsubmitted: true\\nconfirmation_status: "broadcast"\\nmessage_hash exists\\ntransaction_hash is '+(payoutTransactionHash?"present":"missing (valid broadcast)")+'.';

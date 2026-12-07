@@ -716,7 +716,7 @@ async function loadUSDTHistory(){
  box.innerHTML='<div class="history-empty">Loading history...</div>';
  try{
   const userId=currentSession?.user?.id||null;
-  const selectedColumns="query_id,currency,amount,destination,status,created_at,sweep_query_id,sweep_tx_hash,final_tx_hash,message_hash,error,bicycle_response";
+  const selectedColumns="query_id,currency,amount,destination,status,created_at,sweep_query_id,sweep_tx_hash,final_tx_hash,message_hash,error,bicycle_response,fee_percent,fee_amount,fixed_fee_ton";
   const withdrawalQuery=userId
    ?supabaseClient.from("bicycle_withdrawals").select(selectedColumns).eq("user_id",userId).order("created_at",{ascending:false}).limit(100).abortSignal(AbortSignal.timeout(12000))
    :Promise.resolve({data:[],error:null});
@@ -774,13 +774,7 @@ async function loadUSDTHistory(){
    const status=String(x.status||"unknown").toLowerCase();
    const type=String(x.type||x.transaction_type||currency);
    const isWithdrawal=type.toLowerCase().includes("withdraw");
-   const failed=["failed","failure","error","rejected","cancelled","canceled","processor_not_ready","sweep_preflight_failed"].includes(status);
-   const confirmed=["confirmed","completed","complete","done"].includes(status);
-   const broadcast=["broadcast","broadcast_accepted","broadcast_submitted","sent"].includes(status);
-   let statusLabel="",statusClass="pending";
-   if(failed){statusLabel="Failed";statusClass="failed";}
-   else if(confirmed){statusLabel="Success";statusClass="";}
-   else if(broadcast){statusLabel="Success";statusClass="";}
+   let statusLabel="Outcome unknown · Admin review",statusClass="pending";
    const destinationAddress=String(x.destination||x.destination_address||"").trim();
    const destinationUrl=destinationAddress&&broadcast?"https://tonviewer.com/"+encodeURIComponent(destinationAddress):"";
    const response=x.bicycle_response&&typeof x.bicycle_response==="object"?x.bicycle_response:{};
@@ -792,12 +786,25 @@ async function loadUSDTHistory(){
    const sweepMessageHash=validHash(sweepDetails.message_hash)||validHash(sweepDetails.external_message_hash)||validHash(sweepDetails.message?.hash)||validHash(sweepDetails.sweep?.message_hash);
    const payoutHash=payoutTxHash||payoutMessageHash;
    const sweepHash=sweepTxHash||sweepMessageHash;
+   const hasBroadcastReceipt=!!(payoutTxHash||payoutMessageHash);
+   if(["failed","failure","error","rejected","cancelled","canceled","processor_not_ready","sweep_preflight_failed"].includes(status)){
+    statusLabel="Failed";statusClass="failed";
+   }else if(["confirmed","completed","complete","done"].includes(status)){
+    statusLabel="Success";statusClass="";
+   }else if(["success","broadcast","broadcast_accepted","broadcast_submitted","sent"].includes(status)&&hasBroadcastReceipt){
+    statusLabel="Success · Broadcast accepted";statusClass="";
+   }else if(["success","broadcast","broadcast_accepted","broadcast_submitted","sent","broadcast_unknown","broadcast_partial","processing","pending","queued","unknown"].includes(status)){
+    statusLabel="Outcome unknown · Admin review";statusClass="pending";
+   }else{
+    statusLabel=String(x.status||"Status unavailable");statusClass="pending";
+   }
    const payoutLabel=payoutTxHash?"View main-to-destination transaction":payoutMessageHash?"View main-to-destination broadcast":"";
    const sweepLabel=sweepTxHash?"View source-to-main transaction":sweepMessageHash?"View source-to-main broadcast":"";
    const signedAmount=isWithdrawal?"−"+num(amount):((String(type).toLowerCase().includes("deposit")?"+":"")+num(amount));
    return `<div class="history-row">
     <div class="history-row-top"><span class="history-type">${esc(isWithdrawal?"Withdrawal":type)}</span><span class="history-amount ${isWithdrawal?"negative":amount>=0?"positive":"negative"}">${signedAmount} ${esc(currency)}</span></div>
     <div class="history-meta"><span>${esc(x.created_at?new Date(x.created_at).toLocaleString():"")}</span></div>
+    ${x.fee_amount!==null&&x.fee_amount!==undefined&&x.fee_amount!==""?'<div class="history-meta"><span>Fee</span><span>'+esc(num(Math.abs(Number(x.fee_amount))))+' '+esc(currency)+'</span></div>':""}
     ${statusLabel?`<span class="history-status ${statusClass}">${esc(statusLabel)}</span>`:""}
     ${sweepHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(sweepHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">${sweepLabel}</a></div>`:""}
     ${payoutHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(payoutHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">${payoutLabel}</a></div>`:""}

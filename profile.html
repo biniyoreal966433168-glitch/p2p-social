@@ -452,11 +452,16 @@ async function submitWithdrawalSweep(){
    alert("Sweep status: "+(error?.message||String(error))+" If the response was lost, keep the same request and inspect its query_id before retrying.");
   }finally{button.disabled=false;button.textContent="Sweep amount to main wallet"}
 }
+function hasCanonicalWithdrawalBroadcast(result){
+ const candidates=[result?.message_hash,result?.external_message_hash,result?.message?.hash,result?.bicycle_response?.message_hash,result?.bicycle_response?.external_message_hash,result?.bicycle_response?.message?.hash];
+ const messageHash=candidates.map(value=>String(value??"").replace(/^0x/i,"").trim()).find(value=>/^[0-9a-f]{64}$/i.test(value)||/^[A-Za-z0-9_-]{43,44}$/.test(value));
+ return result?.success===true&&result?.submitted===true&&String(result?.confirmation_status||"").toLowerCase()==="broadcast"&&!!messageHash;
+}
 function showWithdrawalTxLinks(result){
  const status=String(result?.status||"failed").toLowerCase();
  const destination=String(result?.destination_address||result?.destination||result?.to_address||"").trim();
  const destinationUrl=destination?"https://tonviewer.com/"+encodeURIComponent(destination):"";
- const accepted=status==="broadcast"&&result?.success!==false&&result?.accepted!==false;
+ const accepted=hasCanonicalWithdrawalBroadcast(result);
  const adminReview=["broadcast_unknown","broadcast_partial","unknown","reconciliation_pending","processing","pending"].includes(status)||result?.admin_review_required===true;
  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px";
  const panel=document.createElement("div");panel.style.cssText="width:100%;max-width:380px;background:#fff;border-radius:16px;padding:20px;box-shadow:0 12px 36px #0004;color:#172033";
@@ -500,15 +505,15 @@ async function submitWithdrawal(){
   result=await bicycle({action:"withdrawal",currency,amount:amountText,destination:address,query_id:queryId},user);
   if(!result)throw new Error("Bicycle returned an empty withdrawal response.");
   const status=String(result.status||"").toLowerCase();
-   if(status==="broadcast"&&result.success!==false&&result.accepted!==false){
+  if(hasCanonicalWithdrawalBroadcast(result)){
     delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;
     closeWithdraw();
     showWithdrawalTxLinks({...result,destination_address:address,currency});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
     return;
-   }
-  if(status==="broadcast_unknown"||status==="broadcast_partial"){
-   showWithdrawalTxLinks({...result,destination_address:address,currency});
+  }
+  if(status==="broadcast"||status==="broadcast_unknown"||status==="broadcast_partial"){
+   showWithdrawalTxLinks({...result,status:status==="broadcast"?"broadcast_unknown":status,destination_address:address,currency,admin_review_required:true,error:result.error||"The original request does not include the required message_hash broadcast evidence. Keep this request ID and do not submit a duplicate."});
    return;
   }
   if(status==="failed"){delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;}

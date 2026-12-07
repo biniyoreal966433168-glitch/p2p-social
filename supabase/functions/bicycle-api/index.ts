@@ -75,7 +75,7 @@ function externalMessageHash(data:any):string|null{
  return null;
 }
 function tonViewerUrl(data:any):string|null{
- const hash=transactionHash(data);
+ const hash=transactionHash(data)||externalMessageHash(data);
  return hash?"https://tonviewer.com/transaction/"+hash:null;
 }
 
@@ -1191,6 +1191,7 @@ if(action==="withdrawal"){
    sweepAttempted=true;
    let sweepResponse:any=null;
  let sweepHash:string|null=null;
+ let sweepMessageHash:string|null=null;
  try{
   const formattedSweep=totalDebit.toFixed(decimals).replace(/\.?0+$/,"");
   const sweepEndpoint=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
@@ -1206,6 +1207,7 @@ if(action==="withdrawal"){
    throw rejected;
   }
   sweepHash=transactionHash(sweepResponse);
+  sweepMessageHash=externalMessageHash(sweepResponse);
   const sweepStatus=transactionStatus(sweepResponse);
   const{error:updateSweepError}=await supabase.from("bicycle_sweep_requests").update({
    status:sweepStatus,bicycle_response:sweepResponse,error:null,
@@ -1263,6 +1265,8 @@ if(action==="withdrawal"){
   }).eq("id",withdrawal.id);
   console.error("[withdrawal] payout outcome",status,message);
   return json({success:false,status,query_id:queryId,
+   sweep_status:"broadcast",sweep_confirmation_status:"broadcast",sweep_transaction_hash:sweepHash,
+   sweep_message_hash:sweepMessageHash,sweep_tonviewer_url:tonViewerUrl({message_hash:sweepMessageHash}),
    withdrawal_error:recordedError,admin_review_required:true,retry_blocked:true,processor_readiness:processorReadiness,
    message:definite?"The destination payout was rejected after the source sweep. Admin review is required before recovery.":"Destination payout outcome is uncertain. Admin must reconcile the original query_id before any retry."},202);
  }
@@ -1278,7 +1282,10 @@ if(action==="withdrawal"){
  if(updateWithdrawalError)throw updateWithdrawalError;
 
  return json({success:true,accepted:true,submitted:true,status:"broadcast",confirmation_status:"broadcast",query_id:queryId,withdrawal_id:withdrawal.id,
-  currency,amount:numericAmount,destination,destination_tonviewer_url:"https://tonviewer.com/"+encodeURIComponent(destination),transaction_hash:finalHash,transaction_hash_missing:!finalHash,message_hash:finalMessageHash,
+  currency,amount:numericAmount,destination,destination_tonviewer_url:"https://tonviewer.com/"+encodeURIComponent(destination),
+  sweep_status:"broadcast",sweep_confirmation_status:"broadcast",sweep_transaction_hash:sweepHash,
+  sweep_message_hash:sweepMessageHash,sweep_tonviewer_url:tonViewerUrl({message_hash:sweepMessageHash}),
+  transaction_hash:finalHash,transaction_hash_missing:!finalHash,message_hash:finalMessageHash,
   fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,total_debit:totalDebit,
   confirmation:"not_checked",admin_review_required:false,
   message:"Bicycle acknowledged the source sweep and final destination payout for broadcast. No on-chain confirmation wait was performed."});

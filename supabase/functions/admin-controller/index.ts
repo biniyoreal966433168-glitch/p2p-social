@@ -1081,7 +1081,13 @@ Deno.serve(async (req: Request) => {
         bicycle = await bicycleFetch(sweepPath, {
           source_address: bicycleSourceAddress, currency, amount: bicycleAmount,
         }, 0);
+        const txHashValue = String(bicycle?.transaction_hash || bicycle?.tx_hash || bicycle?.hash || "").replace(/^0x/i, "").trim();
+        const txHash = /^[0-9a-f]{64}$/i.test(txHashValue) ? txHashValue.toLowerCase() : null;
+        const messageCandidates = [bicycle?.message_hash, bicycle?.external_message_hash, bicycle?.message?.hash, bicycle?.external_message?.hash];
+        const messageHash = messageCandidates.map((x: any) => String(x || "").replace(/^0x/i, "").trim())
+          .find((x: string) => /^[0-9a-f]{64}$/i.test(x) || /^[A-Za-z0-9_-]{43,44}$/.test(x)) || null;
         const status = String(bicycle?.status || bicycle?.confirmation_status || "").toLowerCase();
+        // transaction_hash is optional. An explicit broadcast plus message_hash is accepted evidence.
         const canonicalBroadcastAccepted = bicycle?.success === true &&
           bicycle?.submitted === true &&
           String(bicycle?.confirmation_status || "").toLowerCase() === "broadcast" &&
@@ -1090,11 +1096,6 @@ Deno.serve(async (req: Request) => {
           String(bicycle?.broadcast_status || "").toLowerCase() === "broadcast" ||
           bicycle?.submitted === true || bicycle?.broadcast === true ||
           String(bicycle?.broadcast || "").toLowerCase() === "true";
-        const txHashValue = String(bicycle?.transaction_hash || bicycle?.tx_hash || bicycle?.hash || "").replace(/^0x/i, "").trim();
-        const txHash = /^[0-9a-f]{64}$/i.test(txHashValue) ? txHashValue.toLowerCase() : null;
-        const messageCandidates = [bicycle?.message_hash, bicycle?.external_message_hash, bicycle?.message?.hash, bicycle?.external_message?.hash];
-        const messageHash = messageCandidates.map((x: any) => String(x || "").replace(/^0x/i, "").trim())
-          .find((x: string) => /^[0-9a-f]{64}$/i.test(x) || /^[A-Za-z0-9_-]{43,44}$/.test(x)) || null;
         if (bicycle?.success === false || bicycle?.error || !accepted) {
           throw Object.assign(new Error(String(bicycle?.error || bicycle?.message || "Bicycle did not return explicit broadcast acceptance.")), { bicycleResponse: bicycle, definitive: bicycle?.success === false || !!bicycle?.error });
         }

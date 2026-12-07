@@ -766,19 +766,21 @@ Deno.serve(async (req: Request) => {
           return reply({ error: "This request ID already belongs to a different withdrawal." }, 409);
         }
         const priorStatus = String(prior.status || "processing").toLowerCase();
+        const priorResponse = prior.bicycle_response || {};
+        const priorMessageHash = String(prior.message_hash || priorResponse.message_hash || "").replace(/^0x/i, "").trim();
+        const priorSuccess = priorResponse.success === true && priorResponse.submitted === true &&
+          priorResponse.confirmation_status === "broadcast" && /^[0-9a-f]{64}$/i.test(priorMessageHash);
+        const priorDisplayStatus = priorSuccess ? "success" :
+          (["success", "broadcast", "completed"].includes(priorStatus) ? "broadcast_unknown" : priorStatus);
         return reply({
-          success: priorStatus === "broadcast",
-          accepted: priorStatus === "broadcast",
-          status: priorStatus,
-          broadcast_status: priorStatus === "broadcast" ? "broadcast" : null,
-          query_id: queryId,
-          final_tx_hash: prior.final_tx_hash || null,
-          error: prior.error || null,
-          already_recorded: true,
-          retry_blocked: true,
-          message: priorStatus === "broadcast"
+          success: priorSuccess, accepted: priorSuccess, submitted: priorSuccess,
+          status: priorDisplayStatus, confirmation_status: priorSuccess ? "broadcast" : priorDisplayStatus,
+          broadcast_status: priorSuccess ? "broadcast" : null, query_id: queryId,
+          final_tx_hash: prior.final_tx_hash || null, message_hash: priorMessageHash || null,
+          error: prior.error || null, already_recorded: true, retry_blocked: true,
+          message: priorSuccess
             ? "This request was already broadcast. No second payout was submitted."
-            : "This request already exists. Do not retry it with a new request ID until its original outcome is checked.",
+            : "This request is already recorded and is not a verified broadcast success. Review its saved status before any new request.",
         }, 202);
       }
 
@@ -842,12 +844,18 @@ Deno.serve(async (req: Request) => {
         bicycleAttempted = true;
         payoutResponse = await bicycleFetch(directEndpoint, {
           query_id: queryId, currency, amount: bicycleAmount, destination,
+          comment: "", binary_comment: "",
         }, 0);
         const payoutStatus = String(payoutResponse?.status || payoutResponse?.confirmation_status || payoutResponse?.broadcast_status || "").toLowerCase();
-        if (payoutResponse?.success === false || payoutResponse?.error || ["failed", "rejected", "error"].includes(payoutStatus)) {
-          const rejected = new Error(String(payoutResponse?.error || payoutResponse?.message || "Bicycle rejected the withdrawal broadcast."));
-          (rejected as any).definitive = true;
-          throw rejected;
+        if (payoutResponse?.submitted === "unknown") {
+          throw Object.assign(new Error(String(payoutResponse?.error || payoutResponse?.message || "Bicycle reported an uncertain broadcast outcome.")), {
+            bicycleResponse: payoutResponse, uncertain: true,
+          });
+        }
+        if (payoutResponse?.success === false && payoutResponse?.submitted === false) {
+          throw Object.assign(new Error(String(payoutResponse?.error || payoutResponse?.message || "Bicycle explicitly rejected the withdrawal before broadcast.")), {
+            bicycleResponse: payoutResponse, definitive: true,
+          });
         }
 
         const validHash = (value: unknown) => {
@@ -858,24 +866,19 @@ Deno.serve(async (req: Request) => {
           payoutResponse?.transaction_hash, payoutResponse?.tx_hash, payoutResponse?.hash,
           payoutResponse?.transaction?.hash, payoutResponse?.result?.transaction_hash, payoutResponse?.result?.tx_hash,
         ];
-        const messageCandidates = [
-          payoutResponse?.message_hash, payoutResponse?.external_message_hash,
-          payoutResponse?.message?.hash, payoutResponse?.external_message?.hash,
-          payoutResponse?.result?.message_hash, payoutResponse?.result?.external_message_hash,
-        ];
         txHash = transactionCandidates.find(validHash) || null;
-        messageHash = messageCandidates.find(validHash) || null;
+        const returnedMessageHash = String(payoutResponse?.message_hash || "").replace(/^0x/i, "").trim();
+        messageHash = /^[0-9a-f]{64}$/i.test(returnedMessageHash) ? returnedMessageHash.toLowerCase() : null;
         const canonicalBroadcastAccepted = payoutResponse?.success === true &&
           payoutResponse?.submitted === true &&
-          String(payoutResponse?.confirmation_status || "").toLowerCase() === "broadcast" &&
-          !!messageHash;
+          payoutResponse?.confirmation_status === "broadcast" && !!messageHash;
         const acceptedStatus = ["broadcast", "broadcast_submitted", "submitted", "accepted"].includes(payoutStatus);
         const explicitAcknowledgment = canonicalBroadcastAccepted || acceptedStatus ||
           String(payoutResponse?.broadcast_status || "").toLowerCase() === "broadcast" ||
           payoutResponse?.submitted === true || payoutResponse?.broadcast === true;
         // A generic success flag is not enough: require an explicit broadcast acceptance.
         // A transaction hash is useful when returned, but is not required for Success.
-        const acknowledged = explicitAcknowledgment;
+        const acknowledged = canonicalBroadcastAccepted;
         if (!acknowledged) {
           const uncertain = new Error("Bicycle did not explicitly acknowledge the broadcast. Do not retry this original query_id.");
           (uncertain as any).uncertain = true;
@@ -883,7 +886,7 @@ Deno.serve(async (req: Request) => {
         }
 
         const { error: updateError } = await admin.from("bicycle_withdrawals").update({
-          status: "broadcast", final_tx_hash: txHash, message_hash: messageHash, bicycle_response: payoutResponse, error: null, updated_at: new Date().toISOString(),
+          status: "success", final_tx_hash: txHash, message_hash: messageHash, bicycle_response: payoutResponse, error: null, updated_at: new Date().toISOString(),
         }).eq("id", created.id);
         if (updateError) throw updateError;
         try {
@@ -897,7 +900,7 @@ Deno.serve(async (req: Request) => {
           console.error("Admin payout audit log failed after Bicycle response", auditError);
         }
         return reply({
-          success: true, accepted: true, submitted: true, status: "broadcast", broadcast_status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, confirmation: "not_checked",
+          success: true, accepted: true, submitted: true, status: "success", broadcast_status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, confirmation: "not_checked",
           query_id: queryId, withdrawal_id: created.id, sender_address: senderAddress,
           destination, currency, amount: requestedAmount, platform_fee: 0, fixed_fee_ton: 0,
           transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash,
@@ -907,12 +910,17 @@ Deno.serve(async (req: Request) => {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;
-        const definitive = (error as any)?.definitive === true || !bicycleAttempted ||
+        const response = (error as any)?.bicycleResponse || payoutResponse;
+        const explicitRejected = response?.success === false && response?.submitted === false;
+        const definitive = (error as any)?.definitive === true || !bicycleAttempted || explicitRejected ||
           (httpStatus !== null && httpStatus >= 400 && httpStatus < 500 && ![408, 409, 425, 429].includes(httpStatus));
         const uncertain = bicycleAttempted && !definitive;
         const finalStatus = uncertain ? "broadcast_unknown" : "failed";
+        const recordedError = uncertain
+          ? "Main-wallet payout broadcast outcome is uncertain. Keep this query_id blocked and reconcile the original Bicycle response before any new payout. " + message
+          : message;
         const { error: saveError } = await admin.from("bicycle_withdrawals").update({
-          status: finalStatus, message_hash: messageHash, bicycle_response: payoutResponse, error: message, updated_at: new Date().toISOString(),
+          status: finalStatus, message_hash: messageHash, bicycle_response: response || null, error: recordedError, updated_at: new Date().toISOString(),
         }).eq("id", created.id);
         if (saveError) console.error("Could not save withdrawal result", queryId, saveError);
         try {
@@ -924,18 +932,16 @@ Deno.serve(async (req: Request) => {
         } catch (auditError) {
           console.error("Admin payout result audit log failed", auditError);
         }
-        console.error("[admin_main_wallet_withdraw] synchronous result", queryId, finalStatus, message);
-        if (uncertain) {
-          return reply({
-            success: false, accepted: false, status: "broadcast_unknown", internal_status: "broadcast_unknown", query_id: queryId,
-            withdrawal_id: created.id, retry_blocked: true, error: message,
-            message: "The broadcast result is uncertain. Do not retry with a new query_id; inspect the original request first.",
-          }, 202);
-        }
+        console.error("[admin_main_wallet_withdraw] synchronous result", queryId, finalStatus, recordedError);
         return reply({
-          success: false, status: "failed", query_id: queryId,
-          withdrawal_id: created.id, retry_blocked: true, error: message,
-        }, httpStatus && httpStatus >= 400 && httpStatus < 500 ? httpStatus : 502);
+          success: false, accepted: false, submitted: uncertain ? null : false,
+          status: finalStatus, confirmation_status: finalStatus, query_id: queryId,
+          withdrawal_id: created.id, message_hash: messageHash, bicycle_response: response || null,
+          admin_review_required: uncertain, error: recordedError,
+          message: uncertain
+            ? "Payout outcome is uncertain. Do not submit another request; reconcile this original query_id."
+            : "Bicycle rejected the payout before a successful broadcast was acknowledged.",
+        }, uncertain ? 202 : (httpStatus && httpStatus >= 400 && httpStatus < 500 ? httpStatus : 502));
       }
     }
 
@@ -959,7 +965,17 @@ Deno.serve(async (req: Request) => {
       if (prior) {
         if (String(prior.currency || "").toUpperCase() !== currency) return reply({ error: "This query_id already belongs to a different asset." }, 409);
         const priorStatus = String(prior.status || "processing").toLowerCase();
-        return reply({ ...prior, status: priorStatus, internal_status: priorStatus, success: priorStatus === "broadcast", already_recorded: true, retry_blocked: true, message: "Original sweep request returned. No second sweep was submitted." }, 202);
+        const priorResponse = prior.bicycle_response || {};
+        const priorMessageHash = String(priorResponse.message_hash || "").replace(/^0x/i, "").trim();
+        const priorAccepted = priorResponse.success === true && priorResponse.submitted === true &&
+          priorResponse.confirmation_status === "broadcast" && /^[0-9a-f]{64}$/i.test(priorMessageHash);
+        const priorDisplayStatus = priorAccepted ? "broadcast" :
+          (priorStatus === "broadcast" ? "broadcast_unknown" : priorStatus);
+        return reply({ ...prior, status: priorDisplayStatus, internal_status: priorDisplayStatus,
+          success: priorAccepted, accepted: priorAccepted, submitted: priorAccepted,
+          confirmation_status: priorAccepted ? "broadcast" : priorDisplayStatus,
+          message_hash: priorMessageHash || null, already_recorded: true, retry_blocked: true,
+          message: "Original sweep request returned. No second sweep was submitted." }, 202);
       }
 
       const { data: registeredWallets, error: walletError } = await admin.from("bicycle_deposit_addresses")
@@ -1038,12 +1054,11 @@ Deno.serve(async (req: Request) => {
           const detail = previewError instanceof Error ? previewError.message : String(previewError);
           return reply({ success: false, status: "sweep_preflight_failed", error: "Bicycle USDT sweep preflight failed: " + detail, no_transaction_submitted: true }, 503);
         }
-        if (usdtSweepPreview?.ownership_verified !== true || usdtSweepPreview?.fee_ready !== true) {
-          return reply({ success: false, status: "sweep_preflight_failed", error: "Bicycle did not verify the source Jetton owner and required TON gas reserve. No USDT sweep was submitted.", ownership_verified: usdtSweepPreview?.ownership_verified === true, fee_ready: usdtSweepPreview?.fee_ready === true, ton_fee_balance_nano: usdtSweepPreview?.ton_fee_balance ?? null, ton_fee_reserve_nano: usdtSweepPreview?.ton_fee_reserve ?? null, no_transaction_submitted: true }, 409);
-        }
         const previewJetton = normalizeTonAddress(String(usdtSweepPreview?.jetton_wallet_address || usdtSweepPreview?.source_jetton_wallet || usdtSweepPreview?.jetton_wallet || ""));
-        if (previewJetton && previewJetton !== sourceJettonAddress) {
-          return reply({ success: false, status: "sweep_preflight_failed", error: "Bicycle preflight Jetton wallet does not match the registered source Jetton wallet.", no_transaction_submitted: true }, 409);
+        const registeredJetton = normalizeTonAddress(sourceJettonAddress);
+        const ownershipVerified = usdtSweepPreview?.success === true && usdtSweepPreview?.registered === true && !!previewJetton && !!registeredJetton && previewJetton === registeredJetton;
+        if (!ownershipVerified || usdtSweepPreview?.fee_ready !== true) {
+          return reply({ success: false, status: "sweep_preflight_failed", error: "Bicycle did not verify the registered USDT Jetton wallet and required TON gas reserve. No USDT sweep was submitted.", ownership_verified: ownershipVerified, registered: usdtSweepPreview?.registered === true, jetton_wallet_address: usdtSweepPreview?.jetton_wallet_address || null, fee_ready: usdtSweepPreview?.fee_ready === true, ton_fee_balance_nano: usdtSweepPreview?.ton_fee_balance ?? null, ton_fee_reserve_nano: usdtSweepPreview?.ton_fee_reserve ?? null, no_transaction_submitted: true }, 409);
         }
         const previewRaw = Number(usdtSweepPreview?.sweepable_usdt ?? usdtSweepPreview?.usdt_balance);
         if (!Number.isFinite(previewRaw) || previewRaw < 0 || amount > previewRaw / 1_000_000) {
@@ -1083,21 +1098,19 @@ Deno.serve(async (req: Request) => {
         }, 0);
         const txHashValue = String(bicycle?.transaction_hash || bicycle?.tx_hash || bicycle?.hash || "").replace(/^0x/i, "").trim();
         const txHash = /^[0-9a-f]{64}$/i.test(txHashValue) ? txHashValue.toLowerCase() : null;
-        const messageCandidates = [bicycle?.message_hash, bicycle?.external_message_hash, bicycle?.message?.hash, bicycle?.external_message?.hash];
-        const messageHash = messageCandidates.map((x: any) => String(x || "").replace(/^0x/i, "").trim())
-          .find((x: string) => /^[0-9a-f]{64}$/i.test(x) || /^[A-Za-z0-9_-]{43,44}$/.test(x)) || null;
+        const returnedMessageHash = String(bicycle?.message_hash || "").replace(/^0x/i, "").trim();
+        const messageHash = /^[0-9a-f]{64}$/i.test(returnedMessageHash) ? returnedMessageHash.toLowerCase() : null;
         const status = String(bicycle?.status || bicycle?.confirmation_status || "").toLowerCase();
-        // transaction_hash is optional. An explicit broadcast plus message_hash is accepted evidence.
+        // Bicycle broadcast success requires the exact four-field acknowledgment.
         const canonicalBroadcastAccepted = bicycle?.success === true &&
-          bicycle?.submitted === true &&
-          String(bicycle?.confirmation_status || "").toLowerCase() === "broadcast" &&
-          !!messageHash;
-        const accepted = canonicalBroadcastAccepted || ["broadcast", "broadcast_submitted"].includes(status) ||
-          String(bicycle?.broadcast_status || "").toLowerCase() === "broadcast" ||
-          bicycle?.submitted === true || bicycle?.broadcast === true ||
-          String(bicycle?.broadcast || "").toLowerCase() === "true";
-        if (bicycle?.success === false || bicycle?.error || !accepted) {
-          throw Object.assign(new Error(String(bicycle?.error || bicycle?.message || "Bicycle did not return explicit broadcast acceptance.")), { bicycleResponse: bicycle, definitive: bicycle?.success === false || !!bicycle?.error });
+          bicycle?.submitted === true && bicycle?.confirmation_status === "broadcast" && !!messageHash;
+        const accepted = canonicalBroadcastAccepted;
+        if (!accepted) {
+          throw Object.assign(new Error(String(bicycle?.error || bicycle?.message || "Bicycle did not return the exact broadcast acknowledgment.")), {
+            bicycleResponse: bicycle,
+            definitive: bicycle?.success === false && bicycle?.submitted === false,
+            uncertain: bicycle?.submitted === "unknown" || bicycle?.success === true || bicycle?.submitted === true,
+          });
         }
         const destination = currency === "USDT" ? usdtMainJettonWalletAddress : String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
         const { data: updated, error: updateError } = await admin.from("bicycle_sweep_requests").update({
@@ -1115,25 +1128,29 @@ Deno.serve(async (req: Request) => {
         } catch (auditError) { console.error("Sweep broadcast audit logging failed", auditError); }
         return reply({ ...updated, success: true, accepted: true, submitted: true, status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, query_id: queryId,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
+          jetton_wallet_address: currency === "USDT" ? (usdtSweepPreview?.jetton_wallet_address || sourceJettonAddress) : null,
           transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash, live_balance: liveBalance,
           locked_balance: lockedBalance, admin_locked_balance: adminLockedBalance, available_balance: availableBalance, ton_fee_balance: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_balance || 0) / 1_000_000_000 : null, ton_fee_reserve: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_reserve || 0) / 1_000_000_000 : null,
           processor_readiness: processorReadiness, confirmation: "not_checked", retry_blocked: true }, 202);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;
-        const response = (error as any)?.bicycleResponse;
-        const definitive = (error as any)?.definitive === true || response?.success === false || !!response?.error ||
+        const response = (error as any)?.bicycleResponse || bicycle;
+        const explicitRejected = response?.success === false && response?.submitted === false;
+        const definitive = (error as any)?.definitive === true || !bicycleAttempted || explicitRejected ||
           (httpStatus !== null && httpStatus >= 400 && httpStatus < 500 && ![408, 409, 425, 429].includes(httpStatus));
-        const status = definitive || !bicycleAttempted ? "failed" : "broadcast_unknown";
+        const status = definitive ? "failed" : "broadcast_unknown";
         const recordedError = status === "broadcast_unknown"
-          ? "USDT/TON sweep broadcast outcome is ambiguous. Keep this query_id blocked and inspect the original Bicycle request before any retry."
+          ? "USDT/TON sweep broadcast outcome is ambiguous. Keep this query_id blocked and inspect the original Bicycle response before any retry. " + message
           : message;
         await admin.from("bicycle_sweep_requests").update({
           status, error: recordedError, bicycle_response: response || bicycle || null, updated_at: new Date().toISOString(),
         }).eq("id", created.id);
-        return reply({ success: false, accepted: false, status, internal_status: status, query_id: queryId, retry_blocked: true,
+        return reply({ success: false, accepted: false, submitted: status === "failed" ? false : null,
+          status, internal_status: status, confirmation_status: status, query_id: queryId, retry_blocked: true,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
-          bicycle_response: response || bicycle || null, error: recordedError,
+          message_hash: response?.message_hash || null, bicycle_response: response || null, error: recordedError,
+          admin_review_required: status === "broadcast_unknown",
           message: "Inspect the original query_id before any retry. No duplicate sweep will be submitted." }, status === "failed" ? 502 : 202);
       }
     }

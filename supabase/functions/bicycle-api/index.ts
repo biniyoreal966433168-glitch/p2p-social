@@ -27,17 +27,19 @@ const corsHeaders={
  }
  const BICYCLE_API_TOKEN=Deno.env.get("BICYCLE_API_TOKEN")||"";
 
- async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=0){
+ async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=25000){
  const endpoint=String(path||"").trim().replace(/^\/+/, "");
  const requestUrl=new URL(endpoint,BICYCLE_API_URL+"/").toString();
  let response:Response;
  try{
-  response=await fetch(requestUrl,{method,headers:{Authorization:`Bearer ${BICYCLE_API_TOKEN}`,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),...(timeoutMs>0?{signal:AbortSignal.timeout(timeoutMs)}:{})});
+  const signal=timeoutMs>0?AbortSignal.timeout(timeoutMs):undefined;
+  response=await fetch(requestUrl,{method,headers:{Authorization:`Bearer ${BICYCLE_API_TOKEN}`,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),...(signal?{signal}:{})});
  }catch(cause){
   const reason=cause instanceof Error?cause.message:String(cause);
   const timedOut=timeoutMs>0&&((cause as any)?.name==="TimeoutError"||(cause as any)?.name==="AbortError");
   const error=new Error(timedOut?`Bicycle request timed out after ${timeoutMs} ms: ${requestUrl}`:`Bicycle request failed at ${requestUrl}: ${reason}`);
   (error as any).endpoint=requestUrl;
+  (error as any).timeout=timedOut;
   throw error;
  }
  const text=await response.text();let data:any;try{data=JSON.parse(text)}catch{data=text}
@@ -1074,24 +1076,48 @@ if(action==="withdrawal"){
  const{data:existing,error:existingError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(existingError)throw existingError;
  if(existing){
-  const sweepHash=String(existing.sweep_tx_hash||"").trim()||null;
-  const finalHash=String(existing.final_tx_hash||"").trim()||null;
-  const{data:storedSweep}=existing.sweep_query_id
-   ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",existing.sweep_query_id).maybeSingle()
+  let existingRow:any=existing;
+  const initialStatus=String(existingRow.status||"broadcast").toLowerCase();
+  const ageMs=Date.now()-new Date(existingRow.updated_at||existingRow.created_at||0).getTime();
+  // A processing row with no response after three minutes is an interrupted request,
+  // not an active broadcast. Preserve it as unknown and block all duplicate payouts.
+  if(initialStatus==="processing"&&Number.isFinite(ageMs)&&ageMs>180000){
+   const staleMessage="The withdrawal request stopped before a Bicycle response was saved. Its broadcast outcome is unknown. Reconcile the original request before any retry.";
+   const{data:staleRow,error:staleError}=await supabase.from("bicycle_withdrawals")
+    .update({status:"broadcast_unknown",error:staleMessage,updated_at:new Date().toISOString()})
+    .eq("id",existingRow.id).eq("status","processing").select("*").maybeSingle();
+   if(staleError)throw staleError;
+   if(staleRow)existingRow=staleRow;
+   else{
+    const{data:latestRow,error:latestError}=await supabase.from("bicycle_withdrawals").select("*").eq("id",existingRow.id).maybeSingle();
+    if(latestError)throw latestError;
+    if(latestRow)existingRow=latestRow;
+   }
+   if(existingRow.status==="broadcast_unknown"&&existingRow.sweep_query_id){
+    await supabase.from("bicycle_sweep_requests")
+     .update({status:"broadcast_unknown",error:staleMessage,updated_at:new Date().toISOString()})
+     .eq("user_id",userId).eq("query_id",existingRow.sweep_query_id).eq("status","processing");
+   }
+  }
+  const sweepHash=String(existingRow.sweep_tx_hash||"").trim()||null;
+  const finalHash=String(existingRow.final_tx_hash||"").trim()||null;
+  const{data:storedSweep}=existingRow.sweep_query_id
+   ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",existingRow.sweep_query_id).maybeSingle()
    :{data:null};
-  const existingStatus=String(existing.status||"broadcast").toLowerCase();
-  const savedMessageHash=externalMessageHash(existing.bicycle_response)||externalMessageHash(existing)||null;
+  const existingStatus=String(existingRow.status||"broadcast").toLowerCase();
+  const savedMessageHash=externalMessageHash(existingRow.bicycle_response)||externalMessageHash(existingRow)||null;
   const canonicalExistingAccepted=existingStatus==="broadcast"&&!!savedMessageHash;
   const responseStatus=canonicalExistingAccepted?"broadcast":existingStatus==="broadcast"?"broadcast_unknown":existingStatus;
   return json({success:canonicalExistingAccepted,accepted:canonicalExistingAccepted,submitted:canonicalExistingAccepted,
    status:responseStatus,confirmation_status:canonicalExistingAccepted?"broadcast":responseStatus,
-   already_submitted:true,retry_blocked:true,query_id:queryId,currency:existing.currency,
-   amount:existing.amount,destination:existing.destination,destination_address:existing.destination,
+   already_submitted:true,retry_blocked:true,query_id:queryId,currency:existingRow.currency,
+   amount:existingRow.amount,destination:existingRow.destination,destination_address:existingRow.destination,
    transaction_hash:finalHash,transaction_hash_missing:!finalHash,message_hash:savedMessageHash,
    admin_review_required:!canonicalExistingAccepted&&(["broadcast_unknown","broadcast_partial","processing","pending"].includes(responseStatus)||existingStatus==="broadcast"),
-   error:canonicalExistingAccepted?null:(existing.error||"The saved withdrawal does not contain verifiable message_hash broadcast evidence. Admin review is required; do not retry."),
-   destination_tonviewer_url:existingStatus==="broadcast"&&existing.destination?"https://tonviewer.com/"+encodeURIComponent(String(existing.destination)):null,
-   message:canonicalExistingAccepted?"The original request was already accepted for broadcast. Its message_hash is preserved; transaction_hash may be missing. Do not create a duplicate request.":"This query ID already exists but its saved broadcast evidence is incomplete. Keep the original request ID and do not create a duplicate request."
+   error:canonicalExistingAccepted?null:(existingRow.error||"The saved withdrawal does not contain verifiable broadcast evidence. Admin review is required; do not retry."),
+   destination_tonviewer_url:existingStatus==="broadcast"&&existingRow.destination?"https://tonviewer.com/"+encodeURIComponent(String(existingRow.destination)):null,
+   message:canonicalExistingAccepted?"The original request was already accepted for broadcast. Do not create a duplicate request.":"This query ID already exists but its saved broadcast evidence is incomplete. Keep the original request ID and do not create a duplicate request.",
+   sweep_status:storedSweep?.status||null
   },202);
  }
  const{data:unresolvedWithdrawal,error:unresolvedWithdrawalError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("currency",currency).eq("destination",destination).eq("amount",numericAmount).in("status",["processing","broadcast_unknown","broadcast_partial"]).order("created_at",{ascending:false}).limit(1).maybeSingle();

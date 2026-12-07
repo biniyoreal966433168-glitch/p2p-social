@@ -767,7 +767,7 @@ Deno.serve(async (req: Request) => {
         }
         const priorStatus = String(prior.status || "processing").toLowerCase();
         const priorResponse = prior.bicycle_response || {};
-        const priorMessageHash = String(prior.message_hash || priorResponse.message_hash || "").replace(/^0x/i, "").trim();
+        const priorMessageHash = String(priorResponse.message_hash || "").replace(/^0x/i, "").trim();
         const priorSuccess = priorResponse.success === true && priorResponse.submitted === true &&
           priorResponse.confirmation_status === "broadcast" && /^[0-9a-f]{64}$/i.test(priorMessageHash);
         const priorDisplayStatus = priorSuccess ? "success" :

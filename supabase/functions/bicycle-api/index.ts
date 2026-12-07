@@ -870,8 +870,10 @@ if(action==="sync_balance"){
   ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",row.sweep_query_id).maybeSingle()
   :{data:null};
  const savedStatus=String(row.status||"").toLowerCase();
- const messageHash=externalMessageHash(row.bicycle_response)||externalMessageHash(row)||null;
- const canonicalAccepted=["success","completed","broadcast"].includes(savedStatus)&&!!messageHash;
+ const savedResponse=row.bicycle_response||{};
+ const messageHash=externalMessageHash(savedResponse)||null;
+ const canonicalAccepted=savedResponse.success===true&&savedResponse.submitted===true&&
+  savedResponse.confirmation_status==="broadcast"&&!!messageHash;
  const displayStatus=canonicalAccepted?"success":(savedStatus==="success"||savedStatus==="broadcast"?"broadcast_unknown":savedStatus);
  return json({success:canonicalAccepted,accepted:canonicalAccepted,submitted:canonicalAccepted,status:displayStatus,confirmation_status:canonicalAccepted?"broadcast":displayStatus,admin_review_required:!canonicalAccepted,query_id:queryId,transaction_hash:row.final_tx_hash||null,transaction_hash_missing:!row.final_tx_hash,message_hash:messageHash,tonviewer_url:tonViewerUrl({transaction_hash:row.final_tx_hash,message_hash:messageHash}),error:row.error||null,local:row,sweep:sweep||null});
 }

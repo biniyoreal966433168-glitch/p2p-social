@@ -1080,10 +1080,19 @@ if(action==="withdrawal"){
    ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",existing.sweep_query_id).maybeSingle()
    :{data:null};
   const existingStatus=String(existing.status||"broadcast").toLowerCase();
-  return json({success:existingStatus==="broadcast",status:existingStatus,already_submitted:true,retry_blocked:true,query_id:queryId,
-   admin_review_required:["broadcast_unknown","broadcast_partial","processing","pending"].includes(existingStatus),
+  const savedMessageHash=externalMessageHash(existing.bicycle_response)||externalMessageHash(existing)||null;
+  const canonicalExistingAccepted=existingStatus==="broadcast"&&!!savedMessageHash;
+  const responseStatus=canonicalExistingAccepted?"broadcast":existingStatus==="broadcast"?"broadcast_unknown":existingStatus;
+  return json({success:canonicalExistingAccepted,accepted:canonicalExistingAccepted,submitted:canonicalExistingAccepted,
+   status:responseStatus,confirmation_status:canonicalExistingAccepted?"broadcast":responseStatus,
+   already_submitted:true,retry_blocked:true,query_id:queryId,currency:existing.currency,
+   amount:existing.amount,destination:existing.destination,destination_address:existing.destination,
+   transaction_hash:finalHash,transaction_hash_missing:!finalHash,message_hash:savedMessageHash,
+   admin_review_required:!canonicalExistingAccepted&&(["broadcast_unknown","broadcast_partial","processing","pending"].includes(responseStatus)||existingStatus==="broadcast"),
+   error:canonicalExistingAccepted?null:(existing.error||"The saved withdrawal does not contain verifiable message_hash broadcast evidence. Admin review is required; do not retry."),
    destination_tonviewer_url:existingStatus==="broadcast"&&existing.destination?"https://tonviewer.com/"+encodeURIComponent(String(existing.destination)):null,
-   message:"This query ID already exists. Reuse its saved outcome; do not create a duplicate request."},202);
+   message:canonicalExistingAccepted?"The original request was already accepted for broadcast. Its message_hash is preserved; transaction_hash may be missing. Do not create a duplicate request.":"This query ID already exists but its saved broadcast evidence is incomplete. Keep the original request ID and do not create a duplicate request."
+  },202);
  }
  const{data:unresolvedWithdrawal,error:unresolvedWithdrawalError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("currency",currency).eq("destination",destination).eq("amount",numericAmount).in("status",["processing","broadcast_unknown","broadcast_partial"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(unresolvedWithdrawalError)throw unresolvedWithdrawalError;

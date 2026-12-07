@@ -434,7 +434,7 @@ async function submitWithdrawalSweep(){
  try{
   result=await bicycle({action:"sweep_to_main",currency:withdrawCurrency,amount,query_id:queryId},user);
   if(!result)throw new Error("Bicycle returned an empty broadcast response.");
-  const proofHash=result.transaction_hash||result.tx_hash||result.sweep?.transaction_hash||result.sweep_tx_hash;
+  const proofHash=result.transaction_hash||result.tx_hash||result.message_hash||result.external_message_hash||result.sweep?.transaction_hash||result.sweep?.message_hash||result.sweep_tx_hash;
    const sweepStatus=String(result.status||"").toLowerCase();
    if(sweepStatus==="broadcast"&&result.success!==false&&result.accepted!==false){
     delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;
@@ -461,6 +461,11 @@ function showWithdrawalTxLinks(result){
  const status=String(result?.status||"failed").toLowerCase();
  const destination=String(result?.destination_address||result?.destination||result?.to_address||"").trim();
  const destinationUrl=destination?"https://tonviewer.com/"+encodeURIComponent(destination):"";
+ const payoutHash=String(result?.transaction_hash||result?.tx_hash||result?.message_hash||result?.external_message_hash||"").replace(/^0x/i,"").trim();
+ const payoutHashIsMessage=!result?.transaction_hash&&!result?.tx_hash;
+ const payoutUrl=payoutHash?"https://tonviewer.com/transaction/"+encodeURIComponent(payoutHash):"";
+ const sweepHash=String(result?.sweep_message_hash||result?.sweep?.message_hash||result?.sweep_response?.message_hash||"").replace(/^0x/i,"").trim();
+ const sweepUrl=String(result?.sweep_tonviewer_url||"").trim()||(sweepHash?"https://tonviewer.com/transaction/"+encodeURIComponent(sweepHash):"");
  const accepted=hasCanonicalWithdrawalBroadcast(result);
  const adminReview=["broadcast_unknown","broadcast_partial","unknown","reconciliation_pending","processing","pending"].includes(status)||result?.admin_review_required===true;
  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px";
@@ -474,7 +479,10 @@ function showWithdrawalTxLinks(result){
   receipt.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.55 monospace;color:#087f73;background:#edf7f5;border:1px solid #d4eee7;border-radius:10px;padding:10px;margin:0 0 12px";
   panel.append(receipt);
  }
- if(destinationUrl){const a=document.createElement("a");a.href=destinationUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View destination address on TONviewer";a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)}
+ const addTonviewerLink=(url,label)=>{if(!url)return;const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label;a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)};
+ if(sweepUrl)addTonviewerLink(sweepUrl,"View source-to-main sweep on TONviewer");
+ if(payoutUrl&&payoutHash!==sweepHash)addTonviewerLink(payoutUrl,payoutHashIsMessage?"View payout broadcast message on TONviewer":"View withdrawal transaction on TONviewer");
+ if(destinationUrl)addTonviewerLink(destinationUrl,"View destination address on TONviewer");
  if(result?.error||result?.withdrawal_error){const detail=document.createElement("p");detail.textContent=String(result.error||result.withdrawal_error).slice(0,500);detail.style.cssText="font-size:11px;line-height:1.45;color:#b42318;overflow-wrap:anywhere;margin:8px 0";panel.append(detail)}
  const support=document.createElement("a");support.href="message.html?to=P2P_Social_Admin&support=1";support.textContent="Message P2P Social Admin";support.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#087f73;color:#fff;font-weight:700;font-size:13px;text-align:center;text-decoration:none";panel.append(support);
  const close=document.createElement("button");close.type="button";close.textContent="Close";close.style.cssText="width:100%;margin-top:4px;border:0;border-radius:10px;padding:12px;background:#edf0f2;color:#172033;font-weight:700";close.onclick=()=>overlay.remove();panel.append(close);overlay.append(panel);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});document.body.append(overlay);

@@ -1098,6 +1098,17 @@ if(action==="withdrawal"){
  if(unresolvedWithdrawalError)throw unresolvedWithdrawalError;
  if(unresolvedWithdrawal)return json({success:false,status:unresolvedWithdrawal.status,already_submitted:true,retry_blocked:true,admin_review_required:true,query_id:unresolvedWithdrawal.query_id,error:unresolvedWithdrawal.error,message:"A matching withdrawal has an unresolved or partial broadcast. Admin must reconcile its original request before any retry."},202);
 
+ const sweepQueryId=queryId+":sweep";
+ // Link the sweep ID on the withdrawal row immediately, before any external broadcast.
+ const{data:withdrawal,error:insertError}=await supabase.from("bicycle_withdrawals").insert({
+  user_id:userId,query_id:queryId,currency,amount:numericAmount,destination,
+  status:"processing",flow_type:"withdrawal",
+  fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,sweep_amount:totalDebit,
+  sweep_query_id:sweepQueryId
+ }).select().single();
+ if(insertError)throw insertError;
+
+
  // Read the user's source wallet and protect P2P-locked funds plus TON sweep gas.
  let {data:walletRows,error:walletRowsError}=await supabase.from("bicycle_deposit_addresses")
   .select("currency,address,jetton_wallet_address").eq("user_id",userId).in("currency",["TON","USDT"]);
@@ -1116,24 +1127,22 @@ if(action==="withdrawal"){
  const tonOwner=normalizeTonAddress(String(tonWallet?.address||""));
  const usdtOwner=normalizeTonAddress(String(usdtWallet?.address||""));
  if(!tonOwner||!usdtOwner||tonOwner!==usdtOwner){
-  return json({error:"Registered TON and USDT owner addresses are missing or do not match. Ask an admin to repair the wallet before withdrawal."},409);
+  const reason="Registered TON and USDT owner addresses are missing or do not match. Ask an admin to repair the wallet before withdrawal.";
+  await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+  return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},409);
  }
  const sourceAddress=currency==="USDT"?String(usdtWallet?.address||"").trim():String(tonWallet?.address||"").trim();
- if(!sourceAddress)return json({error:"No registered "+currency+" source address is available for the sweep"},404);
+ if(!sourceAddress){
+  const reason="No registered "+currency+" source address is available for the sweep";
+  await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+  return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},404);
+ }
  const sourceJettonAddress=currency==="USDT"?String(usdtWallet?.jetton_wallet_address||"").trim():"";
  if(currency==="USDT"&&(!normalizeTonAddress(sourceJettonAddress)||normalizeTonAddress(sourceJettonAddress)===normalizeTonAddress(sourceAddress))){
-  return json({error:"A verified USDT Jetton wallet is required for this account. The TON owner address cannot be used as the USDT sweep source."},409);
+  const reason="A verified USDT Jetton wallet is required for this account. The TON owner address cannot be used as the USDT sweep source.";
+  await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+  return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},409);
  }
- const sweepQueryId=queryId+":sweep";
- // Link the sweep ID on the withdrawal row immediately, before any external broadcast.
- const{data:withdrawal,error:insertError}=await supabase.from("bicycle_withdrawals").insert({
-  user_id:userId,query_id:queryId,currency,amount:numericAmount,destination,
-  status:"processing",flow_type:"withdrawal",
-  fee_percent:feePercent,fee_amount:feeAmount,fixed_fee_ton:currency==="TON"?fixedFee:0,sweep_amount:totalDebit,
-  sweep_query_id:sweepQueryId
- }).select().single();
- if(insertError)throw insertError;
-
  const{data:sweepRow,error:sweepInsertError}=await supabase.from("bicycle_sweep_requests").insert({
   user_id:userId,requested_by:userId,currency,amount:totalDebit,
   source_address:currency==="USDT"?sourceJettonAddress:sourceAddress,destination_address:"BICYCLE_MAIN_WALLET",

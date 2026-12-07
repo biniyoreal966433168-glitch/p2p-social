@@ -706,24 +706,32 @@ async function loadUSDTHistory(){
  const box=$("historyList");
  box.innerHTML='<div class="history-empty">Loading history...</div>';
  const rpc=await supabaseClient.rpc("get_my_transfer_history");
- if(rpc.error)return box.innerHTML='<div class="history-empty">Could not load history.</div>';
  let rows=Array.isArray(rpc.data)?rpc.data.slice():[];
- // The history RPC may omit withdrawal hashes. Enrich it from the signed-in user's own withdrawal rows.
+ // The admin Withdrawal Status and this profile use the same canonical table.
+ // Prefer the latest bicycle_withdrawals row over any stale RPC copy with the same query_id.
  if(currentSession?.user?.id){
   const withdrawalResult=await supabaseClient.from("bicycle_withdrawals")
    .select("query_id,currency,amount,destination,status,created_at,sweep_tx_hash,final_tx_hash,message_hash,error")
    .eq("user_id",currentSession.user.id).order("created_at",{ascending:false}).limit(100);
   if(!withdrawalResult.error){
-   const known=new Set(rows.map(x=>String(x.query_id||x.reference_id||"")).filter(Boolean));
+   const byQueryId=new Map();
+   for(const row of rows){
+    const key=String(row.query_id||row.reference_id||"");
+    if(key)byQueryId.set(key,row);
+   }
    for(const w of withdrawalResult.data||[]){
     const key=String(w.query_id||"");
-    if(!key||known.has(key))continue;
-    known.add(key);
-    rows.push({...w,type:"Withdrawal",transaction_type:"withdrawal",reference_id:key});
+    if(!key)continue;
+    const existing=byQueryId.get(key)||{};
+    byQueryId.set(key,{...existing,...w,type:"Withdrawal",transaction_type:"withdrawal",reference_id:key});
    }
+   rows=Array.from(byQueryId.values()).concat(rows.filter(row=>!String(row.query_id||row.reference_id||"")));
   }else{
-   console.warn("Could not enrich wallet history with withdrawal transaction details:",withdrawalResult.error.message);
+   console.warn("Could not load canonical withdrawal status rows:",withdrawalResult.error.message);
+   if(rpc.error)return box.innerHTML='<div class="history-empty">Could not load withdrawal history.</div>';
   }
+ }else if(rpc.error){
+  return box.innerHTML='<div class="history-empty">Could not load history.</div>';
  }
  if(currentHistoryType!=="all")rows=rows.filter(x=>String(x.type||x.transaction_type||"").toLowerCase().includes(currentHistoryType));
  rows.sort((a,b)=>new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime());

@@ -727,29 +727,35 @@ async function loadUSDTHistory(){
   const canonicalLoaded=!withdrawalResult.error&&Array.isArray(withdrawalResult.data);
   const rpcLoaded=!rpcResult.error&&Array.isArray(rpcResult.data);
   if(!canonicalLoaded&&!rpcLoaded){
-   const reason=withdrawalResult.error?.message||rpcResult.error?.message||"History services did not respond.";
-   box.innerHTML='<div class="history-empty">Could not load withdrawal history. '+esc(reason)+'</div>';
-   console.error("Withdrawal history sources failed:",{canonical:withdrawalResult.error,rpc:rpcResult.error});
+   box.innerHTML='<div class="history-empty">Could not load wallet history.</div>';
+   console.error("Wallet history sources failed:",{canonical:withdrawalResult.error,rpc:rpcResult.error});
    return;
   }
   let rows=rpcLoaded?rpcResult.data.slice():[];
+  const withdrawalRows=canonicalLoaded?(withdrawalResult.data||[]):[];
+  const sweepIds=[...new Set(withdrawalRows.map(row=>String(row.sweep_query_id||"")).filter(Boolean))];
+  let sweepMap=new Map();
+  if(userId&&sweepIds.length){
+   const sweepResult=await supabaseClient.from("bicycle_sweep_requests")
+    .select("query_id,status,bicycle_response")
+    .eq("user_id",userId).in("query_id",sweepIds);
+   if(!sweepResult.error)for(const sweep of sweepResult.data||[])sweepMap.set(String(sweep.query_id),sweep);
+   else console.warn("Sweep transaction details could not be loaded:",sweepResult.error);
+  }
   if(canonicalLoaded){
    const byQueryId=new Map();
    for(const row of rows){
     const key=String(row.query_id||row.reference_id||"");
     if(key)byQueryId.set(key,row);
    }
-   for(const withdrawal of withdrawalResult.data||[]){
+   for(const withdrawal of withdrawalRows){
     const key=String(withdrawal.query_id||"");
     if(!key)continue;
     const previous=byQueryId.get(key)||{};
-    byQueryId.set(key,{...previous,...withdrawal,type:"Withdrawal",transaction_type:"withdrawal",reference_id:key});
+    const sweep=sweepMap.get(String(withdrawal.sweep_query_id||""));
+    byQueryId.set(key,{...previous,...withdrawal,_sweep_response:sweep?.bicycle_response||null,type:"Withdrawal",transaction_type:"withdrawal",reference_id:key});
    }
    rows=Array.from(byQueryId.values()).concat(rows.filter(row=>!String(row.query_id||row.reference_id||"")));
-  }
-  if(!canonicalLoaded){
-   console.warn("Canonical withdrawal rows unavailable; showing RPC history only:",withdrawalResult.error);
-   box.insertAdjacentHTML("beforeend",'<div class="history-empty" style="padding:6px;color:#a86c00">Withdrawal status could not refresh. Showing available history.</div>');
   }
   if(currentHistoryType!=="all")rows=rows.filter(x=>String(x.type||x.transaction_type||"").toLowerCase().includes(currentHistoryType));
   rows.sort((a,b)=>new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime());
@@ -758,8 +764,12 @@ async function loadUSDTHistory(){
    box.innerHTML='<div class="history-empty">No history found.</div>';
    return;
   }
+  const validHash=value=>{
+   const hash=String(value??"").replace(/^0x/i,"").trim();
+   return /^[0-9a-f]{64}$/i.test(hash)||/^[A-Za-z0-9_-]{43,44}$/.test(hash)?hash:"";
+  };
   const rendered=rows.map(x=>{
-   const amount=Number(x.amount??x.usdt_amount??x.ton_amount??x.value??0);
+   const amount=Math.abs(Number(x.amount??x.usdt_amount??x.ton_amount??x.value??0));
    const currency=String(x.currency||"USDT").toUpperCase();
    const status=String(x.status||"unknown").toLowerCase();
    const type=String(x.type||x.transaction_type||currency);
@@ -767,42 +777,57 @@ async function loadUSDTHistory(){
    const failed=["failed","failure","error","rejected","cancelled","canceled","processor_not_ready","sweep_preflight_failed"].includes(status);
    const confirmed=["confirmed","completed","complete","done"].includes(status);
    const broadcast=["broadcast","broadcast_accepted","broadcast_submitted","sent"].includes(status);
-   const unknown=["broadcast_unknown","unknown","outcome_unknown","reconciliation_pending"].includes(status);
-   const partial=status==="broadcast_partial";
+   const unknown=["broadcast_unknown","unknown","outcome_unknown","reconciliation_pending","broadcast_partial"].includes(status);
    const processing=["processing","pending","queued"].includes(status);
    let statusLabel="",statusClass="pending";
    if(failed){statusLabel="Failed";statusClass="failed";}
-   else if(confirmed){statusLabel="Confirmed";statusClass="";}
-   else if(broadcast){statusLabel=isWithdrawal?"Broadcast accepted":"Broadcast submitted · awaiting confirmation";statusClass="pending";}
-   else if(unknown){statusLabel="Outcome unknown · admin review required";statusClass="pending";}
-   else if(partial){statusLabel="Partial · admin review required";statusClass="failed";}
-   else if(processing){statusLabel="Processing";statusClass="pending";}
-   else if(isWithdrawal){statusLabel="Status unavailable";statusClass="pending";}
+   else if(confirmed){statusLabel="Completed";statusClass="";}
+   else if(broadcast){statusLabel="Broadcast";statusClass="pending";}
+   else if(unknown){statusLabel="Status unknown";statusClass="pending";}
+   else if(processing){statusLabel="Pending";statusClass="pending";}
    const destinationAddress=String(x.destination||x.destination_address||"").trim();
    const destinationUrl=destinationAddress&&broadcast?"https://tonviewer.com/"+encodeURIComponent(destinationAddress):"";
    const response=x.bicycle_response&&typeof x.bicycle_response==="object"?x.bicycle_response:{};
-   const validHash=value=>{const hash=String(value??"").replace(/^0x/i,"").trim();return /^[0-9a-f]{64}$/i.test(hash)||/^[A-Za-z0-9_-]{43,44}$/.test(hash)?hash:""};
-   const payoutHash=validHash(x.final_tx_hash)||validHash(x.message_hash)||validHash(response.transaction_hash)||validHash(response.tx_hash)||validHash(response.message_hash)||validHash(response.external_message_hash)||validHash(response.message?.hash)||validHash(response.withdrawal_response?.message_hash)||validHash(response.withdrawal_response?.transaction_hash);
-   const sweepHash=validHash(x.sweep_tx_hash)||validHash(response.sweep_message_hash)||validHash(response.sweep?.message_hash)||validHash(response.sweep_response?.message_hash)||validHash(response.sweep_response?.transaction_hash);
-   const payoutLabel=validHash(x.final_tx_hash)||validHash(response.transaction_hash)?"View withdrawal transaction on TONviewer":"View payout on TONviewer";
-   const bicycleError=String(x.error||response.error||response.message||response.details||response.response?.error||response.response?.message||response.sweep_error||"").trim();
+   const sweepResponse=x._sweep_response&&typeof x._sweep_response==="object"?x._sweep_response:{};
+   const sweepDetails=sweepResponse.sweep_response||sweepResponse;
+   const payoutTxHash=validHash(x.final_tx_hash)||validHash(response.transaction_hash)||validHash(response.tx_hash)||validHash(response.withdrawal_response?.transaction_hash);
+   const payoutMessageHash=validHash(x.message_hash)||validHash(response.message_hash)||validHash(response.external_message_hash)||validHash(response.message?.hash)||validHash(response.withdrawal_response?.message_hash);
+   const sweepTxHash=validHash(x.sweep_tx_hash)||validHash(sweepDetails.transaction_hash)||validHash(sweepDetails.tx_hash)||validHash(sweepDetails.sweep?.transaction_hash);
+   const sweepMessageHash=validHash(sweepDetails.message_hash)||validHash(sweepDetails.external_message_hash)||validHash(sweepDetails.message?.hash)||validHash(sweepDetails.sweep?.message_hash);
+   const payoutHash=payoutTxHash||payoutMessageHash;
+   const sweepHash=sweepTxHash||sweepMessageHash;
+   const payoutLabel=payoutTxHash?"View main-to-destination transaction":payoutMessageHash?"View main-to-destination broadcast":"";
+   const sweepLabel=sweepTxHash?"View source-to-main transaction":sweepMessageHash?"View source-to-main broadcast":"";
+   const signedAmount=isWithdrawal?"−"+num(amount):((String(type).toLowerCase().includes("deposit")?"+":"")+num(amount));
+   const canRetry=isWithdrawal&&failed;
    return `<div class="history-row">
-    <div class="history-row-top"><span class="history-type">${esc(type)}</span><span class="history-amount ${amount>=0?"positive":"negative"}">${amount>=0?"+":""}${num(amount)} ${esc(currency)}</span></div>
+    <div class="history-row-top"><span class="history-type">${esc(isWithdrawal?"Withdrawal":type)}</span><span class="history-amount ${isWithdrawal?"negative":amount>=0?"positive":"negative"}">${signedAmount} ${esc(currency)}</span></div>
     <div class="history-meta"><span>${esc(x.created_at?new Date(x.created_at).toLocaleString():"")}</span></div>
     ${statusLabel?`<span class="history-status ${statusClass}">${esc(statusLabel)}</span>`:""}
-    ${destinationUrl?`<div style="margin-top:8px"><a href="${destinationUrl}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">View destination address on TONviewer</a></div>`:""}
+    ${sweepHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(sweepHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">${sweepLabel}</a></div>`:""}
     ${payoutHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(payoutHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">${payoutLabel}</a></div>`:""}
-    ${sweepHash&&sweepHash!==payoutHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(sweepHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">View source-to-main sweep on TONviewer</a></div>`:""}
-    ${partial||unknown?`<div style="margin-top:6px;color:#b42318;font-size:11px">Admin review required · do not submit a duplicate request</div>`:""}
-    ${bicycleError?`<div style="margin-top:6px;color:#c0392b;font-size:11px;overflow-wrap:anywhere">Bicycle error: ${esc(bicycleError.slice(0,1000))}</div>`:""}
+    ${destinationUrl?`<div style="margin-top:8px"><a href="${destinationUrl}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">Destination wallet</a></div>`:""}
+    ${canRetry?`<div style="margin-top:9px"><button type="button" class="list-control-btn" data-retry-withdrawal="true" data-currency="${esc(currency)}" data-amount="${esc(amount)}" data-destination="${esc(destinationAddress)}">Retry withdrawal</button></div>`:""}
    </div>`;
   }).join("");
   box.innerHTML=rendered;
+  box.querySelectorAll("[data-retry-withdrawal='true']").forEach(button=>{
+   button.addEventListener("click",()=>retryFailedWithdrawal(button));
+  });
  }catch(error){
-  const reason=error?.message||String(error);
-  box.innerHTML='<div class="history-empty">Could not load withdrawal history. '+esc(reason)+'</div>';
-  console.error("Withdrawal history loading failed:",error);
+  box.innerHTML='<div class="history-empty">Could not load wallet history.</div>';
+  console.error("Wallet history loading failed:",error);
  }
+}
+async function retryFailedWithdrawal(button){
+ const currency=String(button.dataset.currency||"USDT").toUpperCase();
+ const amount=String(button.dataset.amount||"");
+ const destination=String(button.dataset.destination||"");
+ await openWithdraw(currency);
+ if(!$("withdrawModal")?.classList.contains("show"))return;
+ $("withdrawAddress").value=destination;
+ $("withdrawAmount").value=amount;
+ updateWithdrawFeeDisplay();
 }
 function setHistoryType(t){currentHistoryType=t;["All","Deposit","Withdrawal"].forEach(x=>$("historyTab"+x).classList.toggle("active",x.toLowerCase()===t));loadUSDTHistory()}
 function openHistorySection(){$("historyModal").classList.add("show");loadUSDTHistory()}

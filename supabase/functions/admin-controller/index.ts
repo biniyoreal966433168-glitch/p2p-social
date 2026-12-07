@@ -900,9 +900,9 @@ Deno.serve(async (req: Request) => {
           success: true, accepted: true, submitted: true, status: "broadcast", broadcast_status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, confirmation: "not_checked",
           query_id: queryId, withdrawal_id: created.id, sender_address: senderAddress,
           destination, currency, amount: requestedAmount, platform_fee: 0, fixed_fee_ton: 0,
-          ...(txHash ? { transaction_hash: txHash } : {}), message_hash: messageHash,
+          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash,
           processor_readiness: processorReadiness,
-          message: "Bicycle explicitly acknowledged the broadcast. A transaction hash may be unavailable; no external confirmation was awaited or tracked.",
+          message: txHash ? "Bicycle acknowledged the broadcast. No external confirmation was awaited or tracked." : "Bicycle acknowledged the broadcast; transaction_hash is missing. This is valid because message_hash exists. No external confirmation was awaited or tracked.",
         }, 202);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -1114,7 +1114,7 @@ Deno.serve(async (req: Request) => {
         } catch (auditError) { console.error("Sweep broadcast audit logging failed", auditError); }
         return reply({ ...updated, success: true, accepted: true, submitted: true, status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, query_id: queryId,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
-          ...(txHash ? { transaction_hash: txHash } : {}), message_hash: messageHash, live_balance: liveBalance,
+          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash, live_balance: liveBalance,
           locked_balance: lockedBalance, admin_locked_balance: adminLockedBalance, available_balance: availableBalance, ton_fee_balance: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_balance || 0) / 1_000_000_000 : null, ton_fee_reserve: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_reserve || 0) / 1_000_000_000 : null,
           processor_readiness: processorReadiness, confirmation: "not_checked", retry_blocked: true }, 202);
       } catch (error) {

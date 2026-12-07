@@ -435,28 +435,37 @@ async function submitWithdrawalSweep(){
  try{
   result=await bicycle({action:"sweep_to_main",currency:withdrawCurrency,amount,query_id:queryId},user);
   if(!result)throw new Error("Bicycle returned an empty broadcast response.");
-  const proofHash=result.transaction_hash||result.tx_hash||result.message_hash||result.external_message_hash||result.sweep?.transaction_hash||result.sweep?.message_hash||result.sweep_tx_hash;
-   const sweepStatus=String(result.status||"").toLowerCase();
-   if(sweepStatus==="broadcast"&&result.success!==false&&result.accepted!==false){
+  const sweepStatus=String(result.status||"").toLowerCase();
+  if(hasCanonicalWithdrawalBroadcast(result)){
     delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;
     closeWithdraw();
-    showWithdrawalTxLinks({...result,status:"broadcast",sweep_only:true,sweep_tonviewer_url:result.sweep_tonviewer_url||(proofHash?"https://tonviewer.com/transaction/"+encodeURIComponent(String(proofHash)):null)});
+    showWithdrawalTxLinks({...result,status:"broadcast",sweep_only:true,
+      sweep_tonviewer_url:result.sweep_tonviewer_url||(result.message_hash?"https://tonviewer.com/transaction/"+encodeURIComponent(result.message_hash):null)});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
-   }else if(sweepStatus==="broadcast_unknown"){
-    showWithdrawalTxLinks({...result,status:"broadcast_unknown",sweep_only:true});
-   }else{
-    if(sweepStatus==="failed"){delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;}
-    throw new Error(result.error||result.message||"Bicycle did not accept the sweep broadcast.");
-   }
-   void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
+  }else if(sweepStatus==="broadcast_unknown"||result.submitted==="unknown"||sweepStatus==="broadcast"||result.success===true||result.submitted===true){
+    showWithdrawalTxLinks({...result,status:"broadcast_unknown",sweep_only:true,admin_review_required:true});
+  }else{
+    if(sweepStatus==="failed"||result.submitted===false||result.no_transaction_submitted===true){
+      delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;
+    }
+    throw new Error(result.error||result.message||"Bicycle did not return the exact broadcast acknowledgment.");
+  }
+  void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
  }catch(error){
-   alert("Sweep status: "+(error?.message||String(error))+" If the response was lost, keep the same request and inspect its query_id before retrying.");
+   const response=error?.response||{};
+   const httpStatus=Number(error?.status||0);
+   const uncertain=response.submitted==="unknown"||response.success===true||response.status==="broadcast_unknown"||
+     httpStatus>=500||!httpStatus||error?.name==="AbortError"||error?.name==="TypeError";
+   if(!uncertain&&(httpStatus>=400&&httpStatus<500&&![408,409,425,429].includes(httpStatus)||response.submitted===false||response.no_transaction_submitted===true)){
+    delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;
+   }
+   showWithdrawalTxLinks({...response,status:uncertain?"broadcast_unknown":"failed",sweep_only:true,admin_review_required:uncertain,
+     query_id:queryId,error:error?.message||String(error)});
   }finally{button.disabled=false;button.textContent="Sweep amount to main wallet"}
 }
 function hasCanonicalWithdrawalBroadcast(result){
- const candidates=[result?.message_hash,result?.external_message_hash,result?.message?.hash,result?.bicycle_response?.message_hash,result?.bicycle_response?.external_message_hash,result?.bicycle_response?.message?.hash];
- const messageHash=candidates.map(value=>String(value??"").replace(/^0x/i,"").trim()).find(value=>/^[0-9a-f]{64}$/i.test(value)||/^[A-Za-z0-9_-]{43,44}$/.test(value));
- return result?.success===true&&result?.submitted===true&&String(result?.confirmation_status||"").toLowerCase()==="broadcast"&&!!messageHash;
+ const messageHash=String(result?.message_hash||"").trim();
+ return result?.success===true&&result?.submitted===true&&result?.confirmation_status==="broadcast"&&/^[0-9a-f]{64}$/i.test(messageHash);
 }
 function showWithdrawalTxLinks(result){
  const status=String(result?.status||"failed").toLowerCase();

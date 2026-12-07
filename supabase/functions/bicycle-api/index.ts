@@ -82,19 +82,9 @@ function tonViewerUrl(data:any):string|null{
 }
 
 function broadcastAcknowledged(data:any):boolean{
-  if(!data||typeof data!=="object"||data.success===false||data.error)return false;
-  const status=String(data.status??"").toLowerCase();
-  const confirmation=String(data.confirmation_status??"").toLowerCase();
-  if(["failed","rejected","error","broadcast_unknown","processing","pending"].includes(status)||
-     ["failed","rejected","error","confirmation_unknown"].includes(confirmation))return false;
-  const accepted=["broadcast","broadcast_submitted","submitted","accepted"].includes(status)||
-   ["broadcast","broadcast_submitted","submitted","accepted"].includes(confirmation)||
-   data.submitted===true||String(data.broadcast??"").toLowerCase()==="true";
-  const txHash=transactionHash(data);
-  const messageHash=externalMessageHash(data)!==null;
-  // Canonical acknowledgment remains valid when transaction_hash is missing; message_hash is the broadcast evidence.\n  const canonicalBroadcastAccepted=data.success===true&&data.submitted===true&&confirmation==="broadcast"&&messageHash;
-  return canonicalBroadcastAccepted||(accepted&&(messageHash||!!txHash));
- }
+ return !!data&&typeof data==="object"&&data.success===true&&data.submitted===true&&
+  String(data.confirmation_status??"").toLowerCase()==="broadcast"&&externalMessageHash(data)!==null;
+}
 function definitiveBroadcastFailure(error:any):boolean{
  const response=error?.bicycleResponse;
  if(response&&typeof response==="object"&&!transactionHash(response)){
@@ -650,48 +640,16 @@ if(action==="balance"){
 if(action==="sweep_preview"){
  const currency=String(body.currency||"USDT").toUpperCase();
  if(currency!=="USDT")return json({error:"Currency must be USDT"},400);
-
- // Resolve the user's USDT Jetton wallet server-side. The browser cannot
- // choose an arbitrary signing source address for this preview.
  const addresses=await ensureBicycleDepositAddresses(userId,true,true);
- // Bicycle resolves the USDT signing Jetton wallet from the registered TON owner.
-  // Never pass the raw workchain:hash Jetton address here: Bicycle expects the owner address.
-  const sourceAddress=String(addresses.owner_address||addresses.TON||"").trim();
- if(!sourceAddress)return json({
-  success:false,
-  ownership_verified:false,
-  error:"No USDT Jetton wallet address is available for this account yet"
- },409);
-
- const preview=await bicycleFetch("/v1/admin/sweep-preview","POST",{
-  currency:"USDT",
-  source_address:sourceAddress
- },30_000);
- if(preview?.ownership_verified!==true){
-  return json({
-   success:false,
-   ownership_verified:false,
-   registered:preview?.registered===true,
-   status:String(preview?.status||"verification_failed"),
-   error:"Bicycle did not verify this USDT signing wallet on-chain"
-  },409);
- }
- return json({
-  success:true,
-  currency:"USDT",
-  source_address:sourceAddress,
-  ownership_verified:true,
-  // This is informational only; database registration is not the signing proof.
-  registered:preview.registered===true,
-  usdt_balance_raw:String(preview.usdt_balance??"0"),
-  sweepable_usdt_raw:String(preview.sweepable_usdt??"0"),
-  ton_fee_balance_nano:String(preview.ton_fee_balance??"0"),
-  ton_fee_reserve_nano:String(preview.ton_fee_reserve??"0"),
-  fee_ready:preview.fee_ready===true,
-  status:String(preview.status||"verification_failed")
- });
+ const sourceAddress=String(addresses.owner_address||addresses.TON||"").trim();
+ const registeredJetton=normalizeTonAddress(String(addresses.USDT_JETTON||""));
+ if(!sourceAddress||!registeredJetton)return json({success:false,ownership_verified:false,registered:false,error:"A registered TON owner and USDT Jetton wallet are required"},409);
+ const preview=await bicycleFetch("/v1/admin/sweep-preview","POST",{currency:"USDT",source_address:sourceAddress},30_000);
+ const derivedJetton=normalizeTonAddress(String(preview?.jetton_wallet_address||""));
+ const ownershipVerified=preview?.success===true&&preview?.registered===true&&!!derivedJetton&&derivedJetton===registeredJetton;
+ if(!ownershipVerified)return json({success:false,ownership_verified:false,registered:preview?.registered===true,jetton_wallet_address:preview?.jetton_wallet_address||null,error:"Bicycle derived Jetton wallet does not match the registered USDT Jetton wallet"},409);
+ return json({success:true,currency:"USDT",source_address:sourceAddress,ownership_verified:true,registered:true,jetton_wallet_address:derivedJetton,source_jetton_wallet:derivedJetton,usdt_balance_raw:String(preview.usdt_balance??"0"),sweepable_usdt_raw:String(preview.sweepable_usdt??"0"),ton_fee_balance_nano:String(preview.ton_fee_balance??"0"),ton_fee_reserve_nano:String(preview.ton_fee_reserve??"0"),fee_ready:preview.fee_ready===true,status:String(preview.status||"verification_failed")});
 }
-
 if(action==="sync_balance"){
  const results:any[]=[];
  const addresses=await ensureBicycleDepositAddresses(userId,true,false);
@@ -897,16 +855,12 @@ if(action==="sync_balance"){
  const{data:sweep}=row.sweep_query_id
   ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",row.sweep_query_id).maybeSingle()
   :{data:null};
- return json({
-  local:row,status:row.status,query_id:queryId,
-  sweep:sweep||null,
-  confirmation_unknown:sweep?.status==="unknown"||
-   String(sweep?.bicycle_response?.confirmation_status||"").toLowerCase()==="confirmation_unknown",
-  next_step:sweep?.status==="unknown"
-   ?"Check the existing TON transaction status before any retry. Do not submit another sweep or payout."
-   :null
- });
-} 
+ const savedStatus=String(row.status||"").toLowerCase();
+ const messageHash=externalMessageHash(row.bicycle_response)||externalMessageHash(row)||null;
+ const canonicalAccepted=["success","completed","broadcast"].includes(savedStatus)&&!!messageHash;
+ const displayStatus=canonicalAccepted?"success":(savedStatus==="success"||savedStatus==="broadcast"?"broadcast_unknown":savedStatus);
+ return json({success:canonicalAccepted,accepted:canonicalAccepted,submitted:canonicalAccepted,status:displayStatus,confirmation_status:canonicalAccepted?"broadcast":displayStatus,admin_review_required:!canonicalAccepted,query_id:queryId,transaction_hash:row.final_tx_hash||null,transaction_hash_missing:!row.final_tx_hash,message_hash:messageHash,tonviewer_url:tonViewerUrl({transaction_hash:row.final_tx_hash,message_hash:messageHash}),error:row.error||null,local:row,sweep:sweep||null});
+}
 if(action==="transfer"){
  const currency=String(body.currency||"").toUpperCase();
  const recipientUsername=String(body.recipient_username||"").trim().replace(/^@/,"");
@@ -1024,7 +978,7 @@ if(action==="sweep_to_main"){
  try{
   const bicycleAmount=amount.toFixed(decimals).replace(/\\.?0+$/,"");
   const path=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
-  bicycle=await bicycleFetch(path,"POST",{source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:bicycleAmount});
+  bicycle=await bicycleFetch(path,"POST",{source_address:currency==="USDT"?String(normalizeTonAddress(sourceJettonAddress)):sourceAddress,currency,amount:bicycleAmount});
   if(!broadcastAcknowledged(bicycle))throw Object.assign(new Error(String(bicycle?.error||bicycle?.message||"Bicycle did not return explicit broadcast acceptance.")),{bicycleResponse:bicycle,definitive:true});
   const txHash=transactionHash(bicycle);
   const{error:updateError}=await supabase.from("bicycle_sweep_requests").update({status:"broadcast",bicycle_response:bicycle,error:null,destination_address:String(bicycle?.destination_address||bicycle?.destination||"BICYCLE_MAIN_WALLET"),updated_at:new Date().toISOString()}).eq("id",created.id);
@@ -1043,16 +997,21 @@ if(action==="withdrawal"){
  const currency=String(body.currency||"").toUpperCase();
  const destination=String(body.destination||"").trim();
  const queryId=String(body.query_id||"").trim();
- const numericAmount=Number(body.amount);
+ const amountText=String(body.amount??"").trim();
  if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(queryId))return json({error:"A valid original query_id is required"},400);
  if(!/^(?:[A-Za-z0-9_-]{48}|-1:[0-9a-fA-F]{64}|0:[0-9a-fA-F]{64})$/.test(destination))return json({error:"Enter a valid TON destination address"},400);
- if(!Number.isFinite(numericAmount)||numericAmount<=0)return json({error:"Withdrawal amount must be greater than zero",minimum_amount:0,currency},400);
  const decimals=currency==="TON"?9:6;
  const scale=currency==="TON"?1_000_000_000:1_000_000;
- if(Math.abs(numericAmount*scale-Math.round(numericAmount*scale))>1e-6)return json({error:currency+" amount supports a maximum of "+decimals+" decimal places"},400);
- const rawAmount=Math.round(numericAmount*scale);
- if(!Number.isSafeInteger(rawAmount))return json({error:currency+" amount is too large"},400);
+ if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(amountText))return json({error:"Enter a valid decimal amount using digits and a dot (example: 0.20).",currency},400);
+ const[wholePart,fractionPart=""]=amountText.split(".");
+ if(fractionPart.length>decimals)return json({error:currency+" supports a maximum of "+decimals+" decimal places",currency,maximum_decimals:decimals},400);
+ const numericAmount=Number(amountText);
+ if(!Number.isFinite(numericAmount)||numericAmount<=0)return json({error:"Withdrawal amount must be greater than zero",minimum_amount:0,currency},400);
+ const rawAmountBig=BigInt(wholePart||"0")*BigInt(scale)+BigInt((fractionPart+"0".repeat(decimals)).slice(0,decimals)||"0");
+ if(rawAmountBig<=0n)return json({error:"Withdrawal amount must be greater than zero",minimum_amount:0,currency},400);
+ if(rawAmountBig>BigInt(Number.MAX_SAFE_INTEGER))return json({error:currency+" amount is too large"},400);
+ const rawAmount=Number(rawAmountBig);
 
  const[globalPolicyResult,userPolicyResult]=await Promise.all([
   supabase.from("admin_wallet_policy").select("*").eq("id",true).maybeSingle(),
@@ -1082,9 +1041,9 @@ if(action==="withdrawal"){
   // A processing row with no response after three minutes is an interrupted request,
   // not an active broadcast. Preserve it as unknown and block all duplicate payouts.
   if(initialStatus==="processing"&&Number.isFinite(ageMs)&&ageMs>180000){
-   const staleMessage="The withdrawal request stopped before a Bicycle response was saved. Its broadcast outcome is unknown. Reconcile the original request before any retry.";
+   const staleMessage="The withdrawal request stopped before a verifiable broadcast response was saved. It is recorded as failed for admin review.";
    const{data:staleRow,error:staleError}=await supabase.from("bicycle_withdrawals")
-    .update({status:"broadcast_unknown",error:staleMessage,updated_at:new Date().toISOString()})
+    .update({status:"failed",error:staleMessage,updated_at:new Date().toISOString()})
     .eq("id",existingRow.id).eq("status","processing").select("*").maybeSingle();
    if(staleError)throw staleError;
    if(staleRow)existingRow=staleRow;
@@ -1093,9 +1052,9 @@ if(action==="withdrawal"){
     if(latestError)throw latestError;
     if(latestRow)existingRow=latestRow;
    }
-   if(existingRow.status==="broadcast_unknown"&&existingRow.sweep_query_id){
+   if(existingRow.status==="failed"&&existingRow.sweep_query_id){
     await supabase.from("bicycle_sweep_requests")
-     .update({status:"broadcast_unknown",error:staleMessage,updated_at:new Date().toISOString()})
+     .update({status:"failed",error:staleMessage,updated_at:new Date().toISOString()})
      .eq("user_id",userId).eq("query_id",existingRow.sweep_query_id).eq("status","processing");
    }
   }
@@ -1106,14 +1065,14 @@ if(action==="withdrawal"){
    :{data:null};
   const existingStatus=String(existingRow.status||"broadcast").toLowerCase();
   const savedMessageHash=externalMessageHash(existingRow.bicycle_response)||externalMessageHash(existingRow)||null;
-  const canonicalExistingAccepted=existingStatus==="broadcast"&&!!savedMessageHash;
-  const responseStatus=canonicalExistingAccepted?"broadcast":existingStatus==="broadcast"?"broadcast_unknown":existingStatus;
+  const canonicalExistingAccepted=["success","broadcast","completed"].includes(existingStatus)&&!!savedMessageHash;
+  const responseStatus=canonicalExistingAccepted?"success":existingStatus;
   return json({success:canonicalExistingAccepted,accepted:canonicalExistingAccepted,submitted:canonicalExistingAccepted,
    status:responseStatus,confirmation_status:canonicalExistingAccepted?"broadcast":responseStatus,
-   already_submitted:true,retry_blocked:true,query_id:queryId,currency:existingRow.currency,
+   already_submitted:true,query_id:queryId,currency:existingRow.currency,
    amount:existingRow.amount,destination:existingRow.destination,destination_address:existingRow.destination,
    transaction_hash:finalHash,transaction_hash_missing:!finalHash,message_hash:savedMessageHash,
-   admin_review_required:!canonicalExistingAccepted&&(["broadcast_unknown","broadcast_partial","processing","pending"].includes(responseStatus)||existingStatus==="broadcast"),
+   admin_review_required:!canonicalExistingAccepted&&(["broadcast_unknown","broadcast_partial","processing","pending"].includes(responseStatus)||existingStatus==="broadcast"||(existingStatus==="failed"&&!!existingRow.sweep_query_id)),
    error:canonicalExistingAccepted?null:(existingRow.error||"The saved withdrawal does not contain verifiable broadcast evidence. Admin review is required; do not retry."),
    destination_tonviewer_url:existingStatus==="broadcast"&&existingRow.destination?"https://tonviewer.com/"+encodeURIComponent(String(existingRow.destination)):null,
    message:canonicalExistingAccepted?"The original request was already accepted for broadcast. Do not create a duplicate request.":"This query ID already exists but its saved broadcast evidence is incomplete. Keep the original request ID and do not create a duplicate request.",
@@ -1122,7 +1081,7 @@ if(action==="withdrawal"){
  }
  const{data:unresolvedWithdrawal,error:unresolvedWithdrawalError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("currency",currency).eq("destination",destination).eq("amount",numericAmount).in("status",["processing","broadcast_unknown","broadcast_partial"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(unresolvedWithdrawalError)throw unresolvedWithdrawalError;
- if(unresolvedWithdrawal)return json({success:false,status:unresolvedWithdrawal.status,already_submitted:true,retry_blocked:true,admin_review_required:true,query_id:unresolvedWithdrawal.query_id,error:unresolvedWithdrawal.error,message:"A matching withdrawal has an unresolved or partial broadcast. Admin must reconcile its original request before any retry."},202);
+ if(unresolvedWithdrawal)return json({success:false,status:unresolvedWithdrawal.status,already_submitted:true,admin_review_required:true,query_id:unresolvedWithdrawal.query_id,error:unresolvedWithdrawal.error,message:"A matching withdrawal has an unresolved or partial broadcast. Admin must reconcile its original request."},202);
 
  const sweepQueryId=queryId+":sweep";
  // Link the sweep ID on the withdrawal row immediately, before any external broadcast.
@@ -1241,7 +1200,7 @@ if(action==="withdrawal"){
  return json({success:false,accepted:false,status:"failed",query_id:queryId,sweep_query_id:sweepQueryId,
   currency,requested_amount:numericAmount,total_debit:totalDebit,blockchain_balance:Number(live.balance||0),
   locked_balance:locked,admin_locked_balance:lockedAdmin,fee_reserve:feeReserve,available_balance:available,
-  error:reason,no_transaction_submitted:true,retry_blocked:false,
+  error:reason,no_transaction_submitted:true,
   message:"Withdrawal was rejected before any sweep or payout broadcast. Correct the available balance and submit a new request."},400);
 }
    sweepAttempted=true;
@@ -1250,17 +1209,28 @@ if(action==="withdrawal"){
  let sweepMessageHash:string|null=null;
  try{
   const formattedSweep=totalDebit.toFixed(decimals).replace(/\.?0+$/,"");
+  // Bicycle USDT sweep expects the canonical Jetton account address (0:<hex>), not its friendly EQ alias.
   const sweepEndpoint=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
   const sweepStarted=Date.now();
   console.info("[withdrawal] source-to-main broadcast starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
   sweepResponse=await bicycleFetch(sweepEndpoint,"POST",{
-   source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:formattedSweep
+   source_address:currency==="USDT"?String(normalizeTonAddress(sourceJettonAddress)):sourceAddress,currency,amount:formattedSweep
   });
   console.info("[withdrawal] source-to-main broadcast response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,submitted:sweepResponse?.submitted,broadcast:sweepResponse?.broadcast,transaction_hash:transactionHash(sweepResponse)});
   if(!broadcastAcknowledged(sweepResponse)){
    const rejected=new Error(String(sweepResponse?.error||sweepResponse?.message||"Bicycle did not acknowledge the "+currency+" source-to-main broadcast"));
    (rejected as any).bicycleResponse=sweepResponse;
    throw rejected;
+  }
+  if(currency==="USDT"){
+   const returnedJetton=normalizeTonAddress(String(sweepResponse?.jetton_wallet_address||""));
+   const registeredJetton=normalizeTonAddress(sourceJettonAddress);
+   if(!returnedJetton||!registeredJetton||returnedJetton!==registeredJetton){
+    const mismatch=new Error("Bicycle broadcast Jetton wallet does not match the registered source Jetton wallet.");
+    (mismatch as any).bicycleResponse=sweepResponse;
+    (mismatch as any).definitive=true;
+    throw mismatch;
+   }
   }
   sweepHash=transactionHash(sweepResponse);
   sweepMessageHash=externalMessageHash(sweepResponse);
@@ -1272,7 +1242,7 @@ if(action==="withdrawal"){
   }).eq("id",sweepRow.id);
   if(updateSweepError)throw updateSweepError;
   const{error:linkError}=await supabase.from("bicycle_withdrawals").update({
-   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"broadcast",
+   sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status:"processing",
    error:null,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
@@ -1281,7 +1251,7 @@ if(action==="withdrawal"){
   const definite=definitiveBroadcastFailure(error);
   const message=error instanceof Error?error.message:String(error);
   const status=definite?"failed":"broadcast_unknown";
-  const recordedError=definite?message:uncertainBroadcastMessage(currency,"source-to-main");
+  const recordedError=definite?message:"Source-to-main broadcast response could not be verified: "+message;
   await supabase.from("bicycle_sweep_requests").update({
    status,error:recordedError,bicycle_response:sweepResponse||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()
   }).eq("id",sweepRow.id);
@@ -1292,9 +1262,9 @@ if(action==="withdrawal"){
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
   console.error("[withdrawal] source-to-main outcome",status,message,sweepResponse);
-  return json({success:false,accepted:false,submitted:false,status,query_id:queryId,sweep_query_id:sweepQueryId,
-   error:recordedError,bicycle_response:failedSweepResponse,admin_review_required:!definite,retry_blocked:true,processor_readiness:processorReadiness,
-   message:definite?"The source-to-main sweep was rejected. No destination payout was submitted.":"Source sweep outcome is uncertain. No destination payout was submitted. Admin must reconcile the original query_id before any retry."},definite?502:202);
+  return json({success:false,accepted:false,submitted:definite?false:null,confirmation_status:status,status,query_id:queryId,sweep_query_id:sweepQueryId,
+   error:recordedError,bicycle_response:failedSweepResponse,admin_review_required:!definite,processor_readiness:processorReadiness,
+   message:definite?"The source-to-main sweep was rejected. No destination payout was submitted.":"Source sweep outcome is uncertain. No destination payout was submitted. Admin must reconcile the original query_id."},definite?502:202);
  }
 
  // Only start the main-wallet payout after Bicycle acknowledges the source-to-main sweep.
@@ -1314,24 +1284,24 @@ if(action==="withdrawal"){
  }catch(error){
   const definite=definitiveBroadcastFailure(error);
   const message=error instanceof Error?error.message:String(error);
-  const status=definite?"broadcast_partial":"broadcast_unknown";
-  const recordedError=definite?message:uncertainBroadcastMessage(currency,"payout");
+  const status=definite?"failed":"broadcast_unknown";
+  const recordedError=definite?message:"Payout broadcast response could not be verified: "+message;
   await supabase.from("bicycle_withdrawals").update({
    sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status,error:recordedError,
    message_hash:externalMessageHash(payoutResponse||(error as any)?.bicycleResponse),bicycle_response:payoutResponse||(error as any)?.bicycleResponse||null,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
   console.error("[withdrawal] payout outcome",status,message);
-  return json({success:false,status,query_id:queryId,
+  return json({success:false,accepted:false,submitted:definite?false:null,status,confirmation_status:status,query_id:queryId,
    sweep_status:"broadcast",sweep_confirmation_status:"broadcast",sweep_transaction_hash:sweepHash,
    sweep_message_hash:sweepMessageHash,sweep_tonviewer_url:tonViewerUrl({message_hash:sweepMessageHash}),
-   withdrawal_error:recordedError,admin_review_required:true,retry_blocked:true,processor_readiness:processorReadiness,
-   message:definite?"The destination payout was rejected after the source sweep. Admin review is required before recovery.":"Destination payout outcome is uncertain. Admin must reconcile the original query_id before any retry."},202);
+   withdrawal_error:recordedError,admin_review_required:true,processor_readiness:processorReadiness,
+   message:definite?"The destination payout was rejected after the source sweep. Admin review is required before recovery.":"Destination payout outcome is uncertain. Admin must reconcile the original query_id."},202);
  }
 
  const finalHash=transactionHash(payoutResponse);
  const bicycleId=payoutResponse?.ID||payoutResponse?.id||null;
- const finalStatus=transactionStatus(payoutResponse);
+ const finalStatus="success";
  const finalMessageHash=externalMessageHash(payoutResponse);
  const{error:updateWithdrawalError}=await supabase.from("bicycle_withdrawals").update({
   bicycle_id:bicycleId,sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,
@@ -1339,7 +1309,7 @@ if(action==="withdrawal"){
  }).eq("id",withdrawal.id);
  if(updateWithdrawalError)throw updateWithdrawalError;
 
- return json({success:true,accepted:true,submitted:true,status:"broadcast",confirmation_status:"broadcast",query_id:queryId,withdrawal_id:withdrawal.id,
+ return json({success:true,accepted:true,submitted:true,status:"success",confirmation_status:"broadcast",broadcast_only:true,query_id:queryId,withdrawal_id:withdrawal.id,
   currency,amount:numericAmount,destination,destination_tonviewer_url:"https://tonviewer.com/"+encodeURIComponent(destination),
   sweep_status:"broadcast",sweep_confirmation_status:"broadcast",sweep_transaction_hash:sweepHash,
   sweep_message_hash:sweepMessageHash,sweep_tonviewer_url:tonViewerUrl({message_hash:sweepMessageHash}),
@@ -1350,11 +1320,11 @@ if(action==="withdrawal"){
  }catch(error){
   const message=error instanceof Error?error.message:String(error);
   const status=sweepAttempted?"broadcast_unknown":"failed";
-  const recordedError=sweepAttempted?uncertainBroadcastMessage(currency,"withdrawal"):message;
+  const recordedError=sweepAttempted?"Withdrawal broadcast response could not be verified: "+message:message;
   await supabase.from("bicycle_withdrawals").update({status,error:recordedError,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
   await supabase.from("bicycle_sweep_requests").update({status:sweepAttempted?"broadcast_unknown":"failed",error:recordedError,updated_at:new Date().toISOString()}).eq("id",sweepRow.id);
   console.error("[withdrawal] synchronous dispatch error",status,message);
-  return json({success:false,accepted:false,status,query_id:queryId,sweep_query_id:sweepQueryId,retry_blocked:true,error:recordedError,message:"Inspect the original request before any retry. No duplicate payout or sweep will be submitted."},sweepAttempted?202:502);
+  return json({success:false,accepted:false,submitted:sweepAttempted?null:false,status,confirmation_status:status,admin_review_required:sweepAttempted,query_id:queryId,sweep_query_id:sweepQueryId,error:recordedError,message:"Inspect the original request. No duplicate payout or sweep will be submitted."},sweepAttempted?202:502);
  }
 
 }

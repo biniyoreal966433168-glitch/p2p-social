@@ -45,7 +45,7 @@ const corsHeaders={
  const text=await response.text();let data:any;try{data=JSON.parse(text)}catch{data=text}
  if(!response.ok){
   const raw=typeof data==="string"?data:String(data?.message||data?.error||`Bicycle HTTP ${response.status}`);
-  const cloudflareCode=(raw.match(/Error code\\s*(\\d{3})/i)||raw.match(/\\b(502|520|521|522|523|524|1033|1016)\\b/i)||[])[1];
+  const cloudflareCode=(raw.match(/Error code\s*(\d{3})/i)||raw.match(/\b(502|520|521|522|523|524|1033|1016)\b/i)||[])[1];
   const message=cloudflareCode?`Cloudflare ${cloudflareCode} from Bicycle origin at ${requestUrl}`:raw.slice(0,1000);
   const error=new Error(message);(error as any).status=response.status;(error as any).endpoint=requestUrl;throw error;
  }

@@ -871,7 +871,8 @@ if(action==="sync_balance"){
   :{data:null};
  const savedStatus=String(row.status||"").toLowerCase();
  const savedResponse=row.bicycle_response||{};
- const messageHash=externalMessageHash(savedResponse)||null;
+ const returnedMessageHash=String(savedResponse.message_hash||"").replace(/^0x/i,"").trim();
+ const messageHash=/^[0-9a-f]{64}$/i.test(returnedMessageHash)?returnedMessageHash.toLowerCase():null;
  const canonicalAccepted=savedResponse.success===true&&savedResponse.submitted===true&&
   savedResponse.confirmation_status==="broadcast"&&!!messageHash;
  const displayStatus=canonicalAccepted?"success":(savedStatus==="success"||savedStatus==="broadcast"?"broadcast_unknown":savedStatus);

@@ -474,6 +474,13 @@ function showWithdrawalTxLinks(result){
  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px";
  const panel=document.createElement("div");panel.style.cssText="width:100%;max-width:380px;background:#fff;border-radius:16px;padding:20px;box-shadow:0 12px 36px #0004;color:#172033";
  const addTonviewerLink=(url,label)=>{if(!url)return;const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label;a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)};
+ const bicycleError=String(result?.error||result?.withdrawal_error||result?.bicycle_response?.error||result?.bicycle_response?.message||"").trim();
+ if(bicycleError){
+  const detail=document.createElement("p");
+  detail.textContent="Bicycle error: "+bicycleError.slice(0,1000);
+  detail.style.cssText="font-size:12px;line-height:1.5;color:#b42318;overflow-wrap:anywhere;margin:8px 0";
+  panel.append(detail);
+ }
  if(adminReview){
   addTonviewerLink(payoutMessageUrl,"View message on TONviewer");
  }else{
@@ -488,7 +495,6 @@ function showWithdrawalTxLinks(result){
   if(sweepUrl)addTonviewerLink(sweepUrl,"View source-to-main sweep on TONviewer");
   if(payoutUrl&&payoutHash!==sweepHash)addTonviewerLink(payoutUrl,payoutHashIsMessage?"View payout broadcast message on TONviewer":"View withdrawal transaction on TONviewer");
   if(destinationUrl)addTonviewerLink(destinationUrl,"View destination address on TONviewer");
-  if(result?.error||result?.withdrawal_error){const detail=document.createElement("p");detail.textContent=String(result.error||result.withdrawal_error).slice(0,500);detail.style.cssText="font-size:11px;line-height:1.45;color:#b42318;overflow-wrap:anywhere;margin:8px 0";panel.append(detail)}
  }
  const close=document.createElement("button");close.type="button";close.textContent="Close";close.style.cssText="width:100%;margin-top:4px;border:0;border-radius:10px;padding:12px;background:#edf0f2;color:#172033;font-weight:700";close.onclick=()=>overlay.remove();panel.append(close);overlay.append(panel);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});document.body.append(overlay);
 }
@@ -711,7 +717,7 @@ async function loadUSDTHistory(){
  // Prefer the latest bicycle_withdrawals row over any stale RPC copy with the same query_id.
  if(currentSession?.user?.id){
   const withdrawalResult=await supabaseClient.from("bicycle_withdrawals")
-   .select("query_id,currency,amount,destination,status,created_at,sweep_tx_hash,final_tx_hash,message_hash,error")
+   .select("query_id,currency,amount,destination,status,created_at,sweep_query_id,sweep_tx_hash,final_tx_hash,message_hash,error,bicycle_response")
    .eq("user_id",currentSession.user.id).order("created_at",{ascending:false}).limit(100);
   if(!withdrawalResult.error){
    const byQueryId=new Map();
@@ -765,7 +771,7 @@ async function loadUSDTHistory(){
    ${statusLabel?`<span class="history-status ${statusClass}">${esc(statusLabel)}</span>`:""}
    ${destinationUrl?`<div style="margin-top:8px"><a href="${destinationUrl}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">View destination address on TONviewer</a></div>`:""}
    ${partial||unknown?`<div style="margin-top:6px;color:#b42318;font-size:11px">Admin review required · destination payout not verified</div>`:""}
-   ${x.error?`<div style="margin-top:6px;color:#c0392b;font-size:11px;overflow-wrap:anywhere">${esc(x.error)}</div>`:""}
+   ${(x.error||x.bicycle_response?.error||x.bicycle_response?.message)?`<div style="margin-top:6px;color:#c0392b;font-size:11px;overflow-wrap:anywhere">Bicycle error: ${esc(x.error||x.bicycle_response?.error||x.bicycle_response?.message)}</div>`:""}
   </div>`;
  }).join("");
 }

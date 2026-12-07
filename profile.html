@@ -475,19 +475,12 @@ function showWithdrawalTxLinks(result){
  const panel=document.createElement("div");panel.style.cssText="width:100%;max-width:380px;background:#fff;border-radius:16px;padding:20px;box-shadow:0 12px 36px #0004;color:#172033";
  const addTonviewerLink=(url,label)=>{if(!url)return;const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label;a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)};
  const response=result?.bicycle_response||result?.withdrawal_response||result?.sweep_response||result?.sweep?.bicycle_response||{};
- const bicycleError=String(result?.error||result?.withdrawal_error||response?.error||response?.message||response?.details||response?.response?.error||response?.response?.message||result?.sweep_error||"").trim();
- if(bicycleError){
-  const detail=document.createElement("p");
-  detail.textContent="Bicycle error: "+bicycleError.slice(0,1000);
-  detail.style.cssText="font-size:12px;line-height:1.5;color:#b42318;overflow-wrap:anywhere;margin:8px 0";
-  panel.append(detail);
- }
  if(adminReview){
   addTonviewerLink(payoutMessageUrl,"View payout broadcast message on TONviewer");
   if(sweepUrl)addTonviewerLink(sweepUrl,"View source-to-main sweep on TONviewer");
  }else{
-  const title=document.createElement("h3");title.textContent=accepted?"Broadcast accepted":"Broadcast error";title.style.cssText="margin:0 0 8px;font-size:17px";
-  const note=document.createElement("p");note.textContent=accepted?"Bicycle accepted the destination payout for broadcast. No confirmation wait is performed.":"Broadcast failed or was rejected.";note.style.cssText="font-size:12px;line-height:1.5;color:#596579;margin-bottom:14px";panel.append(title,note);
+  const title=document.createElement("h3");title.textContent=accepted?"Success":"Failed";title.style.cssText="margin:0 0 8px;font-size:17px";
+  const note=document.createElement("p");note.textContent=accepted?"Withdrawal successful.":"Withdrawal failed.";note.style.cssText="font-size:12px;line-height:1.5;color:#596579;margin-bottom:14px";panel.append(title,note);
   if(accepted){
    const receipt=document.createElement("pre");
    receipt.textContent='success: true\\nsubmitted: true\\nconfirmation_status: "broadcast"\\nmessage_hash exists\\ntransaction_hash is '+(payoutTransactionHash?"present":"missing (valid broadcast)")+'.';
@@ -522,7 +515,9 @@ async function submitWithdrawal(){
  $("withdrawNetwork").value=currency;
  updateWithdrawCurrency(currency);
  if(!withdrawalPolicyLoaded){try{await loadWithdrawalPolicy()}catch(policyError){return alert("Could not verify admin withdrawal fees. "+(policyError.message||String(policyError)))}}
- const queryId=crypto.randomUUID();
+ const requestKey=JSON.stringify([currency,amountText,address]);
+ if(button.dataset.withdrawalRequestKey!==requestKey){button.dataset.withdrawalRequestKey=requestKey;button.dataset.withdrawalQueryId=crypto.randomUUID();}
+ const queryId=button.dataset.withdrawalQueryId;
  let result=null;
  button.disabled=true;
  button.textContent="Broadcasting…";
@@ -531,6 +526,7 @@ async function submitWithdrawal(){
   if(!result)throw new Error("Bicycle returned an empty withdrawal response.");
   const status=String(result.status||"").toLowerCase();
   if(hasCanonicalWithdrawalBroadcast(result)){
+    delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;
     closeWithdraw();
     showWithdrawalTxLinks({...result,destination_address:address,currency});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
@@ -540,6 +536,7 @@ async function submitWithdrawal(){
    showWithdrawalTxLinks({...result,status:status==="broadcast"?"broadcast_unknown":status,destination_address:address,currency,admin_review_required:true,error:result.error||"The original request does not include the required message_hash broadcast evidence. Keep this request ID and do not submit a duplicate."});
    return;
   }
+  if(status==="failed"){delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;}
   const responseError=result.error||result.withdrawal_error||result.message;
   throw new Error(responseError||"Bicycle did not explicitly accept the broadcast. No payment was marked successful.");
  }catch(error){

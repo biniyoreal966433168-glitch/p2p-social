@@ -522,9 +522,7 @@ async function submitWithdrawal(){
  $("withdrawNetwork").value=currency;
  updateWithdrawCurrency(currency);
  if(!withdrawalPolicyLoaded){try{await loadWithdrawalPolicy()}catch(policyError){return alert("Could not verify admin withdrawal fees. "+(policyError.message||String(policyError)))}}
- const requestKey=JSON.stringify([currency,amountText,address]);
- if(button.dataset.withdrawalRequestKey!==requestKey){button.dataset.withdrawalRequestKey=requestKey;button.dataset.withdrawalQueryId=crypto.randomUUID();}
- const queryId=button.dataset.withdrawalQueryId;
+ const queryId=crypto.randomUUID();
  let result=null;
  button.disabled=true;
  button.textContent="Broadcasting…";
@@ -533,7 +531,6 @@ async function submitWithdrawal(){
   if(!result)throw new Error("Bicycle returned an empty withdrawal response.");
   const status=String(result.status||"").toLowerCase();
   if(hasCanonicalWithdrawalBroadcast(result)){
-    delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;
     closeWithdraw();
     showWithdrawalTxLinks({...result,destination_address:address,currency});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
@@ -543,12 +540,10 @@ async function submitWithdrawal(){
    showWithdrawalTxLinks({...result,status:status==="broadcast"?"broadcast_unknown":status,destination_address:address,currency,admin_review_required:true,error:result.error||"The original request does not include the required message_hash broadcast evidence. Keep this request ID and do not submit a duplicate."});
    return;
   }
-  if(status==="failed"){delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;}
   const responseError=result.error||result.withdrawal_error||result.message;
   throw new Error(responseError||"Bicycle did not explicitly accept the broadcast. No payment was marked successful.");
  }catch(error){
    const message=String(error?.message||error||"Withdrawal failed.");
-   if(error?.response?.status==="failed"||error?.response?.no_transaction_submitted===true){delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;}
    const lower=message.toLowerCase();
    const isBusy=/\b(429|502|503|504)\b|too many requests|rate.?limit|system busy|temporarily unavailable|overloaded|capacity/.test(lower);
    const isOffline=error?.name==="TypeError"||/failed to fetch|networkerror|network request failed|connection refused|dns|unreachable|bicycle is offline/.test(lower);
@@ -782,9 +777,8 @@ async function loadUSDTHistory(){
    const processing=["processing","pending","queued"].includes(status);
    let statusLabel="",statusClass="pending";
    if(failed){statusLabel="Failed";statusClass="failed";}
-   else if(confirmed){statusLabel="Completed";statusClass="";}
-   else if(broadcast){statusLabel="Broadcast";statusClass="pending";}
-   else if(unknown){statusLabel="Status unknown";statusClass="pending";}
+   else if(confirmed){statusLabel="Success";statusClass="";}
+   else if(broadcast){statusLabel="Success";statusClass="";}
    else if(processing){statusLabel="Pending";statusClass="pending";}
    const destinationAddress=String(x.destination||x.destination_address||"").trim();
    const destinationUrl=destinationAddress&&broadcast?"https://tonviewer.com/"+encodeURIComponent(destinationAddress):"";
@@ -800,7 +794,6 @@ async function loadUSDTHistory(){
    const payoutLabel=payoutTxHash?"View main-to-destination transaction":payoutMessageHash?"View main-to-destination broadcast":"";
    const sweepLabel=sweepTxHash?"View source-to-main transaction":sweepMessageHash?"View source-to-main broadcast":"";
    const signedAmount=isWithdrawal?"−"+num(amount):((String(type).toLowerCase().includes("deposit")?"+":"")+num(amount));
-   const canRetry=isWithdrawal&&failed;
    return `<div class="history-row">
     <div class="history-row-top"><span class="history-type">${esc(isWithdrawal?"Withdrawal":type)}</span><span class="history-amount ${isWithdrawal?"negative":amount>=0?"positive":"negative"}">${signedAmount} ${esc(currency)}</span></div>
     <div class="history-meta"><span>${esc(x.created_at?new Date(x.created_at).toLocaleString():"")}</span></div>
@@ -808,27 +801,13 @@ async function loadUSDTHistory(){
     ${sweepHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(sweepHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">${sweepLabel}</a></div>`:""}
     ${payoutHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(payoutHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">${payoutLabel}</a></div>`:""}
     ${destinationUrl?`<div style="margin-top:8px"><a href="${destinationUrl}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">Destination wallet</a></div>`:""}
-    ${canRetry?`<div style="margin-top:9px"><button type="button" class="list-control-btn" data-retry-withdrawal="true" data-currency="${esc(currency)}" data-amount="${esc(amount)}" data-destination="${esc(destinationAddress)}">Retry withdrawal</button></div>`:""}
    </div>`;
   }).join("");
   box.innerHTML=rendered;
-  box.querySelectorAll("[data-retry-withdrawal='true']").forEach(button=>{
-   button.addEventListener("click",()=>retryFailedWithdrawal(button));
-  });
  }catch(error){
   box.innerHTML='<div class="history-empty">Could not load wallet history.</div>';
   console.error("Wallet history loading failed:",error);
  }
-}
-async function retryFailedWithdrawal(button){
- const currency=String(button.dataset.currency||"USDT").toUpperCase();
- const amount=String(button.dataset.amount||"");
- const destination=String(button.dataset.destination||"");
- await openWithdraw(currency);
- if(!$("withdrawModal")?.classList.contains("show"))return;
- $("withdrawAddress").value=destination;
- $("withdrawAmount").value=amount;
- updateWithdrawFeeDisplay();
 }
 function setHistoryType(t){currentHistoryType=t;["All","Deposit","Withdrawal"].forEach(x=>$("historyTab"+x).classList.toggle("active",x.toLowerCase()===t));loadUSDTHistory()}
 function openHistorySection(){$("historyModal").classList.add("show");loadUSDTHistory()}

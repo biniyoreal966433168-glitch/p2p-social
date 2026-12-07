@@ -865,8 +865,12 @@ Deno.serve(async (req: Request) => {
         ];
         txHash = transactionCandidates.find(validHash) || null;
         messageHash = messageCandidates.find(validHash) || null;
+        const canonicalBroadcastAccepted = payoutResponse?.success === true &&
+          payoutResponse?.submitted === true &&
+          String(payoutResponse?.confirmation_status || "").toLowerCase() === "broadcast" &&
+          !!messageHash;
         const acceptedStatus = ["broadcast", "broadcast_submitted", "submitted", "accepted"].includes(payoutStatus);
-        const explicitAcknowledgment = acceptedStatus ||
+        const explicitAcknowledgment = canonicalBroadcastAccepted || acceptedStatus ||
           String(payoutResponse?.broadcast_status || "").toLowerCase() === "broadcast" ||
           payoutResponse?.submitted === true || payoutResponse?.broadcast === true;
         // A generic success flag is not enough: require an explicit broadcast acceptance.
@@ -893,10 +897,10 @@ Deno.serve(async (req: Request) => {
           console.error("Admin payout audit log failed after Bicycle response", auditError);
         }
         return reply({
-          success: true, accepted: true, status: "broadcast", broadcast_status: "broadcast", broadcast_only: true, confirmation: "not_checked",
+          success: true, accepted: true, submitted: true, status: "broadcast", broadcast_status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, confirmation: "not_checked",
           query_id: queryId, withdrawal_id: created.id, sender_address: senderAddress,
           destination, currency, amount: requestedAmount, platform_fee: 0, fixed_fee_ton: 0,
-          transaction_hash: txHash, message_hash: messageHash,
+          ...(txHash ? { transaction_hash: txHash } : {}), message_hash: messageHash,
           processor_readiness: processorReadiness,
           message: "Bicycle explicitly acknowledged the broadcast. A transaction hash may be unavailable; no external confirmation was awaited or tracked.",
         }, 202);
@@ -1078,7 +1082,11 @@ Deno.serve(async (req: Request) => {
           source_address: bicycleSourceAddress, currency, amount: bicycleAmount,
         }, 0);
         const status = String(bicycle?.status || bicycle?.confirmation_status || "").toLowerCase();
-        const accepted = ["broadcast", "broadcast_submitted"].includes(status) ||
+        const canonicalBroadcastAccepted = bicycle?.success === true &&
+          bicycle?.submitted === true &&
+          String(bicycle?.confirmation_status || "").toLowerCase() === "broadcast" &&
+          !!messageHash;
+        const accepted = canonicalBroadcastAccepted || ["broadcast", "broadcast_submitted"].includes(status) ||
           String(bicycle?.broadcast_status || "").toLowerCase() === "broadcast" ||
           bicycle?.submitted === true || bicycle?.broadcast === true ||
           String(bicycle?.broadcast || "").toLowerCase() === "true";
@@ -1104,9 +1112,9 @@ Deno.serve(async (req: Request) => {
             transaction_hash: txHash, message_hash: messageHash,
           });
         } catch (auditError) { console.error("Sweep broadcast audit logging failed", auditError); }
-        return reply({ ...updated, success: true, accepted: true, status: "broadcast", broadcast_only: true, query_id: queryId,
+        return reply({ ...updated, success: true, accepted: true, submitted: true, status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, query_id: queryId,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
-          transaction_hash: txHash, message_hash: messageHash, live_balance: liveBalance,
+          ...(txHash ? { transaction_hash: txHash } : {}), message_hash: messageHash, live_balance: liveBalance,
           locked_balance: lockedBalance, admin_locked_balance: adminLockedBalance, available_balance: availableBalance, ton_fee_balance: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_balance || 0) / 1_000_000_000 : null, ton_fee_reserve: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_reserve || 0) / 1_000_000_000 : null,
           processor_readiness: processorReadiness, confirmation: "not_checked", retry_blocked: true }, 202);
       } catch (error) {

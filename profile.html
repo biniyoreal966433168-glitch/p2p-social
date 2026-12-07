@@ -474,7 +474,8 @@ function showWithdrawalTxLinks(result){
  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;z-index:10000;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px";
  const panel=document.createElement("div");panel.style.cssText="width:100%;max-width:380px;background:#fff;border-radius:16px;padding:20px;box-shadow:0 12px 36px #0004;color:#172033";
  const addTonviewerLink=(url,label)=>{if(!url)return;const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label;a.style.cssText="display:block;margin:10px 0;padding:12px;border-radius:10px;background:#edf7f5;color:#087f73;font-weight:700;font-size:13px;text-decoration:none";panel.append(a)};
- const bicycleError=String(result?.error||result?.withdrawal_error||result?.bicycle_response?.error||result?.bicycle_response?.message||"").trim();
+ const response=result?.bicycle_response||result?.withdrawal_response||result?.sweep_response||result?.sweep?.bicycle_response||{};
+ const bicycleError=String(result?.error||result?.withdrawal_error||response?.error||response?.message||response?.details||response?.response?.error||response?.response?.message||result?.sweep_error||"").trim();
  if(bicycleError){
   const detail=document.createElement("p");
   detail.textContent="Bicycle error: "+bicycleError.slice(0,1000);
@@ -482,7 +483,8 @@ function showWithdrawalTxLinks(result){
   panel.append(detail);
  }
  if(adminReview){
-  addTonviewerLink(payoutMessageUrl,"View message on TONviewer");
+  addTonviewerLink(payoutMessageUrl,"View payout broadcast message on TONviewer");
+  if(sweepUrl)addTonviewerLink(sweepUrl,"View source-to-main sweep on TONviewer");
  }else{
   const title=document.createElement("h3");title.textContent=accepted?"Broadcast accepted":"Broadcast error";title.style.cssText="margin:0 0 8px;font-size:17px";
   const note=document.createElement("p");note.textContent=accepted?"Bicycle accepted the destination payout for broadcast. No confirmation wait is performed.":"Broadcast failed or was rejected.";note.style.cssText="font-size:12px;line-height:1.5;color:#596579;margin-bottom:14px";panel.append(title,note);
@@ -708,7 +710,7 @@ async function submitTransfer(){
   button.textContent="Transfer";
  }
 }
-async function loadUSDTHistory(){
+async async function loadUSDTHistory(){
  const box=$("historyList");
  box.innerHTML='<div class="history-empty">Loading history...</div>';
  const rpc=await supabaseClient.rpc("get_my_transfer_history");
@@ -765,13 +767,21 @@ async function loadUSDTHistory(){
   else if(isWithdrawal){statusLabel="Status unavailable";statusClass="pending";}
   const destinationAddress=String(x.destination||x.destination_address||"").trim();
   const destinationUrl=destinationAddress&&broadcast?"https://tonviewer.com/"+encodeURIComponent(destinationAddress):"";
+  const response=x.bicycle_response&&typeof x.bicycle_response==="object"?x.bicycle_response:{};
+  const validHash=value=>{const h=String(value??"").replace(/^0x/i,"").trim();return /^[0-9a-f]{64}$/i.test(h)||/^[A-Za-z0-9_-]{43,44}$/.test(h)?h:""};
+  const payoutHash=validHash(x.final_tx_hash)||validHash(x.message_hash)||validHash(response.transaction_hash)||validHash(response.tx_hash)||validHash(response.message_hash)||validHash(response.external_message_hash)||validHash(response.message?.hash)||validHash(response.withdrawal_response?.message_hash)||validHash(response.withdrawal_response?.transaction_hash);
+  const sweepHash=validHash(x.sweep_tx_hash)||validHash(response.sweep_message_hash)||validHash(response.sweep?.message_hash)||validHash(response.sweep_response?.message_hash)||validHash(response.sweep_response?.transaction_hash);
+  const payoutLabel=validHash(x.final_tx_hash)||validHash(response.transaction_hash)?"View withdrawal transaction on TONviewer":"View payout broadcast message on TONviewer";
+  const bicycleError=String(x.error||response.error||response.message||response.details||response.response?.error||response.response?.message||response.sweep_error||"").trim();
   return `<div class="history-row">
    <div class="history-row-top"><span class="history-type">${esc(type)}</span><span class="history-amount ${amount>=0?"positive":"negative"}">${amount>=0?"+":""}${num(amount)} ${esc(currency)}</span></div>
    <div class="history-meta"><span>${esc(x.created_at?new Date(x.created_at).toLocaleString():"")}</span></div>
    ${statusLabel?`<span class="history-status ${statusClass}">${esc(statusLabel)}</span>`:""}
    ${destinationUrl?`<div style="margin-top:8px"><a href="${destinationUrl}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">View destination address on TONviewer</a></div>`:""}
+   ${payoutHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(payoutHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">${payoutLabel}</a></div>`:""}
+   ${sweepHash&&sweepHash!==payoutHash?`<div style="margin-top:8px"><a href="https://tonviewer.com/transaction/${encodeURIComponent(sweepHash)}" target="_blank" rel="noopener noreferrer" style="color:#087f73;font-size:12px;font-weight:700;text-decoration:none">View source-to-main sweep on TONviewer</a></div>`:""}
    ${partial||unknown?`<div style="margin-top:6px;color:#b42318;font-size:11px">Admin review required · destination payout not verified</div>`:""}
-   ${(x.error||x.bicycle_response?.error||x.bicycle_response?.message)?`<div style="margin-top:6px;color:#c0392b;font-size:11px;overflow-wrap:anywhere">Bicycle error: ${esc(x.error||x.bicycle_response?.error||x.bicycle_response?.message)}</div>`:""}
+   ${bicycleError?`<div style="margin-top:6px;color:#c0392b;font-size:11px;overflow-wrap:anywhere">Bicycle error: ${esc(bicycleError.slice(0,1000))}</div>`:""}
   </div>`;
  }).join("");
 }

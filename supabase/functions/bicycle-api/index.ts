@@ -1112,14 +1112,28 @@ if(action==="withdrawal"){
  // Read the user's source wallet and protect P2P-locked funds plus TON sweep gas.
  let {data:walletRows,error:walletRowsError}=await supabase.from("bicycle_deposit_addresses")
   .select("currency,address,jetton_wallet_address").eq("user_id",userId).in("currency",["TON","USDT"]);
- if(walletRowsError)throw walletRowsError;
+ if(walletRowsError){
+  const reason="Could not read registered withdrawal wallets: "+walletRowsError.message;
+  await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+  return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},502);
+ }
  let tonWallet=(walletRows||[]).find((x:any)=>String(x.currency||"").toUpperCase()==="TON")||null;
  let usdtWallet=(walletRows||[]).find((x:any)=>String(x.currency||"").toUpperCase()==="USDT")||null;
  if(!tonWallet?.address||!usdtWallet?.address||!normalizeTonAddress(String(usdtWallet?.jetton_wallet_address||""))){
-  await ensureBicycleDepositAddresses(userId);
+  try{
+   await ensureBicycleDepositAddresses(userId);
+  }catch(walletError){
+   const reason="Could not prepare registered withdrawal wallets: "+(walletError instanceof Error?walletError.message:String(walletError));
+   await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+   return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},502);
+  }
   const refreshed=await supabase.from("bicycle_deposit_addresses")
    .select("currency,address,jetton_wallet_address").eq("user_id",userId).in("currency",["TON","USDT"]);
-  if(refreshed.error)throw refreshed.error;
+  if(refreshed.error){
+   const reason="Could not reload registered withdrawal wallets: "+refreshed.error.message;
+   await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+   return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},502);
+  }
   walletRows=refreshed.data||[];
   tonWallet=walletRows.find((x:any)=>String(x.currency||"").toUpperCase()==="TON")||null;
   usdtWallet=walletRows.find((x:any)=>String(x.currency||"").toUpperCase()==="USDT")||null;

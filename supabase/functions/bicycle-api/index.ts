@@ -1124,10 +1124,6 @@ if(action==="withdrawal"){
  if(currency==="USDT"&&(!normalizeTonAddress(sourceJettonAddress)||normalizeTonAddress(sourceJettonAddress)===normalizeTonAddress(sourceAddress))){
   return json({error:"A verified USDT Jetton wallet is required for this account. The TON owner address cannot be used as the USDT sweep source."},409);
  }
- let processorReadiness:any;
- try{processorReadiness=await bicycleReadiness()}catch(error){return json({success:false,status:"processor_not_ready",error:error instanceof Error?error.message:String(error),no_transaction_submitted:true},503)}
-
-
  const sweepQueryId=queryId+":sweep";
  // Link the sweep ID on the withdrawal row immediately, before any external broadcast.
  const{data:withdrawal,error:insertError}=await supabase.from("bicycle_withdrawals").insert({
@@ -1150,6 +1146,17 @@ if(action==="withdrawal"){
    error:"Could not create the source-to-main sweep request: "+sweepInsertError.message},502);
  }
 
+
+ let processorReadiness:any;
+ try{
+  processorReadiness=await bicycleReadiness();
+ }catch(error){
+  const reason=error instanceof Error?error.message:String(error);
+  await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
+  await supabase.from("bicycle_sweep_requests").update({status:"failed",error:reason,bicycle_response:{stage:"processor_readiness",error:reason,no_transaction_submitted:true},updated_at:new Date().toISOString()}).eq("id",sweepRow.id);
+  console.error("[withdrawal] processor readiness failed",queryId,reason);
+  return json({success:false,accepted:false,submitted:false,status:"failed",query_id:queryId,sweep_query_id:sweepQueryId,error:reason,no_transaction_submitted:true},503);
+ }
 
  let sweepAttempted=false;
  try{
@@ -1229,13 +1236,15 @@ if(action==="withdrawal"){
   await supabase.from("bicycle_sweep_requests").update({
    status,error:recordedError,bicycle_response:sweepResponse||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()
   }).eq("id",sweepRow.id);
+  const failedSweepResponse=sweepResponse||(error as any)?.bicycleResponse||null;
   await supabase.from("bicycle_withdrawals").update({
    sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,status,error:recordedError,
+   bicycle_response:failedSweepResponse,
    updated_at:new Date().toISOString()
   }).eq("id",withdrawal.id);
   console.error("[withdrawal] source-to-main outcome",status,message,sweepResponse);
-  return json({success:false,status,query_id:queryId,
-   error:recordedError,admin_review_required:!definite,retry_blocked:true,processor_readiness:processorReadiness,
+  return json({success:false,accepted:false,submitted:false,status,query_id:queryId,sweep_query_id:sweepQueryId,
+   error:recordedError,bicycle_response:failedSweepResponse,admin_review_required:!definite,retry_blocked:true,processor_readiness:processorReadiness,
    message:definite?"The source-to-main sweep was rejected. No destination payout was submitted.":"Source sweep outcome is uncertain. No destination payout was submitted. Admin must reconcile the original query_id before any retry."},definite?502:202);
  }
 

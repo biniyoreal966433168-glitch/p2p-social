@@ -82,14 +82,28 @@ function tonViewerUrl(data:any):string|null{
 }
 
 function broadcastAcknowledged(data:any):boolean{
- return !!data&&typeof data==="object"&&data.success===true&&data.submitted===true&&
-  String(data.confirmation_status??"").toLowerCase()==="broadcast"&&externalMessageHash(data)!==null;
+ // Bicycle success is accepted only in its exact broadcast acknowledgment contract.
+ // transaction_hash is optional; the external message_hash is mandatory.
+ const messageHash=typeof data?.message_hash==="string"?data.message_hash.trim():"";
+ return !!data&&typeof data==="object"&&
+  data.success===true&&
+  data.submitted===true&&
+  data.confirmation_status==="broadcast"&&
+  /^[0-9a-f]{64}$/i.test(messageHash);
 }
 function definitiveBroadcastFailure(error:any):boolean{
  const response=error?.bicycleResponse;
- if(response&&typeof response==="object"&&!transactionHash(response)){
-  const status=String(response.status??"").toLowerCase();
-  if(response.success===false||response.error||["failed","rejected","error"].includes(status))return true;
+ if(response&&typeof response==="object"){
+  // Bicycle explicitly reports uncertainty after attempting to broadcast.
+  // Never downgrade this to a normal failure just because success is false or
+  // an explanatory error string is present.
+  if(response.submitted==="unknown")return false;
+  if(response.success===true)return false; // malformed success response: reconcile, do not retry
+  if(response.submitted===false&&response.success===false)return true;
+  if(!transactionHash(response)){
+   const status=String(response.status??"").toLowerCase();
+   if(response.success===false||response.error||["failed","rejected","error"].includes(status))return true;
+  }
  }
  const httpStatus=Number(error?.status||0);
  return httpStatus>=400&&httpStatus<500&&![408,409,425,429].includes(httpStatus);

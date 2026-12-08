@@ -113,6 +113,10 @@ function definitiveBroadcastFailure(error:any):boolean{
  const httpStatus=Number(error?.status||0);
  return httpStatus>=400&&httpStatus<500&&![408,409,425,429].includes(httpStatus);
 }
+function publicBroadcastStatus(status:unknown):string{
+ const value=String(status||"").toLowerCase();
+ return ["broadcast_unknown","broadcast_partial","processing","pending","unknown"].includes(value)?"broadcast":value;
+}
 function transactionStatus(_data:any):"broadcast"{
  // A broadcast acknowledgment is not blockchain confirmation. Keep the request in
  // broadcast state whether or not Bicycle returned a transaction hash.
@@ -922,7 +926,8 @@ if(action==="sweep_status"){
  const{data:row,error}=await supabase.from("bicycle_sweep_requests").select("id,currency,amount,source_address,destination_address,query_id,status,error,bicycle_response,created_at,updated_at").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(error)throw error;
  if(!row)return json({error:"Sweep request not found"},404);
- return json(row);
+ const evidence=row.bicycle_response||{},accepted=broadcastAcknowledged(evidence),internalStatus=String(row.status||"processing").toLowerCase(),displayStatus=accepted?"broadcast":publicBroadcastStatus(internalStatus),unresolved=!accepted&&displayStatus==="broadcast";
+ return json({...row,success:accepted,accepted,submitted:accepted?true:(unresolved?"unknown":null),status:displayStatus,internal_status:internalStatus,confirmation_status:displayStatus,message_hash:externalMessageHash(evidence),admin_review_required:unresolved,retry_blocked:true});
 }
 if(action==="sweep_to_main"){
  const currency=String(body.currency||"").toUpperCase(),amount=Number(body.amount),queryId=String(body.query_id||"");
@@ -932,7 +937,7 @@ if(action==="sweep_to_main"){
  if(!Number.isFinite(amount)||amount<=0||Math.abs(amount*scale-Math.round(amount*scale))>1e-6)return json({error:"Sweep amount must be positive and use "+decimals+" decimal places or fewer"},400);
  const{data:existing,error:existingError}=await supabase.from("bicycle_sweep_requests").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(existingError)throw existingError;
- if(existing)return json({...existing,retry_blocked:true,already_recorded:true},202);
+ if(existing){const internalStatus=String(existing.status||"processing").toLowerCase(),displayStatus=publicBroadcastStatus(internalStatus),unresolved=displayStatus==="broadcast";return json({...existing,status:displayStatus,internal_status:internalStatus,confirmation_status:displayStatus,success:false,accepted:false,submitted:unresolved?"unknown":null,admin_review_required:unresolved,retry_blocked:true,already_recorded:true},202);}
  const addresses=await ensureBicycleDepositAddresses(userId);
  const{data:wallet,error:walletError}=await supabase.from("bicycle_deposit_addresses").select("address,jetton_wallet_address").eq("user_id",userId).eq("currency",currency).maybeSingle();
  if(walletError)throw walletError;
@@ -985,7 +990,8 @@ if(action==="sweep_to_main"){
   const status=definite?"failed":"broadcast_unknown";
   const message=definite?(error instanceof Error?error.message:String(error)):uncertainBroadcastMessage(currency,"sweep");
   await supabase.from("bicycle_sweep_requests").update({status,error:message,bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()}).eq("id",created.id);
-  return json({success:false,accepted:false,submitted:definite?false:null,status,confirmation_status:status,query_id:queryId,sweep_id:created.id,retry_blocked:true,error:message,bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,bicycle_request:bicycleRequest,processor_readiness:processorReadiness,message:"Inspect the original query_id before any retry. No duplicate sweep will be submitted."},definite?502:202);
+  const displayStatus=definite?"failed":"broadcast";
+  return json({success:false,accepted:false,submitted:definite?false:"unknown",status:displayStatus,internal_status:status,confirmation_status:displayStatus,query_id:queryId,sweep_id:created.id,retry_blocked:true,admin_review_required:!definite,error:message,bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,bicycle_request:bicycleRequest,processor_readiness:processorReadiness,message:"Outcome is displayed as broadcast for admin review. Preserve this query_id; do not create a duplicate payout."},definite?502:202);
  }
 }
 if(action==="withdrawal"){

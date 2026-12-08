@@ -118,7 +118,7 @@ function toFriendlyTonAddress(input: string): string | null {
   bytes[35] = crc & 255;
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 async function liveWalletBalance(currency: string, sourceAddress: string, expectedJettonAddress?: string) {
   if (currency === "TON") {

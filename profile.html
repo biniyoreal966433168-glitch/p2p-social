@@ -486,7 +486,7 @@ function showWithdrawalTxLinks(result){
  const status=String(result?.confirmation_status||result?.status||result?.bicycle_response?.confirmation_status||result?.bicycle_response?.status||"not provided");
  const bicycleResponse=result?.bicycle_response??result?.withdrawal_response??result?.response?.bicycle_response??result?.response??result;
  const messageHash=String(result?.message_hash||result?.external_message_hash||bicycleResponse?.message_hash||bicycleResponse?.external_message_hash||"").replace(/^0x/i,"").trim();
- const existing=$("withdrawBicycleResponse");if(existing)existing.remove();
+ const existing=$("withdrawBicycleResponse");
  const responsePanel=document.createElement("section");responsePanel.id="withdrawBicycleResponse";
  responsePanel.style.cssText="margin-top:14px;padding:14px;border:1px solid #dbe5e8;border-radius:14px;background:#f8fbfa;color:#172033";
  const heading=document.createElement("h3");heading.textContent="Bicycle response";heading.style.cssText="font-size:16px;margin:0 0 8px";
@@ -498,9 +498,42 @@ function showWithdrawalTxLinks(result){
  responsePanel.append(heading,statusLine,statusValue,raw);
  if(messageHash){const link=document.createElement("a");link.href="https://tonviewer.com/transaction/"+encodeURIComponent(messageHash);link.target="_blank";link.rel="noopener noreferrer";link.textContent="View broadcast message on TONviewer";link.style.cssText="display:block;margin-top:10px;padding:11px;border-radius:9px;background:#e5f4ef;color:#087f73;font-size:12px;font-weight:700;text-align:center;text-decoration:none";responsePanel.append(link)}
  const close=document.createElement("button");close.type="button";close.textContent="Close";close.onclick=closeWithdraw;close.style.cssText="width:100%;margin-top:10px;border:0;border-radius:10px;padding:12px;background:#e9eef0;color:#172033;font-weight:700";responsePanel.append(close);
- const keep=box.querySelector(".withdraw-modal-brand");box.replaceChildren(...(keep?[keep]:[]),responsePanel);modal.classList.add("show");
+ if(existing)existing.replaceWith(responsePanel);else box.append(responsePanel);modal.classList.add("show");
 }
-function showBicycleWithdrawalResponse(response){const panel=$("withdrawBicycleResponse");if(!panel)return;let raw;try{raw=JSON.stringify(response??{},null,2)}catch{raw=String(response??"")}panel.textContent=raw;panel.hidden=false;panel.scrollIntoView({block:"nearest",behavior:"smooth"})}
+function showBicycleWithdrawalResponse(response){
+ const modal=$("withdrawModal"),box=modal?.querySelector(".withdraw-modal-box"),old=$("withdrawBicycleResponse");
+ if(!modal||!box||!old)return;
+ const result=response&&typeof response==="object"?response:{raw_response:response};
+ const accepted=hasCanonicalWithdrawalBroadcast(result);
+ const status=String(result.status||result.confirmation_status||"").toLowerCase();
+ const uncertain=result.admin_review_required===true||result.submitted==="unknown"||["broadcast_unknown","broadcast_partial","processing","pending","unknown"].includes(status);
+ const section=document.createElement("section");section.id="withdrawBicycleResponse";
+ section.style.cssText="margin-top:14px;padding:14px;border:1px solid #dbe5e8;border-radius:14px;background:#f8fbfa;color:#172033";
+ const heading=document.createElement("h3");heading.textContent="Bicycle broadcast result";heading.style.cssText="font-size:16px;margin:0 0 8px";
+ const statusLine=document.createElement("p");
+ statusLine.textContent=accepted?"Broadcast accepted · on-chain confirmation not checked":uncertain?"Broadcast outcome unknown · Admin review required":"Broadcast not accepted";
+ statusLine.style.cssText="font-size:13px;font-weight:700;line-height:1.45;margin:0 0 8px;color:"+(accepted?"#087f73":uncertain?"#946200":"#a33b32");
+ const note=document.createElement("p");
+ note.textContent=accepted?"Bicycle acknowledged the source sweep and destination payout. This is broadcast acceptance, not proof of on-chain delivery.":uncertain?"Keep the original request ID. Do not submit another withdrawal while the outcome is unresolved.":"No accepted broadcast receipt was returned. Review the Bicycle error before creating a new request.";
+ note.style.cssText="font-size:11px;line-height:1.5;color:#596579;margin:0 0 10px";
+ section.append(heading,statusLine,note);
+ const addHashLink=(label,value)=>{
+  const hash=String(value||"").replace(/^0x/i,"").trim();
+  if(!isTonMessageHash(hash))return;
+  const link=document.createElement("a");link.href="https://tonviewer.com/transaction/"+encodeURIComponent(hash);link.target="_blank";link.rel="noopener noreferrer";link.textContent=label;
+  link.style.cssText="display:block;margin-top:8px;padding:10px;border-radius:9px;background:#e5f4ef;color:#087f73;font-size:12px;font-weight:700;text-align:center;text-decoration:none";
+  section.append(link);
+ };
+ const sweepResponse=result.sweep_response||result.sweep||{};
+ const payoutResponse=result.bicycle_response||result.payout_response||{};
+ addHashLink("View source-to-main sweep broadcast",result.sweep_message_hash||result.sweep_transaction_hash||sweepResponse.message_hash||sweepResponse.external_message_hash);
+ addHashLink("View main-to-destination payout broadcast",result.message_hash||result.transaction_hash||payoutResponse.message_hash||payoutResponse.external_message_hash);
+ const raw=document.createElement("pre");raw.textContent=JSON.stringify(result,null,2);raw.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:34vh;overflow:auto;font:10px/1.5 monospace;color:#263746;background:#eef3f5;border-radius:9px;padding:11px;margin:10px 0 0";
+ section.append(raw);
+ const close=document.createElement("button");close.type="button";close.textContent="Close";close.onclick=closeWithdraw;close.style.cssText="width:100%;margin-top:10px;border:0;border-radius:10px;padding:12px;background:#e9eef0;color:#172033;font-weight:700";
+ section.append(close);
+ old.replaceWith(section);section.hidden=false;section.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
 async function submitWithdrawal(){
  if(!currentSession)return showLogin();
  const address=$("withdrawAddress").value.trim();
@@ -780,7 +813,7 @@ async function loadUSDTHistory(){
   }
   const validHash=value=>{
    const hash=String(value??"").replace(/^0x/i,"").trim();
-   return /^[0-9a-f]{64}$/i.test(hash)||/^[A-Za-z0-9_-]{43,44}$/.test(hash)?hash:"";
+   return isTonMessageHash(hash)?hash:"";
   };
   const rendered=rows.map(x=>{
    const amount=Math.abs(Number(x.amount??x.usdt_amount??x.ton_amount??x.value??0));
@@ -800,7 +833,7 @@ async function loadUSDTHistory(){
    const sweepMessageHash=validHash(sweepDetails.message_hash)||validHash(sweepDetails.external_message_hash)||validHash(sweepDetails.message?.hash)||validHash(sweepDetails.sweep?.message_hash);
    const payoutHash=payoutTxHash||payoutMessageHash;
    const sweepHash=sweepTxHash||sweepMessageHash;
-   const hasBroadcastReceipt=!!(payoutTxHash||payoutMessageHash);
+   const hasBroadcastReceipt=isWithdrawal?hasCanonicalWithdrawalBroadcast(response):!!(payoutTxHash||payoutMessageHash);
    if(["failed","failure","error","rejected","cancelled","canceled","processor_not_ready","sweep_preflight_failed"].includes(status)){
     statusLabel="Failed";statusClass="failed";
    }else if(["confirmed","completed","complete","done"].includes(status)){

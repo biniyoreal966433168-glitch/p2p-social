@@ -27,7 +27,7 @@ const corsHeaders={
  }
  const BICYCLE_API_TOKEN=Deno.env.get("BICYCLE_API_TOKEN")||"";
 
- async function bicycleFetch(path:string,method="GET",body?:unknown){
+ async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=30000){
  const endpoint=String(path||"").trim().replace(/^\/+/,"");
  const requestUrl=new URL(endpoint,BICYCLE_API_URL+"/").toString();
  const response=await fetch(requestUrl,{
@@ -36,7 +36,8 @@ const corsHeaders={
  Authorization:`Bearer ${BICYCLE_API_TOKEN}`,
  "Content-Type":"application/json"
  },
- body:body===undefined?undefined:JSON.stringify(body)
+ body:body===undefined?undefined:JSON.stringify(body),
+ signal:AbortSignal.timeout(timeoutMs)
  });
 
  const text=await response.text();

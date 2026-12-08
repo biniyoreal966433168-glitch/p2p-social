@@ -943,7 +943,7 @@ Deno.serve(async (req: Request) => {
           success: true, accepted: true, submitted: true, status: "success", broadcast_status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, confirmation: "not_checked",
           query_id: queryId, withdrawal_id: created.id, sender_address: senderAddress,
           destination, currency, amount: requestedAmount, platform_fee: 0, fixed_fee_ton: 0,
-          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash, bicycle_response: payoutEvidence,
+          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash, bicycle_response: payoutResponse, bicycle_request: payoutRequest,
           processor_readiness: processorReadiness,
           message: txHash ? "Bicycle acknowledged the broadcast. No external confirmation was awaited or tracked." : "Bicycle acknowledged the broadcast; transaction_hash is missing. This is valid because message_hash exists. No external confirmation was awaited or tracked.",
         }, 202);
@@ -976,7 +976,7 @@ Deno.serve(async (req: Request) => {
         return reply({
           success: false, accepted: false, submitted: uncertain ? null : false,
           status: finalStatus, confirmation_status: finalStatus, query_id: queryId,
-          withdrawal_id: created.id, message_hash: messageHash, bicycle_response: response || null,
+          withdrawal_id: created.id, message_hash: messageHash, bicycle_response: response?.response_body ?? payoutResponse ?? response ?? null, bicycle_request: response?.request_body ?? payoutRequest, bicycle_transport: response?.response_body !== undefined ? { endpoint: response.endpoint || null, http_status: response.http_status ?? null, transport_error: response.transport_error || null } : null,
           admin_review_required: uncertain, error: recordedError,
           message: uncertain
             ? "Payout outcome is uncertain. Do not submit another request; reconcile this original query_id."
@@ -1183,7 +1183,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ...updated, success: true, accepted: true, submitted: true, status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, query_id: queryId,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
           jetton_wallet_address: currency === "USDT" ? (usdtSweepPreview?.jetton_wallet_address || sourceJettonAddress) : null,
-          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash, live_balance: liveBalance,
+          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash, bicycle_response: bicycle, bicycle_request: bicycleRequest, live_balance: liveBalance,
           locked_balance: lockedBalance, admin_locked_balance: adminLockedBalance, available_balance: availableBalance, ton_fee_balance: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_balance || 0) / 1_000_000_000 : null, ton_fee_reserve: usdtSweepPreview ? Number(usdtSweepPreview.ton_fee_reserve || 0) / 1_000_000_000 : null,
           processor_readiness: processorReadiness, confirmation: "not_checked", retry_blocked: true }, 202);
       } catch (error) {
@@ -1203,7 +1203,7 @@ Deno.serve(async (req: Request) => {
         return reply({ success: false, accepted: false, submitted: status === "failed" ? false : null,
           status, internal_status: status, confirmation_status: status, query_id: queryId, retry_blocked: true,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
-          message_hash: response?.message_hash || null, bicycle_response: response || null, error: recordedError,
+          message_hash: response?.message_hash || bicycle?.message_hash || null, bicycle_response: response?.response_body ?? bicycle ?? response ?? null, bicycle_request: response?.request_body ?? bicycleRequest, bicycle_transport: response?.response_body !== undefined ? { endpoint: response.endpoint || null, http_status: response.http_status ?? null, transport_error: response.transport_error || null } : null, error: recordedError,
           admin_review_required: status === "broadcast_unknown",
           message: "Inspect the original query_id before any retry. No duplicate sweep will be submitted." }, status === "failed" ? 502 : 202);
       }

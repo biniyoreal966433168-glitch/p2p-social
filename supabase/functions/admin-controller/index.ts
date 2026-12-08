@@ -100,6 +100,26 @@ function normalizeTonAddress(input: string): string | null {
     return workchain + ":" + hash;
   } catch { return null; }
 }
+function toFriendlyTonAddress(input: string): string | null {
+  const normalized = normalizeTonAddress(input);
+  if (!normalized) return null;
+  const [workchainText, hashText] = normalized.split(":");
+  const workchain = Number(workchainText);
+  const bytes = new Uint8Array(36);
+  bytes[0] = 0x11; // bounceable mainnet address
+  bytes[1] = workchain & 0xff;
+  for (let i = 0; i < 32; i++) bytes[i + 2] = parseInt(hashText.slice(i * 2, i * 2 + 2), 16);
+  let crc = 0;
+  for (let i = 0; i < 34; i++) {
+    crc ^= bytes[i] << 8;
+    for (let bit = 0; bit < 8; bit++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  bytes[34] = (crc >> 8) & 255;
+  bytes[35] = crc & 255;
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+}
 async function liveWalletBalance(currency: string, sourceAddress: string, expectedJettonAddress?: string) {
   if (currency === "TON") {
     const response = await fetch("https://toncenter.com/api/v2/getAddressBalance?address=" + encodeURIComponent(sourceAddress), { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
@@ -1085,7 +1105,19 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+      // Keep the canonical raw 0:<hex> Jetton wallet in the database for
+      // ownership matching and idempotency, but send Bicycle a valid friendly
+      // TON address. The Go TON address parser rejects raw 0:<hex> as base64.
       const bicycleSourceAddress = currency === "USDT" ? sourceJettonAddress : sourceAddress;
+      const bicycleRequestSourceAddress = currency === "USDT"
+        ? toFriendlyTonAddress(sourceJettonAddress)
+        : sourceAddress;
+      if (!bicycleRequestSourceAddress) return reply({
+        success: false, status: "sweep_preflight_failed",
+        error: "Could not encode the registered source wallet as a valid TON friendly address. No sweep was submitted.",
+        source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
+        no_transaction_submitted: true,
+      }, 409);
       const { data: unresolvedPrior, error: unresolvedPriorError } = await admin.from("bicycle_sweep_requests")
         .select("*").eq("currency", currency).eq("amount", amount).eq("source_address", bicycleSourceAddress)
         .in("status", ["broadcast_unknown", "processing"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -1113,7 +1145,7 @@ Deno.serve(async (req: Request) => {
         const sweepPath = currency === "USDT" ? "/v1/admin/usdt-sweep-to-main" : "/v1/admin/sweep-to-main";
         bicycleAttempted = true;
         bicycle = await bicycleFetch(sweepPath, {
-          source_address: bicycleSourceAddress, currency, amount: bicycleAmount,
+          source_address: bicycleRequestSourceAddress, currency, amount: bicycleAmount,
         }, 0);
         const txHashValue = String(bicycle?.transaction_hash || bicycle?.tx_hash || bicycle?.hash || "").replace(/^0x/i, "").trim();
         const txHash = /^[0-9a-f]{64}$/i.test(txHashValue) ? txHashValue.toLowerCase() : null;

@@ -572,10 +572,26 @@ async function submitWithdrawal(){
    const message=String(error?.message||error||"Withdrawal failed.");
    const lower=message.toLowerCase();
    const httpStatus=Number(error?.status||0);
-   const outcomeUncertainByError=error?.name==="AbortError"||httpStatus>=500||/\b(429|502|503|504)\b|timeout|timed out|too many requests|rate.?limit|system busy|temporarily unavailable|overloaded|capacity/.test(lower)||error?.name==="TypeError"||/failed to fetch|networkerror|network request failed|connection refused|dns|unreachable|bicycle is offline/.test(lower);
+   const apiResponse=error?.response&&typeof error.response==="object"?error.response:{};
+   const explicitlyNotSubmitted=apiResponse.submitted===false||apiResponse.no_transaction_submitted===true||
+     (apiResponse.accepted===false&&String(apiResponse.status||"").toLowerCase()==="failed");
+   const outcomeUncertainByError=!explicitlyNotSubmitted&&(
+     error?.name==="AbortError"||httpStatus>=500||/\b(429|502|503|504)\b|timeout|timed out|too many requests|rate.?limit|system busy|temporarily unavailable|overloaded|capacity/.test(lower)||
+     error?.name==="TypeError"||/failed to fetch|networkerror|network request failed|connection refused|dns|unreachable|bicycle is offline/.test(lower));
    outcomeUncertain=outcomeUncertainByError;
+   if(explicitlyNotSubmitted){
+     delete button.dataset.withdrawalRequestKey;
+     delete button.dataset.withdrawalQueryId;
+   }
    const userMessage=outcomeUncertain?"The broadcast response could not be verified. The original request ID is retained. Do not submit another withdrawal. Admin must inspect this request in Withdrawal status.":message;
-   showWithdrawalTxLinks({status:outcomeUncertain?"broadcast_unknown":"failed",destination_address:address,currency,query_id:queryId,error:userMessage,admin_review_required:outcomeUncertain});
+   showWithdrawalTxLinks({
+     ...apiResponse,
+     response:apiResponse,
+     bicycle_response:apiResponse.bicycle_response||apiResponse.withdrawal_response||apiResponse,
+     status:outcomeUncertain?"broadcast_unknown":"failed",
+     destination_address:address,currency,query_id:queryId,error:userMessage,
+     admin_review_required:outcomeUncertain
+   });
   }finally{
   button.disabled=outcomeUncertain;
   button.textContent=outcomeUncertain?"Outcome pending":"Withdraw";

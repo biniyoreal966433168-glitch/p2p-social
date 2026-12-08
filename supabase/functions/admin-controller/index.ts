@@ -377,7 +377,7 @@ Deno.serve(async (req: Request) => {
 
       const task = (async () => {
         try {
-          const bicycleAmount = requestedAmount.toFixed(decimals).replace(/\\.?0+$/, "");
+          const bicycleAmount = requestedAmount.toFixed(decimals).replace(/\.?0+$/, "");
           const directEndpoint = currency === "TON" ? "/v1/withdrawal/direct-ton" : "/v1/withdrawal/direct-usdt";
           const payout = await bicycleFetch(directEndpoint, {
             query_id: queryId, currency, amount: bicycleAmount, destination,
@@ -515,7 +515,7 @@ Deno.serve(async (req: Request) => {
       const task = (async () => {
         try {
           const amountDecimals = currency === "TON" ? 9 : 6;
-          const bicycleAmount = amount.toFixed(amountDecimals).replace(/\\.?0+$/, "");
+          const bicycleAmount = amount.toFixed(amountDecimals).replace(/\.?0+$/, "");
           const bicycle = await bicycleFetch("/v1/admin/sweep-to-main", {
             source_address: sourceAddress, currency, amount: bicycleAmount,
           }, 30000);

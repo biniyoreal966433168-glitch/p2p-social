@@ -974,8 +974,8 @@ Deno.serve(async (req: Request) => {
         }
         console.error("[admin_main_wallet_withdraw] synchronous result", queryId, finalStatus, recordedError);
         return reply({
-          success: false, accepted: false, submitted: uncertain ? null : false,
-          status: finalStatus, confirmation_status: finalStatus, query_id: queryId,
+          success: false, accepted: false, submitted: uncertain ? "unknown" : false,
+          status: uncertain?"broadcast":finalStatus, internal_status:finalStatus, confirmation_status: uncertain?"broadcast":finalStatus, query_id: queryId,
           withdrawal_id: created.id, message_hash: messageHash, bicycle_response: response?.response_body ?? payoutResponse ?? response ?? null, bicycle_request: response?.request_body ?? payoutRequest, bicycle_transport: response?.response_body !== undefined ? { endpoint: response.endpoint || null, http_status: response.http_status ?? null, transport_error: response.transport_error || null } : null,
           admin_review_required: uncertain, error: recordedError,
           message: uncertain
@@ -1010,10 +1010,10 @@ Deno.serve(async (req: Request) => {
         const priorAccepted = priorResponse.success === true && priorResponse.submitted === true &&
           priorResponse.confirmation_status === "broadcast" && isTonMessageHash(priorMessageHash);
         const priorDisplayStatus = priorAccepted ? "broadcast" :
-          (priorStatus === "broadcast" ? "broadcast_unknown" : priorStatus);
-        return reply({ ...prior, status: priorDisplayStatus, internal_status: priorDisplayStatus,
-          success: priorAccepted, accepted: priorAccepted, submitted: priorAccepted,
-          confirmation_status: priorAccepted ? "broadcast" : priorDisplayStatus,
+          (["broadcast_unknown","broadcast_partial","processing","pending","broadcast"].includes(priorStatus) ? "broadcast" : priorStatus);
+        return reply({ ...prior, status: priorDisplayStatus, internal_status: priorStatus,
+          success: priorAccepted, accepted: priorAccepted, submitted: priorAccepted ? true : (priorDisplayStatus==="broadcast" ? "unknown" : null),
+          confirmation_status: priorDisplayStatus,
           message_hash: priorMessageHash || null, already_recorded: true, retry_blocked: true,
           message: "Original sweep request returned. No second sweep was submitted." }, 202);
       }
@@ -1124,7 +1124,7 @@ Deno.serve(async (req: Request) => {
         .in("status", ["broadcast_unknown", "processing"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (unresolvedPriorError) return reply({ error: "Could not check unresolved sweep requests." }, 500);
       if (unresolvedPrior) return reply({ ...unresolvedPrior, already_recorded: true, retry_blocked: true,
-        status: String(unresolvedPrior.status || "broadcast_unknown").toLowerCase(), internal_status: unresolvedPrior.status, success: false, message: "The original sweep has no accepted broadcast receipt. It remains blocked; inspect its query_id before any new sweep." }, 202);
+        status: "broadcast", internal_status: String(unresolvedPrior.status || "broadcast_unknown").toLowerCase(), confirmation_status: "broadcast", submitted: "unknown", success: false, admin_review_required: true, message: "The original sweep outcome is displayed as broadcast for admin review. Inspect its query_id before any new sweep." }, 202);
       const { data: created, error: insertError } = await admin.from("bicycle_sweep_requests").insert({
         user_id: userId, requested_by: authData.user.id, request_origin: "admin", currency, amount,
         source_address: bicycleSourceAddress,
@@ -1200,8 +1200,8 @@ Deno.serve(async (req: Request) => {
         await admin.from("bicycle_sweep_requests").update({
           status, error: recordedError, bicycle_response: response || bicycle || null, updated_at: new Date().toISOString(),
         }).eq("id", created.id);
-        return reply({ success: false, accepted: false, submitted: status === "failed" ? false : null,
-          status, internal_status: status, confirmation_status: status, query_id: queryId, retry_blocked: true,
+        return reply({ success: false, accepted: false, submitted: status === "failed" ? false : "unknown",
+          status: status === "failed" ? "failed" : "broadcast", internal_status: status, confirmation_status: status === "failed" ? "failed" : "broadcast", query_id: queryId, retry_blocked: true,
           source_owner_address: sourceAddress, source_jetton_wallet: sourceJettonAddress || null,
           message_hash: response?.message_hash || bicycle?.message_hash || null, bicycle_response: response?.response_body ?? bicycle ?? response ?? null, bicycle_request: response?.request_body ?? bicycleRequest, bicycle_transport: response?.response_body !== undefined ? { endpoint: response.endpoint || null, http_status: response.http_status ?? null, transport_error: response.transport_error || null } : null, error: recordedError,
           admin_review_required: status === "broadcast_unknown",

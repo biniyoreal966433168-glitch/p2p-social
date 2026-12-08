@@ -1348,12 +1348,28 @@ if(action==="withdrawal"){
   message:"Bicycle acknowledged the source sweep and final destination payout for broadcast. No on-chain confirmation wait was performed."});
  }catch(error){
   const message=error instanceof Error?error.message:String(error);
-  const status=sweepAttempted?"broadcast_unknown":"failed";
-  const recordedError=sweepAttempted?"Withdrawal broadcast response could not be verified: "+message:message;
-  await supabase.from("bicycle_withdrawals").update({status,error:recordedError,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
-  await supabase.from("bicycle_sweep_requests").update({status:sweepAttempted?"broadcast_unknown":"failed",error:recordedError,updated_at:new Date().toISOString()}).eq("id",sweepRow.id);
+  const payoutAccepted=broadcastAcknowledged(payoutResponse);
+  const status=payoutAccepted?"success":sweepAttempted?"broadcast_unknown":"failed";
+  const recordedError=payoutAccepted?null:(sweepAttempted?"Withdrawal broadcast response could not be verified: "+message:message);
+  await supabase.from("bicycle_withdrawals").update({
+   status,error:recordedError,sweep_query_id:sweepQueryId,sweep_tx_hash:sweepHash,
+   final_tx_hash:transactionHash(payoutResponse),message_hash:externalMessageHash(payoutResponse),
+   bicycle_response:payoutEvidence||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()
+  }).eq("id",withdrawal.id);
+  // Do not downgrade a source sweep whose broadcast was already acknowledged.
+  if(!sweepResponse||!broadcastAcknowledged(sweepResponse)){
+   await supabase.from("bicycle_sweep_requests").update({
+    status:sweepAttempted?"broadcast_unknown":"failed",error:recordedError||message,
+    bicycle_response:sweepEvidence||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()
+   }).eq("id",sweepRow.id).eq("status","processing");
+  }
   console.error("[withdrawal] synchronous dispatch error",status,message);
-  return json({success:false,accepted:false,submitted:sweepAttempted?null:false,status,confirmation_status:status,admin_review_required:sweepAttempted,query_id:queryId,sweep_query_id:sweepQueryId,error:recordedError,message:"Inspect the original request. No duplicate payout or sweep will be submitted."},sweepAttempted?202:502);
+  return json({success:payoutAccepted,accepted:payoutAccepted,submitted:payoutAccepted?true:sweepAttempted?null:false,
+   status,confirmation_status:payoutAccepted?"broadcast":status,admin_review_required:!payoutAccepted&&sweepAttempted,
+   query_id:queryId,sweep_query_id:sweepQueryId,sweep_status:sweepResponse&&broadcastAcknowledged(sweepResponse)?"broadcast":status,
+   sweep_message_hash:sweepMessageHash,sweep_response:sweepEvidence,bicycle_response:payoutEvidence||(error as any)?.bicycleResponse||null,
+   message_hash:externalMessageHash(payoutResponse),error:recordedError,
+   message:payoutAccepted?"Bicycle acknowledged the destination payout broadcast; its response is included for reconciliation.":"Inspect the original request. No duplicate payout or sweep will be submitted."},payoutAccepted||sweepAttempted?202:502);
  }
 
 }

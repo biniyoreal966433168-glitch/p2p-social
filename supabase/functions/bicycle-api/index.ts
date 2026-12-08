@@ -30,24 +30,23 @@ const corsHeaders={
  async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=25000){
  const endpoint=String(path||"").trim().replace(/^\/+/, "");
  const requestUrl=new URL(endpoint,BICYCLE_API_URL+"/").toString();
+ const requestEvidence={method,endpoint:requestUrl,request_body:body??null};
  let response:Response;
  try{
   const signal=timeoutMs>0?AbortSignal.timeout(timeoutMs):undefined;
-  response=await fetch(requestUrl,{method,headers:{Authorization:`Bearer ${BICYCLE_API_TOKEN}`,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),...(signal?{signal}:{})});
+  response=await fetch(requestUrl,{method,headers:{Authorization:`Bearer ${BICYCLE_API_TOKEN}`,"Content-Type":"application/json",Accept:"application/json"},body:body===undefined?undefined:JSON.stringify(body),...(signal?{signal}:{})});
  }catch(cause){
-  const reason=cause instanceof Error?cause.message:String(cause);
-  const timedOut=timeoutMs>0&&((cause as any)?.name==="TimeoutError"||(cause as any)?.name==="AbortError");
+  const reason=cause instanceof Error?cause.message:String(cause),timedOut=timeoutMs>0&&((cause as any)?.name==="TimeoutError"||(cause as any)?.name==="AbortError");
   const error=new Error(timedOut?`Bicycle request timed out after ${timeoutMs} ms: ${requestUrl}`:`Bicycle request failed at ${requestUrl}: ${reason}`);
-  (error as any).endpoint=requestUrl;
-  (error as any).timeout=timedOut;
-  throw error;
+  (error as any).endpoint=requestUrl;(error as any).timeout=timedOut;(error as any).bicycleResponse={...requestEvidence,http_status:null,response_body:null,raw_response:null,transport_error:reason,outcome:"unknown"};throw error;
  }
- const text=await response.text();let data:any;try{data=JSON.parse(text)}catch{data=text}
+ const raw=await response.text();let data:any;try{data=raw?JSON.parse(raw):{}}catch{data={raw_response:raw}};
  if(!response.ok){
-  const raw=typeof data==="string"?data:String(data?.message||data?.error||`Bicycle HTTP ${response.status}`);
-  const cloudflareCode=(raw.match(/Error code\s*(\d{3})/i)||raw.match(/\b(502|520|521|522|523|524|1033|1016)\b/i)||[])[1];
-  const message=cloudflareCode?`Cloudflare ${cloudflareCode} from Bicycle origin at ${requestUrl}`:raw.slice(0,1000);
-  const error=new Error(message);(error as any).status=response.status;(error as any).endpoint=requestUrl;throw error;
+  const rawMessage=typeof data==="string"?data:String(data?.message||data?.error||data?.detail||`Bicycle HTTP ${response.status}`);
+  const cloudflareCode=(rawMessage.match(/Error code\s*(\d{3})/i)||rawMessage.match(/\b(502|520|521|522|523|524|1033|1016)\b/i)||[])[1];
+  const message=cloudflareCode?`Cloudflare ${cloudflareCode} from Bicycle origin at ${requestUrl}`:rawMessage.slice(0,1000);
+  const error=new Error(message);(error as any).status=response.status;(error as any).endpoint=requestUrl;
+  (error as any).bicycleResponse={...requestEvidence,http_status:response.status,response_body:data,raw_response:raw.slice(0,12000),response_headers:Object.fromEntries(response.headers.entries())};throw error;
  }
  return data;
 }
@@ -61,6 +60,12 @@ async function bicycleReadiness(){
  return {ready:true,checks,scope:"API and runtime reachability only; processor-specific readiness requires a dedicated Bicycle readiness endpoint"};
 }
 
+function isTonMessageHash(value:unknown):boolean{
+ const hash=String(value??"").replace(/^0x/i,"").trim();
+ if(/^[0-9a-f]{64}$/i.test(hash))return true;
+ if(!/^[A-Za-z0-9+/_-]{43,44}={0,2}$/.test(hash))return false;
+ try{const base64=hash.replace(/-/g,"+").replace(/_/g,"/").replace(/=+$/,"");return atob(base64+"=".repeat((4-base64.length%4)%4)).length===32;}catch{return false;}
+}
 function transactionHash(data:any):string|null{
  const candidates=[data?.transaction_hash,data?.tx_hash,data?.hash,data?.transaction?.hash,data?.transaction?.transaction_hash,data?.result?.transaction_hash,data?.result?.tx_hash,data?.bicycle_response?.transaction_hash];
  for(const candidate of candidates){
@@ -73,7 +78,7 @@ function transactionHash(data:any):string|null{
 }
 function externalMessageHash(data:any):string|null{
  const candidates=[data?.message_hash,data?.external_message_hash,data?.message?.hash,data?.external_message?.hash,data?.result?.message_hash,data?.result?.external_message_hash,data?.result?.message?.hash];
- for(const candidate of candidates){const value=String(candidate??"").replace(/^0x/i,"").trim();if(/^[0-9a-f]{64}$/i.test(value))return value.toLowerCase();if(/^[A-Za-z0-9_-]{43,44}$/.test(value))return value.replace(/=+$/,"");}
+ for(const candidate of candidates){const value=String(candidate??"").replace(/^0x/i,"").trim();if(isTonMessageHash(value))return /^[0-9a-f]{64}$/i.test(value)?value.toLowerCase():value;}
  return null;
 }
 function tonViewerUrl(data:any):string|null{
@@ -89,7 +94,7 @@ function broadcastAcknowledged(data:any):boolean{
   data.success===true&&
   data.submitted===true&&
   data.confirmation_status==="broadcast"&&
-  /^[0-9a-f]{64}$/i.test(messageHash);
+  isTonMessageHash(messageHash);
 }
 function definitiveBroadcastFailure(error:any):boolean{
  const response=error?.bicycleResponse;
@@ -872,7 +877,7 @@ if(action==="sync_balance"){
  const savedStatus=String(row.status||"").toLowerCase();
  const savedResponse=row.bicycle_response||{};
  const returnedMessageHash=String(savedResponse.message_hash||"").replace(/^0x/i,"").trim();
- const messageHash=/^[0-9a-f]{64}$/i.test(returnedMessageHash)?returnedMessageHash.toLowerCase():null;
+ const messageHash=isTonMessageHash(returnedMessageHash)?returnedMessageHash:null;
  const canonicalAccepted=savedResponse.success===true&&savedResponse.submitted===true&&
   savedResponse.confirmation_status==="broadcast"&&!!messageHash;
  const displayStatus=canonicalAccepted?"success":(savedStatus==="success"||savedStatus==="broadcast"?"broadcast_unknown":savedStatus);

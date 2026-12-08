@@ -941,7 +941,7 @@ if(action==="transfer"){
   const definite=definitiveBroadcastFailure(error),message=error instanceof Error?error.message:String(error);
   const status=definite?"failed":"broadcast_unknown";
   const recordedError=definite?message:uncertainBroadcastMessage(currency,"internal transfer");
-  const{error:updateError}=await supabase.from("bicycle_withdrawals").update({status,error:recordedError,message_hash:externalMessageHash(bicycle||(error as any)?.bicycleResponse),bicycle_response:bicycle||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()}).eq("id",transfer.id);
+  const{error:updateError}=await supabase.from("bicycle_withdrawals").update({status,error:recordedError,message_hash:externalMessageHash(bicycle||(error as any)?.bicycleResponse),bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()}).eq("id",transfer.id);
   if(updateError)console.error("[transfer] could not persist dispatch result",queryId,updateError);
   console.error("[transfer] synchronous broadcast result",queryId,status,message);
   return json({success:false,accepted:false,status,broadcast_only:true,confirmation:"not_checked",query_id:queryId,withdrawal_id:transfer.id,retry_blocked:true,error:recordedError,bicycle_response:bicycle||(error as any)?.bicycleResponse||null,message:definite?"Bicycle rejected the transfer before broadcast acceptance.":"The broadcast outcome is uncertain. Keep the original query_id blocked and inspect that same request before any retry."},definite?502:202);
@@ -997,12 +997,14 @@ if(action==="sweep_to_main"){
  const{data:created,error:insertError}=await supabase.from("bicycle_sweep_requests").insert({user_id:userId,requested_by:userId,currency,amount,source_address:currency==="USDT"?sourceJettonAddress:sourceAddress,destination_address:"BICYCLE_MAIN_WALLET",query_id:queryId,status:"processing"}).select().single();
  if(insertError){if(insertError.code==="23505"){const{data:duplicate}=await supabase.from("bicycle_sweep_requests").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();if(duplicate)return json({...duplicate,retry_blocked:true},202);}throw insertError;}
  let bicycle:any=null;
+ let bicycleRequest:any=null;
+ let bicycleEvidence:any=null;
  try{
   const bicycleAmount=amount.toFixed(decimals).replace(/\\.?0+$/,"");
   const path=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
-  const bicycleRequest={source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:bicycleAmount};
+  bicycleRequest={query_id:queryId,source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:bicycleAmount};
   bicycle=await bicycleFetch(path,"POST",bicycleRequest);
-  const bicycleEvidence={...bicycle,bicycle_request:bicycleRequest};
+  bicycleEvidence={...bicycle,bicycle_request:bicycleRequest};
   if(!broadcastAcknowledged(bicycle))throw Object.assign(new Error(String(bicycle?.error||bicycle?.message||"Bicycle did not return explicit broadcast acceptance.")),{bicycleResponse:bicycle,definitive:true});
   const txHash=transactionHash(bicycle);
   const{error:updateError}=await supabase.from("bicycle_sweep_requests").update({status:"broadcast",bicycle_response:bicycleEvidence,error:null,destination_address:String(bicycle?.destination_address||bicycle?.destination||"BICYCLE_MAIN_WALLET"),updated_at:new Date().toISOString()}).eq("id",created.id);
@@ -1014,7 +1016,7 @@ if(action==="sweep_to_main"){
   const status=definite?"failed":"broadcast_unknown";
   const message=definite?(error instanceof Error?error.message:String(error)):uncertainBroadcastMessage(currency,"sweep");
   await supabase.from("bicycle_sweep_requests").update({status,error:message,bicycle_response:bicycle||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()}).eq("id",created.id);
-  return json({success:false,accepted:false,status,query_id:queryId,sweep_id:created.id,retry_blocked:true,error:message,bicycle_response:bicycle||(error as any)?.bicycleResponse||null,processor_readiness:processorReadiness,message:"Inspect the original query_id before any retry. No duplicate sweep will be submitted."},definite?502:202);
+  return json({success:false,accepted:false,status,query_id:queryId,sweep_id:created.id,retry_blocked:true,error:message,bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,bicycle_request:bicycleRequest,processor_readiness:processorReadiness,message:"Inspect the original query_id before any retry. No duplicate sweep will be submitted."},definite?502:202);
  }
 }
 if(action==="withdrawal"){

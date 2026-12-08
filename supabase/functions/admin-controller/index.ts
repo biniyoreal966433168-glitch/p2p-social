@@ -29,10 +29,10 @@ function bicycleEndpoint(path: string): string {
   const normalizedPath = path.startsWith("/") ? path : "/" + path;
   return base + normalizedPath;
 }
-async function bicycleFetch(path: string, body: unknown) {
+async function bicycleFetch(path: string, body: unknown, timeoutMs = 120000) {
   if (!BICYCLE_API_URL || !BICYCLE_API_TOKEN) throw new Error("Bicycle API is not configured");
   const endpoint = bicycleEndpoint(path);
-  const response = await fetch(endpoint, { method: "POST", headers: { Authorization: "Bearer " + BICYCLE_API_TOKEN, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+  const response = await fetch(endpoint, { method: "POST", headers: { Authorization: "Bearer " + BICYCLE_API_TOKEN, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
   const raw = await response.text(); let data: any = {};
   try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw }; }
   if (!response.ok) throw new BicycleHttpError(response.status, endpoint, String(data?.error || data?.message || "Bicycle HTTP " + response.status).trim());
@@ -491,80 +491,95 @@ Deno.serve(async (req: Request) => {
         }
         return reply({ error: "Could not reserve this sweep request" }, 500);
       }
-      try {
-        const amountDecimals = currency === "TON" ? 9 : 6;
-        const bicycleAmount = amount.toFixed(amountDecimals).replace(/\.?0+$/, "");
-        const bicycle = await bicycleFetch("/v1/admin/sweep-to-main", { source_address: sourceAddress, currency, amount: bicycleAmount });
-        const submitted = bicycle?.submitted === true || String(bicycle?.submitted ?? "").toLowerCase() === "true";
-        const confirmationStatus = String(bicycle?.confirmation_status || bicycle?.status || "").toLowerCase();
-        const hashCandidates = [
-          bicycle?.transaction_hash, bicycle?.tx_hash, bicycle?.message_hash, bicycle?.messageHash, bicycle?.hash,
-          bicycle?.message?.hash, bicycle?.message?.message_hash,
-          bicycle?.transaction?.hash, bicycle?.result?.transaction_hash, bicycle?.result?.message_hash,
-        ];
-        let txHash: string | null = null;
-        for (const candidate of hashCandidates) {
-          const value = String(candidate || "").replace(/^0x/i, "").trim();
-          if (/^[0-9a-f]{64}$/i.test(value)) { txHash = value.toLowerCase(); break; }
-        }
-        const broadcastAcknowledged = bicycle?.success === true && submitted &&
-          (confirmationStatus === "broadcast" || txHash !== null);
-        if (!broadcastAcknowledged) {
-          const message = String(bicycle?.error || bicycle?.message || "Bicycle did not confirm a successful sweep broadcast.");
-          await admin.from("bicycle_sweep_requests").update({
-            status: "unknown", bicycle_response: bicycle, error: message, updated_at: new Date().toISOString(),
-          }).eq("id", created.id);
-          return reply({
-            success: false, status: "unknown", query_id: queryId, error: message,
-            message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? null,
-            tonviewer_url: txHash ? "https://tonviewer.com/transaction/" + txHash : null,
-            admin_review_required: true, retry_blocked: true,
-          }, 202);
-        }
-        const destination = String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
-        const { data: updated, error: updateError } = await admin.from("bicycle_sweep_requests").update({
-          destination_address: destination, status: "broadcast", bicycle_response: bicycle, error: null, updated_at: new Date().toISOString(),
-        }).eq("id", created.id).select().single();
-        if (updateError) throw updateError;
-        try {
-          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, { currency, amount, query_id: queryId, status: "broadcast", message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? txHash });
-        } catch (auditError) {
-          console.error("Sweep was broadcast but audit logging failed", auditError);
-        }
-        return reply({
-          ...updated, success: true, submitted: true, confirmation_status: "broadcast",
-          transaction_hash: txHash, message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? null,
-          tonviewer_url: txHash ? "https://tonviewer.com/transaction/" + txHash : null,
-          admin_review_required: !txHash, live_balance: liveBalance, locked_balance: lockedBalance, available_balance: availableBalance,
-        }, 202);
-      } catch (error) {
-        const rawMessage = error instanceof Error ? error.message : String(error);
-        const httpStatus = error instanceof BicycleHttpError ? error.status : null;
-        const endpoint = error instanceof BicycleHttpError ? error.endpoint : null;
-        // A 404 means the running Bicycle processor has no registered sweep route.
-        // It is a definitive rejection: no sweep transaction was broadcast.
-        const routeMissing = httpStatus === 404;
-        const message = routeMissing
-          ? "Bicycle processor returned 404 for the sweep route. POST /v1/admin/sweep-to-main is not available on the running processor. No sweep was broadcast; deploy the Bicycle processor with this route before retrying."
-          : rawMessage;
-        // Definitive 4xx rejections did not execute a sweep; network/5xx outcomes remain uncertain.
-        const requestStatus = httpStatus !== null && httpStatus >= 400 && httpStatus < 500 ? "failed" : "unknown";
-        await admin.from("bicycle_sweep_requests").update({
-          status: requestStatus, error: message, updated_at: new Date().toISOString(),
-        }).eq("id", created.id);
-        try {
-          await logAction(admin, authData.user.id, "user_balance_sweep_failed", "user", userId, {
-            currency, amount, query_id: queryId, error: message, http_status: httpStatus, endpoint,
-            transaction_broadcast: routeMissing ? false : null,
-          });
-        } catch (auditError) {
-          console.error("Sweep failure audit log could not be saved", auditError);
-        }
-        return reply({
-          error: message, status: requestStatus, query_id: queryId, http_status: httpStatus,
-          endpoint, transaction_broadcast: routeMissing ? false : null,
-        }, routeMissing ? 503 : 502);
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (!runtime || typeof runtime.waitUntil !== "function") {
+        const reason = "Background processing is unavailable; no sweep was submitted.";
+        await admin.from("bicycle_sweep_requests").update({ status: "failed", error: reason, updated_at: new Date().toISOString() }).eq("id", created.id);
+        return reply({ success: false, status: "failed", query_id: queryId, error: reason }, 503);
       }
+
+      const task = (async () => {
+        try {
+          const amountDecimals = currency === "TON" ? 9 : 6;
+          const bicycleAmount = amount.toFixed(amountDecimals).replace(/\\.?0+$/, "");
+          const bicycle = await bicycleFetch("/v1/admin/sweep-to-main", {
+            source_address: sourceAddress, currency, amount: bicycleAmount,
+          }, 30000);
+          const submitted = bicycle?.submitted === true || String(bicycle?.submitted ?? "").toLowerCase() === "true";
+          const confirmationStatus = String(bicycle?.confirmation_status || bicycle?.status || "").toLowerCase();
+          const hashCandidates = [
+            bicycle?.transaction_hash, bicycle?.tx_hash, bicycle?.message_hash, bicycle?.messageHash, bicycle?.hash,
+            bicycle?.message?.hash, bicycle?.message?.message_hash,
+            bicycle?.transaction?.hash, bicycle?.result?.transaction_hash, bicycle?.result?.message_hash,
+          ];
+          let txHash: string | null = null;
+          for (const candidate of hashCandidates) {
+            const value = String(candidate || "").replace(/^0x/i, "").trim();
+            if (/^[0-9a-f]{64}$/i.test(value)) { txHash = value.toLowerCase(); break; }
+          }
+          const broadcastAcknowledged = bicycle?.success === true && submitted &&
+            (confirmationStatus === "broadcast" || txHash !== null);
+          if (!broadcastAcknowledged) {
+            const explicitReject = bicycle?.success === false || bicycle?.submitted === false;
+            const requestStatus = explicitReject ? "failed" : "unknown";
+            const message = String(bicycle?.error || bicycle?.message ||
+              "Bicycle did not provide an explicit successful broadcast acknowledgement.");
+            await admin.from("bicycle_sweep_requests").update({
+              status: requestStatus, bicycle_response: bicycle, error: message, updated_at: new Date().toISOString(),
+            }).eq("id", created.id);
+            try {
+              await logAction(admin, authData.user.id, "user_balance_sweep_" + requestStatus, "user", userId, {
+                currency, amount, query_id: queryId, error: message,
+                message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? txHash,
+              });
+            } catch (auditError) {
+              console.error("Sweep outcome audit logging failed", auditError);
+            }
+            return;
+          }
+
+          const destination = String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
+          const { error: updateError } = await admin.from("bicycle_sweep_requests").update({
+            destination_address: destination, status: "broadcast", bicycle_response: bicycle,
+            error: null, updated_at: new Date().toISOString(),
+          }).eq("id", created.id);
+          if (updateError) throw updateError;
+          try {
+            await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, {
+              currency, amount, query_id: queryId, status: "broadcast",
+              message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? txHash,
+            });
+          } catch (auditError) {
+            console.error("Sweep was broadcast but audit logging failed", auditError);
+          }
+        } catch (error) {
+          const rawMessage = error instanceof Error ? error.message : String(error);
+          const httpStatus = error instanceof BicycleHttpError ? error.status : null;
+          const endpoint = error instanceof BicycleHttpError ? error.endpoint : null;
+          const routeMissing = httpStatus === 404;
+          const message = routeMissing
+            ? "Bicycle processor returned 404 for the sweep route. POST /v1/admin/sweep-to-main is not available on the running processor. No sweep was broadcast; deploy the Bicycle processor with this route before retrying."
+            : rawMessage;
+          const requestStatus = httpStatus !== null && httpStatus >= 400 && httpStatus < 500 ? "failed" : "unknown";
+          await admin.from("bicycle_sweep_requests").update({
+            status: requestStatus, error: message, updated_at: new Date().toISOString(),
+          }).eq("id", created.id);
+          try {
+            await logAction(admin, authData.user.id, "user_balance_sweep_" + requestStatus, "user", userId, {
+              currency, amount, query_id: queryId, error: message, http_status: httpStatus, endpoint,
+              transaction_broadcast: routeMissing ? false : null,
+            });
+          } catch (auditError) {
+            console.error("Sweep failure audit log could not be saved", auditError);
+          }
+        }
+      })();
+      runtime.waitUntil(task);
+      return reply({
+        success: true, accepted: true, status: "processing", query_id: queryId,
+        currency, amount, source_address: sourceAddress,
+        message: "Sweep request accepted. Bicycle broadcast status will be recorded when its response arrives; this is not confirmation.",
+      }, 202);
     }
 
     if (action === "set_wallet_policy") {

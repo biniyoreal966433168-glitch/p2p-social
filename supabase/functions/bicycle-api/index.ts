@@ -1229,17 +1229,19 @@ if(action==="withdrawal"){
 }
    sweepAttempted=true;
    let sweepResponse:any=null;
+ let sweepRequest:any=null;
+ let sweepEvidence:any=null;
  let sweepHash:string|null=null;
  let sweepMessageHash:string|null=null;
  try{
   const formattedSweep=totalDebit.toFixed(decimals).replace(/\.?0+$/,"");
-  // Bicycle USDT sweep expects the canonical Jetton account address (0:<hex>), not its friendly EQ alias.
+  // Bicycle address parsing requires a valid friendly TON address; retain the raw Jetton address only in P2P Social records.
   const sweepEndpoint=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
   const sweepStarted=Date.now();
   console.info("[withdrawal] source-to-main broadcast starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
-  const sweepRequest={source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:formattedSweep};
+  sweepRequest={query_id:sweepQueryId,source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:formattedSweep};
   sweepResponse=await bicycleFetch(sweepEndpoint,"POST",sweepRequest);
-  const sweepEvidence={...sweepResponse,bicycle_request:sweepRequest};
+  sweepEvidence={...sweepResponse,bicycle_request:sweepRequest};
   console.info("[withdrawal] source-to-main broadcast response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,submitted:sweepResponse?.submitted,broadcast:sweepResponse?.broadcast,transaction_hash:transactionHash(sweepResponse)});
   if(!broadcastAcknowledged(sweepResponse)){
    const rejected=new Error(String(sweepResponse?.error||sweepResponse?.message||"Bicycle did not acknowledge the "+currency+" source-to-main broadcast"));
@@ -1297,7 +1299,7 @@ if(action==="withdrawal"){
  let payoutEvidence:any=null;
  try{
   const payoutStarted=Date.now();
-  const payoutRequest={query_id:queryId,currency,amount:numericAmount.toFixed(decimals).replace(/\\.?0+$/,""),destination,comment:"",binary_comment:""};
+  const payoutRequest={query_id:queryId,currency,amount:numericAmount.toFixed(decimals).replace(/\.?0+$/,""),destination,comment:"",binary_comment:""};
   payoutResponse=await bicycleFetch(withdrawalPath,"POST",payoutRequest);
   payoutEvidence={...payoutResponse,bicycle_request:payoutRequest};
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);

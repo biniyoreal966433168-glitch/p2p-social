@@ -1015,8 +1015,8 @@ if(action==="sweep_to_main"){
   const definite=definitiveBroadcastFailure(error);
   const status=definite?"failed":"broadcast_unknown";
   const message=definite?(error instanceof Error?error.message:String(error)):uncertainBroadcastMessage(currency,"sweep");
-  await supabase.from("bicycle_sweep_requests").update({status,error:message,bicycle_response:bicycle||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()}).eq("id",created.id);
-  return json({success:false,accepted:false,status,query_id:queryId,sweep_id:created.id,retry_blocked:true,error:message,bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,bicycle_request:bicycleRequest,processor_readiness:processorReadiness,message:"Inspect the original query_id before any retry. No duplicate sweep will be submitted."},definite?502:202);
+  await supabase.from("bicycle_sweep_requests").update({status,error:message,bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,updated_at:new Date().toISOString()}).eq("id",created.id);
+  return json({success:false,accepted:false,submitted:definite?false:null,status,confirmation_status:status,query_id:queryId,sweep_id:created.id,retry_blocked:true,error:message,bicycle_response:bicycleEvidence||(error as any)?.bicycleResponse||null,bicycle_request:bicycleRequest,processor_readiness:processorReadiness,message:"Inspect the original query_id before any retry. No duplicate sweep will be submitted."},definite?502:202);
  }
 }
 if(action==="withdrawal"){

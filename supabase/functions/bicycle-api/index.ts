@@ -604,7 +604,7 @@ if(action==="balance"){
  const endpoint="/v1/balance?currency="+encodeURIComponent(currency)+"&address="+encodeURIComponent(ownerAddress);
  const bicycleBalance=await bicycleFetch(endpoint,"GET",undefined,20000);
  const rawBalance=String(bicycleBalance?.balance??"").trim();
- if(!/^\\d+$/.test(rawBalance))throw new Error("Bicycle returned an invalid "+currency+" balance response.");
+ if(!/^\d+$/.test(rawBalance))throw new Error("Bicycle returned an invalid "+currency+" balance response.");
  const rawInteger=BigInt(rawBalance);
  const decimals=currency==="TON"?9:6;
  const scale=10**decimals;

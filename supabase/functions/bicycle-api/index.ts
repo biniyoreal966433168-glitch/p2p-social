@@ -1245,7 +1245,7 @@ if(action==="withdrawal"){
   const sweepEndpoint=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
   const sweepStarted=Date.now();
   console.info("[withdrawal] source-to-main broadcast starting",{query_id:queryId,currency,endpoint:sweepEndpoint,amount:formattedSweep});
-  sweepRequest={query_id:sweepQueryId,source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:formattedSweep};
+  sweepRequest={source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:formattedSweep};
   sweepResponse=await bicycleFetch(sweepEndpoint,"POST",sweepRequest);
   sweepEvidence={...sweepResponse,bicycle_request:sweepRequest};
   console.info("[withdrawal] source-to-main broadcast response",{query_id:queryId,currency,elapsed_ms:Date.now()-sweepStarted,submitted:sweepResponse?.submitted,broadcast:sweepResponse?.broadcast,transaction_hash:transactionHash(sweepResponse)});

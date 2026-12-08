@@ -848,6 +848,8 @@ Deno.serve(async (req: Request) => {
 
       let bicycleAttempted = false;
       let payoutResponse: any = null;
+      let payoutRequest: any = null;
+      let payoutEvidence: any = null;
       let txHash: string | null = null;
       let messageHash: string | null = null;
       try {
@@ -881,10 +883,9 @@ Deno.serve(async (req: Request) => {
         // One synchronous call: wait only for Bicycle's broadcast response, never for
         // external transaction confirmation, finality, or a background tracking task.
         bicycleAttempted = true;
-        payoutResponse = await bicycleFetch(directEndpoint, {
-          query_id: queryId, currency, amount: bicycleAmount, destination,
-          comment: "", binary_comment: "",
-        }, 0);
+        payoutRequest = { query_id: queryId, currency, amount: bicycleAmount, destination, comment: "", binary_comment: "" };
+        payoutResponse = await bicycleFetch(directEndpoint, payoutRequest, 20000);
+        payoutEvidence = { ...payoutResponse, bicycle_request: payoutRequest };
         const payoutStatus = String(payoutResponse?.status || payoutResponse?.confirmation_status || payoutResponse?.broadcast_status || "").toLowerCase();
         if (payoutResponse?.submitted === "unknown") {
           throw Object.assign(new Error(String(payoutResponse?.error || payoutResponse?.message || "Bicycle reported an uncertain broadcast outcome.")), {
@@ -925,7 +926,7 @@ Deno.serve(async (req: Request) => {
         }
 
         const { error: updateError } = await admin.from("bicycle_withdrawals").update({
-          status: "success", final_tx_hash: txHash, message_hash: messageHash, bicycle_response: payoutResponse, error: null, updated_at: new Date().toISOString(),
+          status: "success", final_tx_hash: txHash, message_hash: messageHash, bicycle_response: payoutEvidence, error: null, updated_at: new Date().toISOString(),
         }).eq("id", created.id);
         if (updateError) throw updateError;
         try {
@@ -942,14 +943,14 @@ Deno.serve(async (req: Request) => {
           success: true, accepted: true, submitted: true, status: "success", broadcast_status: "broadcast", confirmation_status: "broadcast", broadcast_only: true, confirmation: "not_checked",
           query_id: queryId, withdrawal_id: created.id, sender_address: senderAddress,
           destination, currency, amount: requestedAmount, platform_fee: 0, fixed_fee_ton: 0,
-          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash,
+          transaction_hash: txHash, transaction_hash_missing: !txHash, message_hash: messageHash, bicycle_response: payoutEvidence,
           processor_readiness: processorReadiness,
           message: txHash ? "Bicycle acknowledged the broadcast. No external confirmation was awaited or tracked." : "Bicycle acknowledged the broadcast; transaction_hash is missing. This is valid because message_hash exists. No external confirmation was awaited or tracked.",
         }, 202);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;
-        const response = (error as any)?.bicycleResponse || payoutResponse;
+        const response = (error as any)?.bicycleResponse || payoutEvidence || payoutResponse;
         const explicitRejected = response?.success === false && response?.submitted === false;
         const definitive = (error as any)?.definitive === true || !bicycleAttempted || explicitRejected ||
           (httpStatus !== null && httpStatus >= 400 && httpStatus < 500 && ![408, 409, 425, 429].includes(httpStatus));
@@ -1140,13 +1141,15 @@ Deno.serve(async (req: Request) => {
 
       let bicycleAttempted = false;
       let bicycle: any = null;
+      let bicycleRequest: any = null;
+      let bicycleEvidence: any = null;
       try {
         const bicycleAmount = amount.toFixed(decimals).replace(/\\.?0+$/, "");
         const sweepPath = currency === "USDT" ? "/v1/admin/usdt-sweep-to-main" : "/v1/admin/sweep-to-main";
         bicycleAttempted = true;
-        bicycle = await bicycleFetch(sweepPath, {
-          source_address: bicycleRequestSourceAddress, currency, amount: bicycleAmount,
-        }, 0);
+        bicycleRequest = { query_id: queryId, source_address: bicycleRequestSourceAddress, currency, amount: bicycleAmount };
+        bicycle = await bicycleFetch(sweepPath, bicycleRequest, 20000);
+        bicycleEvidence = { ...bicycle, bicycle_request: bicycleRequest };
         const txHashValue = String(bicycle?.transaction_hash || bicycle?.tx_hash || bicycle?.hash || "").replace(/^0x/i, "").trim();
         const txHash = /^[0-9a-f]{64}$/i.test(txHashValue) ? txHashValue.toLowerCase() : null;
         const returnedMessageHash = String(bicycle?.message_hash || "").replace(/^0x/i, "").trim();
@@ -1165,7 +1168,7 @@ Deno.serve(async (req: Request) => {
         }
         const destination = currency === "USDT" ? usdtMainJettonWalletAddress : String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
         const { data: updated, error: updateError } = await admin.from("bicycle_sweep_requests").update({
-          destination_address: destination, status: "broadcast", bicycle_response: bicycle,
+          destination_address: destination, status: "broadcast", bicycle_response: bicycleEvidence,
           error: null, updated_at: new Date().toISOString(),
         }).eq("id", created.id).select().single();
         if (updateError) throw updateError;
@@ -1186,7 +1189,7 @@ Deno.serve(async (req: Request) => {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;
-        const response = (error as any)?.bicycleResponse || bicycle;
+        const response = (error as any)?.bicycleResponse || bicycleEvidence || bicycle;
         const explicitRejected = response?.success === false && response?.submitted === false;
         const definitive = (error as any)?.definitive === true || !bicycleAttempted || explicitRejected ||
           (httpStatus !== null && httpStatus >= 400 && httpStatus < 500 && ![408, 409, 425, 429].includes(httpStatus));

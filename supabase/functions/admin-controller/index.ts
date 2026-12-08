@@ -1144,7 +1144,7 @@ Deno.serve(async (req: Request) => {
       let bicycleRequest: any = null;
       let bicycleEvidence: any = null;
       try {
-        const bicycleAmount = amount.toFixed(decimals).replace(/\\.?0+$/, "");
+        const bicycleAmount = amount.toFixed(decimals).replace(/\.?0+$/, "");
         const sweepPath = currency === "USDT" ? "/v1/admin/usdt-sweep-to-main" : "/v1/admin/sweep-to-main";
         bicycleAttempted = true;
         bicycleRequest = { query_id: queryId, source_address: bicycleRequestSourceAddress, currency, amount: bicycleAmount };

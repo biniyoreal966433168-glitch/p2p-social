@@ -368,78 +368,92 @@ Deno.serve(async (req: Request) => {
       }).select().single();
       if (insertError) return reply({ error: "Could not reserve this admin withdrawal request." }, 500);
 
-      try {
-        const bicycleAmount = requestedAmount.toFixed(decimals).replace(/\.?0+$/, "");
-        const directEndpoint = currency === "TON"
-          ? "/v1/withdrawal/direct-ton"
-          : "/v1/withdrawal/direct-usdt";
-        const payout = await bicycleFetch(directEndpoint, {
-          query_id: queryId,
-          currency,
-          amount: bicycleAmount,
-          destination,
-        });
-        const hashCandidates = [
-          payout?.transaction_hash, payout?.tx_hash, payout?.message_hash, payout?.messageHash, payout?.hash,
-          payout?.message?.hash, payout?.message?.message_hash,
-          payout?.transaction?.hash, payout?.result?.transaction_hash, payout?.result?.message_hash,
-        ];
-        let txHash: string | null = null;
-        for (const candidate of hashCandidates) {
-          const value = String(candidate || "").replace(/^0x/i, "").trim();
-          if (/^[0-9a-f]{64}$/i.test(value)) { txHash = value.toLowerCase(); break; }
-        }
-        const submitted = payout?.submitted === true || String(payout?.submitted ?? "").toLowerCase() === "true";
-        const confirmationStatus = String(payout?.confirmation_status || payout?.status || "").toLowerCase();
-        const broadcastAcknowledged = payout?.success === true && submitted &&
-          (confirmationStatus === "broadcast" || txHash !== null);
-        if (!broadcastAcknowledged) {
-          throw new Error(String(payout?.error || payout?.message || "Bicycle did not confirm a successful main-wallet broadcast."));
-        }
-        // A broadcast hash is not proof of on-chain confirmation.
-        const finalStatus = "broadcast";
-        const { error: updateError } = await admin.from("bicycle_withdrawals").update({
-          status: finalStatus, final_tx_hash: txHash, updated_at: new Date().toISOString(),
-        }).eq("id", created.id);
-        if (updateError) throw updateError;
-        try {
-          await logAction(admin, authData.user.id, "admin_main_wallet_withdrawal_" + finalStatus,
-            "wallet", senderAddress, {
-              sender_address: senderAddress, receiver_address: destination, currency,
-              amount: requestedAmount, query_id: queryId, platform_fee: 0,
-              fixed_fee_ton: 0, final_tx_hash: txHash,
-            });
-        } catch (auditError) {
-          console.error("Admin payout audit log failed after Bicycle response", auditError);
-        }
-        return reply({
-          success: true, submitted: true, confirmation_status: "broadcast",
-          status: finalStatus, query_id: queryId,
-          sender_address: senderAddress, destination, currency, amount: requestedAmount,
-          platform_fee: 0, fixed_fee_ton: 0, final_tx_hash: txHash, message_hash: payout?.message_hash ?? payout?.messageHash ?? null,
-          tonviewer_url: txHash ? "https://tonviewer.com/transaction/" + txHash : null,
-          admin_review_required: !txHash,
-        }, 202);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const httpStatus = error instanceof BicycleHttpError ? error.status : null;
-        const finalStatus = httpStatus !== null && httpStatus >= 400 && httpStatus < 500 ? "failed" : "broadcast_unknown";
-        await admin.from("bicycle_withdrawals").update({ status: finalStatus, updated_at: new Date().toISOString() }).eq("id", created.id);
-        try {
-          await logAction(admin, authData.user.id, "admin_main_wallet_withdrawal_" + finalStatus,
-            "wallet", senderAddress, {
-              sender_address: senderAddress, receiver_address: destination, currency,
-              amount: requestedAmount, query_id: queryId, platform_fee: 0,
-              error: message, http_status: httpStatus,
-            });
-        } catch (auditError) {
-          console.error("Admin payout failure audit log failed", auditError);
-        }
-        return reply({
-          success: false, status: finalStatus, query_id: queryId, error: message,
-          retry_blocked: finalStatus === "broadcast_unknown",
-        }, finalStatus === "failed" ? 502 : 202);
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (!runtime || typeof runtime.waitUntil !== "function") {
+        const reason = "Background processing is unavailable; no withdrawal was submitted.";
+        await admin.from("bicycle_withdrawals").update({ status: "failed", error: reason, updated_at: new Date().toISOString() }).eq("id", created.id);
+        return reply({ success: false, status: "failed", query_id: queryId, error: reason }, 503);
       }
+
+      const task = (async () => {
+        try {
+          const bicycleAmount = requestedAmount.toFixed(decimals).replace(/\\.?0+$/, "");
+          const directEndpoint = currency === "TON" ? "/v1/withdrawal/direct-ton" : "/v1/withdrawal/direct-usdt";
+          const payout = await bicycleFetch(directEndpoint, {
+            query_id: queryId, currency, amount: bicycleAmount, destination,
+          }, 30000);
+          const hashCandidates = [
+            payout?.transaction_hash, payout?.tx_hash, payout?.message_hash, payout?.messageHash, payout?.hash,
+            payout?.message?.hash, payout?.message?.message_hash,
+            payout?.transaction?.hash, payout?.result?.transaction_hash, payout?.result?.message_hash,
+          ];
+          let txHash: string | null = null;
+          for (const candidate of hashCandidates) {
+            const value = String(candidate || "").replace(/^0x/i, "").trim();
+            if (/^[0-9a-f]{64}$/i.test(value)) { txHash = value.toLowerCase(); break; }
+          }
+          const submitted = payout?.submitted === true || String(payout?.submitted ?? "").toLowerCase() === "true";
+          const confirmationStatus = String(payout?.confirmation_status || payout?.status || "").toLowerCase();
+          const broadcastAcknowledged = payout?.success === true && submitted &&
+            (confirmationStatus === "broadcast" || txHash !== null);
+          if (!broadcastAcknowledged) {
+            const explicitReject = payout?.success === false || payout?.submitted === false;
+            const finalStatus = explicitReject ? "failed" : "broadcast_unknown";
+            const message = String(payout?.error || payout?.message || "Bicycle did not confirm a successful main-wallet broadcast.");
+            await admin.from("bicycle_withdrawals").update({
+              status: finalStatus, final_tx_hash: txHash, error: message, updated_at: new Date().toISOString(),
+            }).eq("id", created.id);
+            try {
+              await logAction(admin, authData.user.id, "admin_main_wallet_withdrawal_" + finalStatus,
+                "wallet", senderAddress, {
+                  sender_address: senderAddress, receiver_address: destination, currency,
+                  amount: requestedAmount, query_id: queryId, platform_fee: 0,
+                  error: message, message_hash: payout?.message_hash ?? payout?.messageHash ?? txHash,
+                });
+            } catch (auditError) {
+              console.error("Admin withdrawal outcome audit log failed", auditError);
+            }
+            return;
+          }
+
+          // The provider acknowledged broadcast; do not label it on-chain completed.
+          await admin.from("bicycle_withdrawals").update({
+            status: "broadcast", final_tx_hash: txHash, error: null, updated_at: new Date().toISOString(),
+          }).eq("id", created.id);
+          try {
+            await logAction(admin, authData.user.id, "admin_main_wallet_withdrawal_broadcast",
+              "wallet", senderAddress, {
+                sender_address: senderAddress, receiver_address: destination, currency,
+                amount: requestedAmount, query_id: queryId, platform_fee: 0,
+                fixed_fee_ton: 0, final_tx_hash: txHash,
+                message_hash: payout?.message_hash ?? payout?.messageHash ?? txHash,
+              });
+          } catch (auditError) {
+            console.error("Admin payout audit log failed after Bicycle broadcast", auditError);
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const httpStatus = error instanceof BicycleHttpError ? error.status : null;
+          const finalStatus = httpStatus !== null && httpStatus >= 400 && httpStatus < 500 ? "failed" : "broadcast_unknown";
+          await admin.from("bicycle_withdrawals").update({ status: finalStatus, error: message, updated_at: new Date().toISOString() }).eq("id", created.id);
+          try {
+            await logAction(admin, authData.user.id, "admin_main_wallet_withdrawal_" + finalStatus,
+              "wallet", senderAddress, {
+                sender_address: senderAddress, receiver_address: destination, currency,
+                amount: requestedAmount, query_id: queryId, platform_fee: 0,
+                error: message, http_status: httpStatus,
+              });
+          } catch (auditError) {
+            console.error("Admin payout failure audit log failed", auditError);
+          }
+        }
+      })();
+      runtime.waitUntil(task);
+      return reply({
+        success: true, accepted: true, status: "processing", query_id: queryId,
+        currency, amount: requestedAmount, sender_address: senderAddress, destination,
+        message: "Main-wallet withdrawal accepted. Bicycle broadcast status will be recorded when its response arrives; this is not confirmation.",
+      }, 202);
     }
 
     if (action === "sweep_user_balance") {

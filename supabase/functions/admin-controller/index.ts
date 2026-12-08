@@ -331,7 +331,7 @@ Deno.serve(async (req: Request) => {
           return reply({ error: "This request ID already belongs to a different withdrawal." }, 409);
         }
         return reply({
-          success: prior.status === "completed",
+          success: ["broadcast", "completed", "confirmed"].includes(String(prior.status || "").toLowerCase()),
           status: prior.status,
           query_id: queryId,
           final_tx_hash: prior.final_tx_hash || null,
@@ -379,19 +379,25 @@ Deno.serve(async (req: Request) => {
           amount: bicycleAmount,
           destination,
         });
-        if (payout?.submitted !== true) {
-          throw new Error("Bicycle direct-withdrawal endpoint did not confirm that the broadcast was submitted.");
-        }
         const hashCandidates = [
-          payout?.transaction_hash, payout?.tx_hash, payout?.hash,
-          payout?.transaction?.hash, payout?.result?.transaction_hash,
+          payout?.transaction_hash, payout?.tx_hash, payout?.message_hash, payout?.messageHash, payout?.hash,
+          payout?.message?.hash, payout?.message?.message_hash,
+          payout?.transaction?.hash, payout?.result?.transaction_hash, payout?.result?.message_hash,
         ];
         let txHash: string | null = null;
         for (const candidate of hashCandidates) {
           const value = String(candidate || "").replace(/^0x/i, "").trim();
           if (/^[0-9a-f]{64}$/i.test(value)) { txHash = value.toLowerCase(); break; }
         }
-        const finalStatus = txHash ? "completed" : "broadcast_unknown";
+        const submitted = payout?.submitted === true || String(payout?.submitted ?? "").toLowerCase() === "true";
+        const confirmationStatus = String(payout?.confirmation_status || payout?.status || "").toLowerCase();
+        const broadcastAcknowledged = payout?.success === true && submitted &&
+          (confirmationStatus === "broadcast" || txHash !== null);
+        if (!broadcastAcknowledged) {
+          throw new Error(String(payout?.error || payout?.message || "Bicycle did not confirm a successful main-wallet broadcast."));
+        }
+        // A broadcast hash is not proof of on-chain confirmation.
+        const finalStatus = "broadcast";
         const { error: updateError } = await admin.from("bicycle_withdrawals").update({
           status: finalStatus, final_tx_hash: txHash, updated_at: new Date().toISOString(),
         }).eq("id", created.id);
@@ -407,14 +413,13 @@ Deno.serve(async (req: Request) => {
           console.error("Admin payout audit log failed after Bicycle response", auditError);
         }
         return reply({
-          success: payout?.submitted === true, submitted: payout?.submitted === true,
-          confirmation_status: String(payout?.confirmation_status || (txHash ? "confirmed" : "pending")),
+          success: true, submitted: true, confirmation_status: "broadcast",
           status: finalStatus, query_id: queryId,
           sender_address: senderAddress, destination, currency, amount: requestedAmount,
-          platform_fee: 0, fixed_fee_ton: 0, final_tx_hash: txHash,
+          platform_fee: 0, fixed_fee_ton: 0, final_tx_hash: txHash, message_hash: payout?.message_hash ?? payout?.messageHash ?? null,
           tonviewer_url: txHash ? "https://tonviewer.com/transaction/" + txHash : null,
           admin_review_required: !txHash,
-        }, txHash ? 200 : 202);
+        }, 202);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;
@@ -464,7 +469,7 @@ Deno.serve(async (req: Request) => {
       if (priorError) return reply({ error: "Could not check sweep idempotency" }, 500);
       if (prior) {
         if (prior.user_id !== userId || prior.currency !== currency || prior.source_address !== sourceAddress) return reply({ error: "Sweep request ID already belongs to a different address" }, 409);
-        return reply(prior, prior.status === "submitted" || prior.status === "confirmed" ? 200 : 202);
+        return reply(prior, ["broadcast", "submitted", "confirmed"].includes(String(prior.status || "").toLowerCase()) ? 200 : 202);
       }
       const liveBalance = await liveWalletBalance(currency, sourceAddress);
       const { data: lockedData, error: lockedError } = await admin.rpc("get_p2p_locked_balance", { p_user_id: userId, p_currency: currency });
@@ -490,17 +495,48 @@ Deno.serve(async (req: Request) => {
         const amountDecimals = currency === "TON" ? 9 : 6;
         const bicycleAmount = amount.toFixed(amountDecimals).replace(/\.?0+$/, "");
         const bicycle = await bicycleFetch("/v1/admin/sweep-to-main", { source_address: sourceAddress, currency, amount: bicycleAmount });
-        const destination = String(bicycle?.destination || "BICYCLE_MAIN_WALLET");
+        const submitted = bicycle?.submitted === true || String(bicycle?.submitted ?? "").toLowerCase() === "true";
+        const confirmationStatus = String(bicycle?.confirmation_status || bicycle?.status || "").toLowerCase();
+        const hashCandidates = [
+          bicycle?.transaction_hash, bicycle?.tx_hash, bicycle?.message_hash, bicycle?.messageHash, bicycle?.hash,
+          bicycle?.message?.hash, bicycle?.message?.message_hash,
+          bicycle?.transaction?.hash, bicycle?.result?.transaction_hash, bicycle?.result?.message_hash,
+        ];
+        let txHash: string | null = null;
+        for (const candidate of hashCandidates) {
+          const value = String(candidate || "").replace(/^0x/i, "").trim();
+          if (/^[0-9a-f]{64}$/i.test(value)) { txHash = value.toLowerCase(); break; }
+        }
+        const broadcastAcknowledged = bicycle?.success === true && submitted &&
+          (confirmationStatus === "broadcast" || txHash !== null);
+        if (!broadcastAcknowledged) {
+          const message = String(bicycle?.error || bicycle?.message || "Bicycle did not confirm a successful sweep broadcast.");
+          await admin.from("bicycle_sweep_requests").update({
+            status: "unknown", bicycle_response: bicycle, error: message, updated_at: new Date().toISOString(),
+          }).eq("id", created.id);
+          return reply({
+            success: false, status: "unknown", query_id: queryId, error: message,
+            message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? null,
+            tonviewer_url: txHash ? "https://tonviewer.com/transaction/" + txHash : null,
+            admin_review_required: true, retry_blocked: true,
+          }, 202);
+        }
+        const destination = String(bicycle?.destination_address || bicycle?.destination || "BICYCLE_MAIN_WALLET");
         const { data: updated, error: updateError } = await admin.from("bicycle_sweep_requests").update({
-          destination_address: destination, status: "submitted", bicycle_response: bicycle, error: null, updated_at: new Date().toISOString(),
+          destination_address: destination, status: "broadcast", bicycle_response: bicycle, error: null, updated_at: new Date().toISOString(),
         }).eq("id", created.id).select().single();
         if (updateError) throw updateError;
         try {
-          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, { currency, amount, query_id: queryId, status: "submitted" });
+          await logAction(admin, authData.user.id, "user_balance_swept_to_main", "user", userId, { currency, amount, query_id: queryId, status: "broadcast", message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? txHash });
         } catch (auditError) {
-          console.error("Sweep was submitted but audit logging failed", auditError);
+          console.error("Sweep was broadcast but audit logging failed", auditError);
         }
-        return reply({ ...updated, live_balance: liveBalance, locked_balance: lockedBalance, available_balance: availableBalance }, 202);
+        return reply({
+          ...updated, success: true, submitted: true, confirmation_status: "broadcast",
+          transaction_hash: txHash, message_hash: bicycle?.message_hash ?? bicycle?.messageHash ?? null,
+          tonviewer_url: txHash ? "https://tonviewer.com/transaction/" + txHash : null,
+          admin_review_required: !txHash, live_balance: liveBalance, locked_balance: lockedBalance, available_balance: availableBalance,
+        }, 202);
       } catch (error) {
         const rawMessage = error instanceof Error ? error.message : String(error);
         const httpStatus = error instanceof BicycleHttpError ? error.status : null;

@@ -1130,11 +1130,14 @@ if(action==="withdrawal"){
  }
  let tonWallet=(walletRows||[]).find((x:any)=>String(x.currency||"").toUpperCase()==="TON")||null;
  let usdtWallet=(walletRows||[]).find((x:any)=>String(x.currency||"").toUpperCase()==="USDT")||null;
- if(!tonWallet?.address||!usdtWallet?.address||!normalizeTonAddress(String(usdtWallet?.jetton_wallet_address||""))){
+ const walletNeedsRefresh=currency==="TON"
+  ?!tonWallet?.address
+  :(!usdtWallet?.address||!normalizeTonAddress(String(usdtWallet?.jetton_wallet_address||"")));
+ if(walletNeedsRefresh){
   try{
    await ensureBicycleDepositAddresses(userId);
   }catch(walletError){
-   const reason="Could not prepare registered withdrawal wallets: "+(walletError instanceof Error?walletError.message:String(walletError));
+   const reason="Could not prepare registered "+currency+" withdrawal wallet: "+(walletError instanceof Error?walletError.message:String(walletError));
    await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
    return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},502);
   }
@@ -1151,8 +1154,9 @@ if(action==="withdrawal"){
  }
  const tonOwner=normalizeTonAddress(String(tonWallet?.address||""));
  const usdtOwner=normalizeTonAddress(String(usdtWallet?.address||""));
- if(!tonOwner||!usdtOwner||tonOwner!==usdtOwner){
-  const reason="Registered TON and USDT owner addresses are missing or do not match. Ask an admin to repair the wallet before withdrawal.";
+ const sourceOwner=currency==="USDT"?usdtOwner:tonOwner;
+ if(!sourceOwner){
+  const reason="No valid registered "+currency+" owner address is available for this withdrawal.";
   await supabase.from("bicycle_withdrawals").update({status:"failed",error:reason,updated_at:new Date().toISOString()}).eq("id",withdrawal.id);
   return json({success:false,status:"failed",query_id:queryId,error:reason,no_transaction_submitted:true},409);
  }
@@ -1301,7 +1305,9 @@ if(action==="withdrawal"){
  let payoutEvidence:any=null;
  try{
   const payoutStarted=Date.now();
-  const payoutRequest={query_id:queryId,currency,amount:numericAmount.toFixed(decimals).replace(/\.?0+$/,""),destination,comment:"",binary_comment:""};
+  // The TON direct-withdrawal handler consumes nanoTON (integer units); USDT consumes token units.
+  // Include the authenticated owner ID because Bicycle resolves the registered TON signer by user_id.
+  const payoutRequest={user_id:userId,query_id:queryId,currency,amount:currency==="TON"?rawAmount:numericAmount.toFixed(decimals).replace(/\.?0+$/,""),destination,comment:"",binary_comment:""};
   payoutResponse=await bicycleFetch(withdrawalPath,"POST",payoutRequest);
   payoutEvidence={...payoutResponse,bicycle_request:payoutRequest};
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);

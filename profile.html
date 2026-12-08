@@ -449,7 +449,7 @@ async function submitWithdrawalSweep(){
       sweep_tonviewer_url:result.sweep_tonviewer_url||(result.message_hash?"https://tonviewer.com/transaction/"+encodeURIComponent(result.message_hash):null)});
     void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
   }else if(sweepStatus==="broadcast_unknown"||result.submitted==="unknown"||sweepStatus==="broadcast"||result.success===true||result.submitted===true){
-    showWithdrawalTxLinks({...result,status:"broadcast_unknown",sweep_only:true,admin_review_required:true});
+    showWithdrawalTxLinks({...result,status:"broadcast",confirmation_status:"broadcast",internal_status:"broadcast_unknown",submitted:"unknown",success:false,sweep_only:true,admin_review_required:true});
   }else{
     if(sweepStatus==="failed"||result.submitted===false||result.no_transaction_submitted===true){
       delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;
@@ -465,7 +465,7 @@ async function submitWithdrawalSweep(){
    if(!uncertain&&(httpStatus>=400&&httpStatus<500&&![408,409,425,429].includes(httpStatus)||response.submitted===false||response.no_transaction_submitted===true)){
     delete button.dataset.sweepRequestKey;delete button.dataset.sweepQueryId;
    }
-   showWithdrawalTxLinks({...response,status:uncertain?"broadcast_unknown":"failed",sweep_only:true,admin_review_required:uncertain,
+   showWithdrawalTxLinks({...response,status:uncertain?"broadcast":"failed",confirmation_status:uncertain?"broadcast":"failed",internal_status:uncertain?"broadcast_unknown":"failed",submitted:uncertain?"unknown":(response.submitted??false),success:false,sweep_only:true,admin_review_required:uncertain,
      query_id:queryId,error:error?.message||String(error)});
   }finally{button.disabled=false;button.textContent="Sweep amount to main wallet"}
 }
@@ -576,7 +576,7 @@ async function submitWithdrawal(){
   if(status==="broadcast"||status==="broadcast_unknown"||status==="broadcast_partial"||status==="processing"||status==="pending"){
    outcomeUncertain=true;
    responseReceived=true;
-   showBicycleWithdrawalResponse(result);
+   showBicycleWithdrawalResponse({...result,status:"broadcast",confirmation_status:"broadcast",internal_status:result.internal_status||"broadcast_unknown",submitted:"unknown",success:false,admin_review_required:true});
    return;
   }
   if(status==="failed"){delete button.dataset.withdrawalRequestKey;delete button.dataset.withdrawalQueryId;}
@@ -599,7 +599,8 @@ async function submitWithdrawal(){
    }
    const userMessage=outcomeUncertain?"The broadcast response could not be verified. The original request ID is retained. Do not submit another withdrawal. Admin must inspect this request in Withdrawal status.":message;
    responseReceived=!!Object.keys(apiResponse).length||!outcomeUncertain;
-   showBicycleWithdrawalResponse(Object.keys(apiResponse).length?apiResponse:{error:userMessage,http_status:httpStatus||null,request_id:queryId});
+   const reviewResponse={...apiResponse,status:outcomeUncertain?"broadcast":(apiResponse.status||"failed"),confirmation_status:outcomeUncertain?"broadcast":(apiResponse.confirmation_status||apiResponse.status||"failed"),internal_status:outcomeUncertain?"broadcast_unknown":apiResponse.internal_status,submitted:outcomeUncertain?"unknown":(apiResponse.submitted??false),success:false,admin_review_required:outcomeUncertain||apiResponse.admin_review_required===true,error:apiResponse.error||userMessage};
+   showBicycleWithdrawalResponse(Object.keys(apiResponse).length?reviewResponse:{...reviewResponse,http_status:httpStatus||null,request_id:queryId});
   }finally{
   button.disabled=outcomeUncertain||responseReceived;
   button.textContent=outcomeUncertain?"Outcome pending":responseReceived?"Response received":"Withdraw";

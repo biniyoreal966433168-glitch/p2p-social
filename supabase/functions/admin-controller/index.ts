@@ -15,11 +15,13 @@ const USDT_MASTER = "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC
 class BicycleHttpError extends Error {
   status: number;
   endpoint: string;
-  constructor(status: number, endpoint: string, message: string) {
+  bicycleResponse: Record<string, unknown>;
+  constructor(status: number, endpoint: string, message: string, bicycleResponse: Record<string, unknown> = {}) {
     super(message);
     this.name = "BicycleHttpError";
     this.status = status;
     this.endpoint = endpoint;
+    this.bicycleResponse = bicycleResponse;
   }
 }
 function bicycleEndpoint(path: string): string {
@@ -31,11 +33,22 @@ function bicycleEndpoint(path: string): string {
 }
 async function bicycleFetch(path: string, body: unknown, timeoutMs = 20000) {
   if (!BICYCLE_API_URL || !BICYCLE_API_TOKEN) throw new Error("Bicycle API is not configured");
-  const endpoint = bicycleEndpoint(path);
-  const response = await fetch(endpoint, { method: "POST", headers: { Authorization: "Bearer " + BICYCLE_API_TOKEN, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), ...(timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
+  const endpoint = bicycleEndpoint(path), requestEvidence = { method: "POST", endpoint, request_body: body };
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { method: "POST", headers: { Authorization: "Bearer " + BICYCLE_API_TOKEN, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body), ...(timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    const error = new Error("Bicycle transport failure at " + endpoint + ": " + reason);
+    (error as any).endpoint = endpoint;
+    (error as any).timeout = (cause as any)?.name === "TimeoutError" || (cause as any)?.name === "AbortError";
+    (error as any).bicycleResponse = { ...requestEvidence, http_status: null, response_body: null, transport_error: reason, outcome: "unknown" };
+    throw error;
+  }
   const raw = await response.text(); let data: any = {};
-  try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw }; }
-  if (!response.ok) throw new BicycleHttpError(response.status, endpoint, String(data?.error || data?.message || "Bicycle HTTP " + response.status).trim());
+  try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw_response: raw }; }
+  const evidence = { ...requestEvidence, http_status: response.status, response_body: data, raw_response: raw.slice(0, 12000), response_headers: Object.fromEntries(response.headers.entries()) };
+  if (!response.ok) throw new BicycleHttpError(response.status, endpoint, String(data?.error || data?.message || data?.detail || "Bicycle HTTP " + response.status).trim(), evidence);
   return data;
 }
 
@@ -52,6 +65,12 @@ async function bicycleReadiness() {
     return { path, reachable: true };
   }));
   return { ready: true, checks };
+}
+function isTonMessageHash(value:unknown):boolean{
+ const hash=String(value??"").replace(/^0x/i,"").trim();
+ if(/^[0-9a-f]{64}$/i.test(hash))return true;
+ if(!/^[A-Za-z0-9+/_-]{43,44}={0,2}$/.test(hash))return false;
+ try{const base64=hash.replace(/-/g,"+").replace(/_/g,"/").replace(/=+$/,"");return atob(base64+"=".repeat((4-base64.length%4)%4)).length===32;}catch{return false;}
 }
 function normalizeTonAddress(input: string): string | null {
   const value = input.trim();
@@ -769,7 +788,7 @@ Deno.serve(async (req: Request) => {
         const priorResponse = prior.bicycle_response || {};
         const priorMessageHash = String(priorResponse.message_hash || "").replace(/^0x/i, "").trim();
         const priorSuccess = priorResponse.success === true && priorResponse.submitted === true &&
-          priorResponse.confirmation_status === "broadcast" && /^[0-9a-f]{64}$/i.test(priorMessageHash);
+          priorResponse.confirmation_status === "broadcast" && isTonMessageHash(priorMessageHash);
         const priorDisplayStatus = priorSuccess ? "success" :
           (["success", "broadcast", "completed"].includes(priorStatus) ? "broadcast_unknown" : priorStatus);
         return reply({
@@ -868,7 +887,7 @@ Deno.serve(async (req: Request) => {
         ];
         txHash = transactionCandidates.find(validHash) || null;
         const returnedMessageHash = String(payoutResponse?.message_hash || "").replace(/^0x/i, "").trim();
-        messageHash = /^[0-9a-f]{64}$/i.test(returnedMessageHash) ? returnedMessageHash.toLowerCase() : null;
+        messageHash = isTonMessageHash(returnedMessageHash) ? returnedMessageHash : null;
         const canonicalBroadcastAccepted = payoutResponse?.success === true &&
           payoutResponse?.submitted === true &&
           payoutResponse?.confirmation_status === "broadcast" && !!messageHash;
@@ -968,7 +987,7 @@ Deno.serve(async (req: Request) => {
         const priorResponse = prior.bicycle_response || {};
         const priorMessageHash = String(priorResponse.message_hash || "").replace(/^0x/i, "").trim();
         const priorAccepted = priorResponse.success === true && priorResponse.submitted === true &&
-          priorResponse.confirmation_status === "broadcast" && /^[0-9a-f]{64}$/i.test(priorMessageHash);
+          priorResponse.confirmation_status === "broadcast" && isTonMessageHash(priorMessageHash);
         const priorDisplayStatus = priorAccepted ? "broadcast" :
           (priorStatus === "broadcast" ? "broadcast_unknown" : priorStatus);
         return reply({ ...prior, status: priorDisplayStatus, internal_status: priorDisplayStatus,
@@ -1099,7 +1118,7 @@ Deno.serve(async (req: Request) => {
         const txHashValue = String(bicycle?.transaction_hash || bicycle?.tx_hash || bicycle?.hash || "").replace(/^0x/i, "").trim();
         const txHash = /^[0-9a-f]{64}$/i.test(txHashValue) ? txHashValue.toLowerCase() : null;
         const returnedMessageHash = String(bicycle?.message_hash || "").replace(/^0x/i, "").trim();
-        const messageHash = /^[0-9a-f]{64}$/i.test(returnedMessageHash) ? returnedMessageHash.toLowerCase() : null;
+        const messageHash = isTonMessageHash(returnedMessageHash) ? returnedMessageHash : null;
         const status = String(bicycle?.status || bicycle?.confirmation_status || "").toLowerCase();
         // Bicycle broadcast success requires the exact four-field acknowledgment.
         const canonicalBroadcastAccepted = bicycle?.success === true &&

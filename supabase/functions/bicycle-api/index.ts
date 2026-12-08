@@ -1000,7 +1000,7 @@ if(action==="sweep_to_main"){
  let bicycleRequest:any=null;
  let bicycleEvidence:any=null;
  try{
-  const bicycleAmount=amount.toFixed(decimals).replace(/\\.?0+$/,"");
+  const bicycleAmount=amount.toFixed(decimals).replace(/\.?0+$/,"");
   const path=currency==="USDT"?"/v1/admin/usdt-sweep-to-main":"/v1/admin/sweep-to-main";
   bicycleRequest={query_id:queryId,source_address:currency==="USDT"?friendlyTonAddress(sourceJettonAddress):sourceAddress,currency,amount:bicycleAmount};
   bicycle=await bicycleFetch(path,"POST",bicycleRequest);

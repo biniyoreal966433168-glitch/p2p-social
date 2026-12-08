@@ -1147,7 +1147,7 @@ Deno.serve(async (req: Request) => {
         const bicycleAmount = amount.toFixed(decimals).replace(/\.?0+$/, "");
         const sweepPath = currency === "USDT" ? "/v1/admin/usdt-sweep-to-main" : "/v1/admin/sweep-to-main";
         bicycleAttempted = true;
-        bicycleRequest = { query_id: queryId, source_address: bicycleRequestSourceAddress, currency, amount: bicycleAmount };
+        bicycleRequest = { source_address: bicycleRequestSourceAddress, currency, amount: bicycleAmount };
         bicycle = await bicycleFetch(sweepPath, bicycleRequest, 20000);
         bicycleEvidence = { ...bicycle, bicycle_request: bicycleRequest };
         const txHashValue = String(bicycle?.transaction_hash || bicycle?.tx_hash || bicycle?.hash || "").replace(/^0x/i, "").trim();

@@ -417,9 +417,10 @@ Deno.serve(async (req: Request) => {
           }
 
           // The provider acknowledged broadcast; do not label it on-chain completed.
-          await admin.from("bicycle_withdrawals").update({
+          const { error: broadcastUpdateError } = await admin.from("bicycle_withdrawals").update({
             status: "broadcast", final_tx_hash: txHash, error: null, updated_at: new Date().toISOString(),
           }).eq("id", created.id);
+          if (broadcastUpdateError) throw broadcastUpdateError;
           try {
             await logAction(admin, authData.user.id, "admin_main_wallet_withdrawal_broadcast",
               "wallet", senderAddress, {

@@ -57,7 +57,13 @@ const corsHeaders={
 
 
 function transactionHash(data:any):string|null{
- const candidates=[data?.transaction_hash,data?.tx_hash,data?.hash,data?.transaction?.hash,data?.transaction?.transaction_hash,data?.result?.transaction_hash,data?.result?.tx_hash,data?.bicycle_response?.transaction_hash];
+ const candidates=[
+  data?.transaction_hash,data?.tx_hash,data?.message_hash,data?.messageHash,data?.hash,
+  data?.message?.hash,data?.message?.message_hash,
+  data?.transaction?.hash,data?.transaction?.transaction_hash,
+  data?.result?.transaction_hash,data?.result?.tx_hash,data?.result?.message_hash,data?.result?.messageHash,
+  data?.bicycle_response?.transaction_hash,data?.bicycle_response?.message_hash
+ ];
  for(const candidate of candidates){
   const value=String(candidate??"").replace(/^0x/i,"").trim();
   if(/^[0-9a-f]{64}$/i.test(value))return value.toLowerCase();
@@ -745,7 +751,7 @@ if(action==="sweep_to_main"){
   destination_address:destination,status:"broadcast",bicycle_response:bicycle,error:null,updated_at:new Date().toISOString()
  }).eq("id",created.id).select().single();
  if(updateError)throw updateError;
- return json({...updated,status:"broadcast",transaction_hash:txHash,tonviewer_url:tonViewerUrl(bicycle),confirmation:"not_checked"});
+ return json({...updated,status:"broadcast",transaction_hash:txHash,message_hash:bicycle?.message_hash??bicycle?.messageHash??null,tonviewer_url:tonViewerUrl(bicycle),confirmation:"not_checked"});
  }catch(error){
  const message=error instanceof Error?error.message:String(error);
  await supabase.from("bicycle_sweep_requests").update({status:"broadcast_unknown",error:message,updated_at:new Date().toISOString()}).eq("id",created.id);
@@ -879,18 +885,17 @@ if(action==="withdrawal"){
    confirmationValue==="confirmation_unknown"||
    /not confirmed in a given deadline|may still be confirmed later/i.test(bicycleMessage);
   if(confirmationUnknown){
-   sweepConfirmationUnknown=true;
-   const message=bicycleMessage||"Bicycle did not return a confirmation before its deadline.";
+   const message=bicycleMessage||"Bicycle returned an unknown sweep outcome.";
    await supabase.from("bicycle_sweep_requests").update({
     status:"unknown",error:message,bicycle_response:sweepResponse,updated_at:new Date().toISOString()
    }).eq("id",sweepRow.id);
-   console.warn("[withdrawal] sweep confirmation unknown; continuing to submit payout as requested",message);
+   throw new Error("Source-to-main sweep outcome is unknown. Main-wallet payout was not submitted; admin must review the existing message/transaction before any further action. "+message);
   }
   const sweepSubmitted=sweepResponse?.submitted===true||submittedValue==="true"||
    sweepResponse?.broadcast===true||String(sweepResponse?.status||"").toLowerCase()==="broadcast"||
-   transactionHash(sweepResponse)!==null;
-  if(!sweepConfirmationUnknown&&(sweepResponse?.success===false||!sweepSubmitted)){
-   throw new Error(bicycleMessage||"Bicycle did not acknowledge the source-to-main sweep broadcast");
+   confirmationValue==="broadcast"||transactionHash(sweepResponse)!==null;
+  if(sweepResponse?.success!==true||!sweepSubmitted){
+   throw new Error(bicycleMessage||"Bicycle did not confirm a successful source-to-main broadcast");
   }
   sweepHash=transactionHash(sweepResponse);
   const{error:updateSweepError}=await supabase.from("bicycle_sweep_requests").update({
@@ -931,11 +936,14 @@ if(action==="withdrawal"){
    query_id:queryId,currency,amount:currency==="TON"?rawAmount:numericAmount,destination,comment:"",binary_comment:""
   });
   console.log("[withdrawal] main-wallet payout response ms",Date.now()-payoutStarted);
-  const payoutSubmitted=payoutResponse?.submitted===true||payoutResponse?.broadcast===true||
-   ["broadcast","processing","completed","confirmed"].includes(String(payoutResponse?.status||"").toLowerCase())||
-   transactionHash(payoutResponse)!==null||payoutResponse?.success===true;
-  if(payoutResponse?.success===false||!payoutSubmitted){
-   throw new Error("Bicycle did not acknowledge the main-wallet payout broadcast");
+  const payoutSubmitted=payoutResponse?.submitted===true||
+   String(payoutResponse?.submitted??"").toLowerCase()==="true"||
+   payoutResponse?.broadcast===true||
+   String(payoutResponse?.status||"").toLowerCase()==="broadcast"||
+   String(payoutResponse?.confirmation_status||"").toLowerCase()==="broadcast"||
+   transactionHash(payoutResponse)!==null;
+  if(payoutResponse?.success!==true||!payoutSubmitted){
+   throw new Error(String(payoutResponse?.error||payoutResponse?.message||"Bicycle did not confirm a successful main-wallet payout broadcast"));
   }
  }catch(error){
   const message=error instanceof Error?error.message:String(error);

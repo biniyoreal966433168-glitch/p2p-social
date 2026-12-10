@@ -1,15 +1,6 @@
 (function () {
   "use strict";
 
-
-  // Apply the same account-level feature locks on every country market page.
-  if (!document.querySelector('script[src*="/js/feature-locks.js"],script[src*="./js/feature-locks.js"]')) {
-    const featureLockScript = document.createElement("script");
-    featureLockScript.src = "./js/feature-locks.js";
-    featureLockScript.defer = true;
-    document.head.appendChild(featureLockScript);
-  }
-
   const file = decodeURIComponent((location.pathname.split("/").pop() || "index.html"));
   const isBuy = file.startsWith("🟢");
   const isSell = file.startsWith("🔴");

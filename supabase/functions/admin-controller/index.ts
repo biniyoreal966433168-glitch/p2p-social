@@ -159,15 +159,14 @@ Deno.serve(async (req: Request) => {
         const safeSearch = search.replace(/[\\%_]/g, "");
         activeQuery = activeQuery.ilike("username", "%" + safeSearch + "%");
       }
-      const [features, users, events, logs, activeUsers, featureAccessPolicies] = await Promise.all([
+      const [features, users, events, logs, activeUsers] = await Promise.all([
         admin.from("admin_feature_registry").select("feature_key,name,category,priority,readiness,monitoring_enabled,updated_at").order("priority"),
         userQuery,
         admin.from("admin_security_events").select("user_id,event_type,device_type,browser,operating_system,ip_prefix,created_at").order("created_at", { ascending: false }).limit(50),
         admin.from("admin_audit_logs").select("id,actor_id,action,target_type,target_id,details,created_at").order("created_at", { ascending: false }).limit(50),
         activeQuery,
-        admin.from("admin_feature_locks").select("id,scope,user_id,feature_key,is_locked,reason,updated_at").order("updated_at", { ascending: false }),
       ]);
-      const failure = [features, users, events, logs, activeUsers, featureAccessPolicies].find(x => x.error);
+      const failure = [features, users, events, logs, activeUsers].find(x => x.error);
       if (failure) return reply({ error: "Could not load controller data" }, 500);
       const userIds = (users.data || []).map((item: any) => item.id);
       const balances = userIds.length
@@ -212,7 +211,6 @@ Deno.serve(async (req: Request) => {
         current_aal: aal,
         actions_require_mfa: true,
         features: features.data || [],
-        feature_access_policies: (featureAccessPolicies.data || []).map((x: any) => ({ id: x.id, scope: x.scope, user_id: x.user_id, action_key: x.feature_key, decision: x.is_locked ? "restrict" : "allow", reason: x.reason, updated_at: x.updated_at })),
         users: users.data || [],
         balance_snapshots: balances.data || [],
         user_count: users.count || 0,
@@ -275,26 +273,6 @@ Deno.serve(async (req: Request) => {
         locks_checked: { TON: lockedTon, USDT: lockedUsdt },
       });
       return reply({ success: true, action, user_id: targetUserId, old_address: oldOwner, new_address: newAddress, currencies: ["TON", "USDT"] });
-    }
-
-    if (action === "set_feature_lock") {
-      const key = String(body.feature_key || "");
-      const scope = String(body.scope || "");
-      const locked = body.locked === true;
-      const userId = body.user_id === null || body.user_id === undefined ? null : String(body.user_id);
-      const allowedKeys = new Set(["ton_wallet","usdt_wallet","ton_p2p_market","usdt_p2p_market","message_photo","post_photo","message_text","post_text","id_verification"]);
-      if (!allowedKeys.has(key) || !["global","user"].includes(scope) || scope === "user" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId || "") || scope === "global" && userId !== null) {
-        return reply({ error: "Invalid feature lock target" }, 400);
-      }
-      if (typeof body.locked !== "boolean") return reply({ error: "Lock state must be true or false" }, 400);
-      const reason = locked ? String(body.reason || "Feature disabled by administrator").trim().slice(0,500) : null;
-      const { data, error } = await admin.from("admin_feature_locks").upsert({
-        feature_key: key, scope, user_id: userId, is_locked: locked,
-        reason, updated_by: authData.user.id, updated_at: new Date().toISOString(),
-      }, { onConflict: "feature_key,scope,user_id" }).select("id,scope,user_id,feature_key,is_locked,reason,updated_at").single();
-      if (error) return reply({ error: "Could not update feature lock: " + error.message }, 400);
-      await logAction(admin, authData.user.id, locked ? "feature_locked" : "feature_unlocked", scope === "global" ? "global_feature" : "user_feature", scope === "global" ? key : userId, { feature_key: key, scope, is_locked: locked });
-      return reply({ success: true, action, result: data });
     }
 
     if (action === "set_monitoring") {

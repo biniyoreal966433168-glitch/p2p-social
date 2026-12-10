@@ -56,6 +56,6 @@ function apply(){
 }
 async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_locks");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.is_locked===true)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}
 document.addEventListener("click",e=>{const b=e.target?.closest?.('button[onclick*="openVerification"],a[href*="verification=1"]');if(b&&locked.id_verification){e.preventDefault();e.stopImmediatePropagation();return}});
-document.addEventListener("DOMContentLoaded",load,{once:true});
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();
 window.addEventListener("load",()=>{if(!Object.keys(locked).length)load()},{once:true});
 })();

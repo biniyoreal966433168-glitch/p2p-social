@@ -28,16 +28,16 @@ const corsHeaders={
  const BICYCLE_API_TOKEN=Deno.env.get("BICYCLE_API_TOKEN")||"";
 
  async function featureIsAllowed(userId:string,featureKey:string):Promise<boolean>{
- const{data,error}=await supabase.from("admin_access_policies")
-  .select("scope,decision,updated_at,id")
-  .eq("action_key",featureKey)
+ const{data,error}=await supabase.from("admin_feature_locks")
+  .select("scope,user_id,is_locked,updated_at,id")
+  .eq("feature_key",featureKey)
   .or("scope.eq.global,and(scope.eq.user,user_id.eq."+userId+")")
   .order("scope",{ascending:false})
   .order("updated_at",{ascending:false})
   .order("id",{ascending:false})
   .limit(1);
  if(error)throw error;
- return !data?.[0]||data[0].decision!=="restrict";
+ return !data?.[0]||data[0].is_locked!==true;
 }
 function featureLocked(featureKey:string){
  const labels:Record<string,string>={ton_wallet:"TON wallet",usdt_wallet:"USDT wallet"};

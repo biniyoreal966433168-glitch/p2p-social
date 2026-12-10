@@ -239,3 +239,15 @@ using (
 drop policy if exists p2p_feature_post_photo_upload on storage.objects;
 create policy p2p_feature_post_photo_upload on storage.objects for insert to authenticated
 with check (bucket_id = 'post-images' and not private.is_feature_locked('post_photo', auth.uid()));
+
+drop policy if exists p2p_feature_message_photo_upload on storage.objects;
+create policy p2p_feature_message_photo_upload on storage.objects
+for insert to authenticated
+with check (
+  bucket_id = 'message-media'
+  and (storage.foldername(name))[1] = auth.uid()::text
+  and (
+    lower(name) ~ '\\.(ogg|m4a|mp3|wav|webm)$'
+    or not private.is_feature_locked('message_photo', auth.uid())
+  )
+);

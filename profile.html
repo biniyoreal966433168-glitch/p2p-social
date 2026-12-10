@@ -452,6 +452,23 @@ function showWithdrawalTxLinks(result){
  else{const missing=document.createElement("p");missing.textContent=result?.status==="processing"?"Transaction links will appear after Bicycle returns the sweep and payout hashes.":"No transaction hash was returned. Check the existing request before retrying.";missing.style.cssText="font-size:12px;color:"+(processing?"#596579":"#b42318");panel.append(missing)}
  const close=document.createElement("button");close.type="button";close.textContent="Close";close.style.cssText="width:100%;margin-top:12px;border:0;border-radius:10px;padding:12px;background:#087f73;color:#fff;font-weight:700";close.onclick=()=>overlay.remove();panel.append(close);overlay.append(panel);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove()});document.body.append(overlay);
 }
+async function watchWithdrawalStatus(queryId,user){
+ let attempts=0;
+ const check=async()=>{
+  attempts++;
+  try{
+   const state=await bicycle({action:"withdrawal_status",query_id:queryId},user);
+   const status=String(state?.local?.status||state?.status||"").toLowerCase();
+   if(status&&status!=="processing"&&status!=="pending"){
+    void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
+    return;
+   }
+  }catch(error){console.warn("Withdrawal status check failed:",error?.message||error)}
+  if(attempts<12)setTimeout(check,5000);
+  else void loadUSDTHistory();
+ };
+ setTimeout(check,2500);
+}
 async function submitWithdrawal(){
  if(!currentSession)return showLogin();
  const address=$("withdrawAddress").value.trim();
@@ -485,7 +502,7 @@ async function submitWithdrawal(){
   if(result.status==="processing"){
    showWithdrawalTxLinks(result);
    void Promise.allSettled([refreshWallet(),loadUSDTHistory()]);
-   
+   void watchWithdrawalStatus(queryId,user);
    return;
   }
   if(result.status==="broadcast_partial"||result.status==="broadcast_unknown"){

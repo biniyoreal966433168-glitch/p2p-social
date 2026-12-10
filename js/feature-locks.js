@@ -3,7 +3,7 @@
 const URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const labels={ton_wallet:"TON wallet",usdt_wallet:"USDT wallet",ton_p2p_market:"TON P2P market",usdt_p2p_market:"USDT P2P market",message_photo:"Photos in messages",post_photo:"Photos in posts",message_text:"Text in messages",post_text:"Text in posts",id_verification:"Identity verification"};
-const client=window.supabase?.createClient?window.supabase.createClient(URL,KEY):null;
+let client=null;
 let locked={};
 function addStyles(){if(document.getElementById("p2pFeatureLockStyles"))return;const s=document.createElement("style");s.id="p2pFeatureLockStyles";s.textContent=`
 .p2p-feature-lock-host{position:relative!important;isolation:isolate}
@@ -80,8 +80,9 @@ function apply(){
  }
 }
 let lockStatusLoaded=false,lockStatusLoading=false;
-async function load(){if(!client||lockStatusLoaded||lockStatusLoading)return;lockStatusLoading=true;try{const{data:sessionData,error:sessionError}=await client.auth.getSession();if(sessionError)throw sessionError;if(!sessionData?.session)return;const{data,error}=await client.rpc("get_my_feature_access");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.locked===true)locked[String(x.feature_key)]=true});lockStatusLoaded=true;apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}finally{lockStatusLoading=false}}
+async function load(){client=client||window.supabase?.createClient?.(URL,KEY)||null;if(!client||lockStatusLoaded||lockStatusLoading)return;lockStatusLoading=true;try{const{data:sessionData,error:sessionError}=await client.auth.getSession();if(sessionError)throw sessionError;if(!sessionData?.session)return;const{data,error}=await client.rpc("get_my_feature_access");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.locked===true)locked[String(x.feature_key)]=true});lockStatusLoaded=true;apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}finally{lockStatusLoading=false}}
 document.addEventListener("click",e=>{const b=e.target?.closest?.('button[onclick*="openVerification"],a[href*="verification=1"]');if(b&&locked.id_verification){e.preventDefault();e.stopImmediatePropagation();return}});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();
+window.addEventListener("p2p:supabase-ready",load);
 window.addEventListener("load",()=>{if(!Object.keys(locked).length)load()},{once:true});
 })();

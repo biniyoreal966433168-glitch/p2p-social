@@ -78,7 +78,8 @@ function apply(){
   }
  }
 }
-async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_access");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.locked===true)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}
+let lockStatusLoaded=false,lockStatusLoading=false;
+async function load(){if(!client||lockStatusLoaded||lockStatusLoading)return;lockStatusLoading=true;try{const{data:sessionData,error:sessionError}=await client.auth.getSession();if(sessionError)throw sessionError;if(!sessionData?.session)return;const{data,error}=await client.rpc("get_my_feature_access");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.locked===true)locked[String(x.feature_key)]=true});lockStatusLoaded=true;apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}finally{lockStatusLoading=false}}
 document.addEventListener("click",e=>{const b=e.target?.closest?.('button[onclick*="openVerification"],a[href*="verification=1"]');if(b&&locked.id_verification){e.preventDefault();e.stopImmediatePropagation();return}});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();
 window.addEventListener("load",()=>{if(!Object.keys(locked).length)load()},{once:true});

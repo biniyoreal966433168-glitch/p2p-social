@@ -251,3 +251,18 @@ with check (
     or not private.is_feature_locked('message_photo', auth.uid())
   )
 );
+
+-- Compatibility RPC used by the current frontend and P2P Edge Function.
+-- Keep the response shape stable while the canonical function returns is_locked.
+create or replace function public.get_my_feature_access()
+returns table(feature_key text, locked boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select access.feature_key, access.is_locked as locked
+  from public.get_my_feature_locks() as access;
+$$;
+revoke all on function public.get_my_feature_access() from public, anon;
+grant execute on function public.get_my_feature_access() to authenticated;

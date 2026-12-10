@@ -673,6 +673,8 @@ if(action==="transfer"){
  const{data:existing,error:existingError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(existingError)throw existingError;
  if(existing)return json({...existing,destination:existing.destination});
+ const walletFeature=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,walletFeature))return featureLocked(walletFeature);
  const{data:recipientProfile,error:recipientProfileError}=await supabase.from("profiles").select("id,username").ilike("username",recipientUsername).maybeSingle();
  if(recipientProfileError)throw recipientProfileError;
  if(!recipientProfile?.id)return json({error:"P2P Social username not found"},404);
@@ -734,6 +736,8 @@ if(action==="sweep_to_main"){
  const{data:existing,error:existingError}=await supabase.from("bicycle_sweep_requests").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(existingError)throw existingError;
  if(existing)return json(existing);
+ const walletFeature=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,walletFeature))return featureLocked(walletFeature);
  await ensureBicycleDepositAddresses(userId);
  const{data:wallet,error:walletError}=await supabase.from("bicycle_deposit_addresses").select("address").eq("user_id",userId).eq("currency",currency).maybeSingle();
  if(walletError)throw walletError;
@@ -839,6 +843,9 @@ if(action==="withdrawal"){
    withdrawal_tonviewer_url:finalHash?"https://tonviewer.com/transaction/"+finalHash:null},202);
  }
 
+ // Enforce the per-asset wallet lock before creating a new withdrawal or moving funds.
+ const walletFeature=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,walletFeature))return featureLocked(walletFeature);
  // Read the user's source wallet and protect P2P-locked funds plus TON sweep gas.
  await ensureBicycleDepositAddresses(userId);
   const{data:depositRow,error:depositError}=await supabase.from("bicycle_deposit_addresses")

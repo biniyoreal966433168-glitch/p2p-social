@@ -74,7 +74,8 @@ function apply(){
   }
   if(!document.body.dataset.p2pLockTabsBound){
    document.body.dataset.p2pLockTabsBound="1";
-   document.querySelectorAll(".market-tab").forEach(tab=>tab.addEventListener("click",()=>setTimeout(syncMarketLock,0)));
+   document.querySelectorAll(".market-tab,[onclick*='setMarketPair']").forEach(tab=>tab.addEventListener("click",()=>setTimeout(syncMarketLock,0)));
+   document.querySelectorAll(".market-select").forEach(select=>select.addEventListener("change",()=>setTimeout(syncMarketLock,0)));
   }
  }
 }

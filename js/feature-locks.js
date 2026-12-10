@@ -20,7 +20,7 @@ function addStyles(){if(document.getElementById("p2pFeatureLockStyles"))return;c
 .p2p-market-lock-card{min-height:118px;border:1px solid rgba(8,127,115,.2);border-radius:14px;background:rgba(255,255,255,.75);overflow:hidden}
 `;document.head.appendChild(s)}
 function lockIcon(){return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>'}
-function overlay(el,key){if(!el)return;el.dataset.p2pLockKey=key;el.classList.add("p2p-feature-lock-host");[...el.children].filter(c=>!c.classList.contains("p2p-feature-lock-cover")).forEach(c=>c.classList.add("p2p-feature-locked-content"));if(el.querySelector(":scope > .p2p-feature-lock-cover"))return;const cover=document.createElement("div");cover.className="p2p-feature-lock-cover";cover.innerHTML='<div class="p2p-lock-card">'+lockIcon()+'<span>'+labels[key]+' locked</span><small>Unavailable until unlocked by an administrator</small></div>';el.appendChild(cover)}
+function overlay(el,key){if(!el)return;el.dataset.p2pLockKey=key;el.classList.add("p2p-feature-lock-host");[...el.children].filter(c=>!c.classList.contains("p2p-feature-lock-cover")).forEach(c=>c.classList.add("p2p-feature-locked-content"));let cover=el.querySelector(":scope > .p2p-feature-lock-cover");if(!cover){cover=document.createElement("div");cover.className="p2p-feature-lock-cover";el.appendChild(cover)}cover.innerHTML='<div class="p2p-lock-card">'+lockIcon()+'<span>'+labels[key]+' locked</span><small>Unavailable until unlocked by an administrator</small></div>'}
 function lockControl(el,key){if(!el)return;el.disabled=true;el.classList.add("p2p-locked-control");el.setAttribute("aria-disabled","true");el.title=labels[key]+" is locked by an administrator";if(el.tagName==="BUTTON"&&!el.querySelector(".p2p-lock-badge")){el.style.position="relative";const badge=document.createElement("span");badge.className="p2p-lock-badge";badge.innerHTML=lockIcon();el.appendChild(badge)}}
 function note(parent,key){if(!parent||parent.querySelector('[data-p2p-lock-note="'+key+'"]'))return;const n=document.createElement("div");n.className="p2p-feature-lock-note";n.dataset.p2pLockNote=key;n.innerHTML=lockIcon()+'<span>'+labels[key]+' is temporarily locked.</span>';parent.insertBefore(n,parent.firstChild)}
 function marketLockedCard(offers,key){if(!offers||offers.querySelector('[data-p2p-market-lock="'+key+'"]'))return;const card=document.createElement("div");card.className="p2p-market-lock-card p2p-feature-lock-host";card.dataset.p2pMarketLock=key;card.innerHTML='<div style="padding:18px;text-align:center;color:#47615e;font-size:11px;font-weight:700">Market access is restricted</div>';offers.insertBefore(card,offers.firstChild);overlay(card,key)}
@@ -55,8 +55,8 @@ function apply(){
   const offers=document.getElementById("offers");
   const syncMarketLock=()=>{
    let pairValue="";
-   try{pairValue=typeof pair==="function"?String(pair()).toUpperCase():""}catch{}
-   const marketKey=pairValue.includes("USDT")?"usdt_p2p_market":pairValue.includes("TON")?"ton_p2p_market":null;
+   try{pairValue=typeof pair==="function"?String(pair()).toUpperCase():(typeof marketPair!=="undefined"?String(marketPair).toUpperCase():(document.querySelector(".market-tab.active")?.dataset.pair||"").toUpperCase())}catch{}
+   const marketKey=pairValue.includes("TON")&&locked.ton_p2p_market?"ton_p2p_market":pairValue.includes("USDT")&&locked.usdt_p2p_market?"usdt_p2p_market":null;
    const cover=offers?.querySelector(":scope > .p2p-feature-lock-cover");
    if(marketKey&&locked[marketKey])overlay(offers,marketKey);
    else if(cover){

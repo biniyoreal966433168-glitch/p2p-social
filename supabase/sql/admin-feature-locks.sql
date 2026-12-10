@@ -144,6 +144,13 @@ as $$
 declare v_feature text; v_pair text;
 begin
   if tg_table_name = 'p2p_orders' then
+    if tg_op = 'UPDATE'
+       and lower(coalesce(new.status, '')) in ('cancelled','canceled','closed','completed','expired')
+       and new.pair is not distinct from old.pair
+       and new.amount is not distinct from old.amount
+       and new.price is not distinct from old.price then
+      return new;
+    end if;
     v_pair := upper(coalesce(new.pair, ''));
     v_feature := case when v_pair like '%USDT%' then 'market_usdt'
                       when v_pair like '%TON%' then 'market_ton' else null end;
@@ -172,7 +179,7 @@ end;
 $$;
 revoke all on function private.guard_p2p_market_feature_lock() from public;
 drop trigger if exists p2p_orders_feature_lock_guard on public.p2p_orders;
-create trigger p2p_orders_feature_lock_guard before insert on public.p2p_orders
+create trigger p2p_orders_feature_lock_guard before insert or update of pair, amount, price, status on public.p2p_orders
 for each row execute function private.guard_p2p_market_feature_lock();
 drop trigger if exists p2p_trades_feature_lock_guard on public.p2p_trades;
 create trigger p2p_trades_feature_lock_guard before insert on public.p2p_trades
@@ -222,6 +229,10 @@ using (
       and not private.is_feature_locked(
         case when upper(coalesce(pair, '')) like '%USDT%' then 'market_usdt' else 'market_ton' end,
         auth.uid()
+      )
+      and not private.is_feature_locked(
+        case when upper(coalesce(pair, '')) like '%USDT%' then 'market_usdt' else 'market_ton' end,
+        user_id
       ))
 );
 

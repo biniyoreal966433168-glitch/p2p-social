@@ -1,0 +1,52 @@
+(function(){
+"use strict";
+const URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
+const KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
+const labels={ton_wallet:"TON wallet",usdt_wallet:"USDT wallet",ton_p2p_market:"TON P2P market",usdt_p2p_market:"USDT P2P market",message_photo:"Photos in messages",post_photo:"Photos in posts",message_text:"Text in messages",post_text:"Text in posts",id_verification:"Identity verification"};
+const client=window.supabase?.createClient?window.supabase.createClient(URL,KEY):null;
+let locked={};
+function addStyles(){if(document.getElementById("p2pFeatureLockStyles"))return;const s=document.createElement("style");s.id="p2pFeatureLockStyles";s.textContent=`
+.p2p-feature-lock-host{position:relative!important;isolation:isolate}
+.p2p-feature-lock-host>.p2p-feature-lock-cover{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:10px;background:rgba(247,251,250,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);border:1px solid rgba(8,127,115,.18);border-radius:inherit;color:#173b38;text-align:center;pointer-events:auto}
+.p2p-feature-lock-cover .p2p-lock-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.82);box-shadow:0 5px 18px rgba(0,40,35,.12);font-size:11px;font-weight:800}
+.p2p-feature-lock-cover svg{width:22px;height:22px;stroke:#087f73;fill:none;stroke-width:1.8}
+.p2p-feature-lock-cover small{font-size:9px;font-weight:600;color:#60716f}
+.p2p-feature-locked-content{filter:blur(2px)!important;pointer-events:none!important;user-select:none!important}
+.p2p-locked-control{filter:blur(1.3px);opacity:.62!important;cursor:not-allowed!important}
+.p2p-feature-lock-note{display:flex;align-items:center;gap:8px;padding:9px 11px;margin:0 0 9px;border:1px solid rgba(8,127,115,.2);border-radius:10px;background:rgba(255,255,255,.82);color:#31514d;font-size:10px;font-weight:700}
+.p2p-feature-lock-note svg{width:17px;height:17px;flex:0 0 17px;stroke:#087f73;fill:none;stroke-width:1.8}
+`;document.head.appendChild(s)}
+function lockIcon(){return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>'}
+function overlay(el,key){if(!el||el.dataset.p2pLockKey)return;el.dataset.p2pLockKey=key;el.classList.add("p2p-feature-lock-host");[...el.children].forEach(c=>c.classList.add("p2p-feature-locked-content"));const cover=document.createElement("div");cover.className="p2p-feature-lock-cover";cover.innerHTML='<div class="p2p-lock-card">'+lockIcon()+'<span>'+labels[key]+' locked</span><small>Unavailable until unlocked by an administrator</small></div>';el.appendChild(cover)}
+function lockControl(el,key){if(!el)return;el.disabled=true;el.classList.add("p2p-locked-control");el.setAttribute("aria-disabled","true");el.title=labels[key]+" is locked by an administrator"}
+function note(parent,key){if(!parent||parent.querySelector('[data-p2p-lock-note="'+key+'"]'))return;const n=document.createElement("div");n.className="p2p-feature-lock-note";n.dataset.p2pLockNote=key;n.innerHTML=lockIcon()+'<span>'+labels[key]+' is temporarily locked.</span>';parent.insertBefore(n,parent.firstChild)}
+function apply(){
+ addStyles();
+ const path=location.pathname.toLowerCase();
+ if(path.endsWith("/profile.html")||path==="profile.html"){
+  const wallet=document.querySelectorAll("#walletCard .balance-box");
+  if(locked.usdt_wallet){wallet[0]&&overlay(wallet[0],"usdt_wallet");wallet[1]&&overlay(wallet[1],"usdt_wallet")}
+  if(locked.ton_wallet){wallet[2]&&overlay(wallet[2],"ton_wallet");wallet[3]&&overlay(wallet[3],"ton_wallet")}
+  document.querySelectorAll('button[onclick*="openDeposit"]').forEach(b=>{const a=String(b.getAttribute("onclick")||"").toUpperCase();if(a.includes("USDT")&&locked.usdt_wallet||a.includes("TON")&&locked.ton_wallet)lockControl(b,a.includes("USDT")?"usdt_wallet":"ton_wallet")});
+  if(locked.id_verification)document.querySelectorAll('button[onclick*="openVerification"],a[href*="verification=1"]').forEach(b=>lockControl(b,"id_verification"));
+  if(locked.post_text){const t=document.getElementById("postContent");if(t)lockControl(t,"post_text");const b=document.getElementById("createPostButton");if(b)lockControl(b,"post_text")}
+ }
+ if(path.endsWith("/message.html")||path==="message.html"){
+  if(locked.message_text){lockControl(document.getElementById("messageInput"),"message_text");lockControl(document.getElementById("sendMessageButton"),"message_text");note(document.querySelector(".message-input-area"),"message_text")}
+  if(locked.message_photo){lockControl(document.getElementById("photoButton"),"message_photo");note(document.querySelector(".message-input-area"),"message_photo")}
+ }
+ if(path.endsWith("/index.html")||path==="index.html"||path==="/"){
+  if(locked.post_text){lockControl(document.getElementById("postContentInput"),"post_text");note(document.getElementById("createPostModal .modal-content"),"post_text")}
+  if(locked.post_photo){const type=document.getElementById("mediaType");if(type){const opt=[...type.options].find(o=>o.value==="image");if(opt){opt.disabled=true;opt.textContent="Picture · Locked"}}}
+ }
+ if(/(buy|sell)(etb)?\.html$/.test(path)){
+  const parent=document.getElementById("offers")?.parentElement||document.querySelector("main");
+  if(locked.usdt_p2p_market)note(parent,"usdt_p2p_market");
+  if(locked.ton_p2p_market)note(parent,"ton_p2p_market");
+ }
+}
+async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_access");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.locked)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}
+document.addEventListener("click",e=>{const b=e.target?.closest?.('button[onclick*="openVerification"],a[href*="verification=1"]');if(b&&locked.id_verification){e.preventDefault();e.stopImmediatePropagation();return}});
+document.addEventListener("DOMContentLoaded",load,{once:true});
+window.addEventListener("load",()=>{if(!Object.keys(locked).length)load()},{once:true});
+})();

@@ -26,6 +26,8 @@ function note(parent,key){if(!parent||parent.querySelector('[data-p2p-lock-note=
 function marketLockedCard(offers,key){if(!offers||offers.querySelector('[data-p2p-market-lock="'+key+'"]'))return;const card=document.createElement("div");card.className="p2p-market-lock-card p2p-feature-lock-host";card.dataset.p2pMarketLock=key;card.innerHTML='<div style="padding:18px;text-align:center;color:#47615e;font-size:11px;font-weight:700">Market access is restricted</div>';offers.insertBefore(card,offers.firstChild);overlay(card,key)}
 function apply(){
  addStyles();
+ const market=document.getElementById("offers");
+ if(market&&!market.dataset.p2pLockObserver){const observer=new MutationObserver(()=>apply());observer.observe(market,{childList:true});market.dataset.p2pLockObserver="1"}
  const path=location.pathname.toLowerCase();
  if(path.endsWith("/profile.html")||path==="profile.html"){
   const usdtBalance=document.getElementById("usdtBalance")?.closest(".balance-box");

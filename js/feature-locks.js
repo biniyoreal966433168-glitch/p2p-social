@@ -24,28 +24,33 @@ function apply(){
  addStyles();
  const path=location.pathname.toLowerCase();
  if(path.endsWith("/profile.html")||path==="profile.html"){
-  const wallet=document.querySelectorAll("#walletCard .balance-box");
-  if(locked.usdt_wallet){wallet[0]&&overlay(wallet[0],"usdt_wallet");wallet[1]&&overlay(wallet[1],"usdt_wallet")}
-  if(locked.ton_wallet){wallet[2]&&overlay(wallet[2],"ton_wallet");wallet[3]&&overlay(wallet[3],"ton_wallet")}
+  const usdtBalance=document.getElementById("usdtBalance")?.closest(".balance-box");
+  const tonBalance=document.getElementById("tonBalance")?.closest(".balance-box");
+  if(locked.usdt_wallet)overlay(usdtBalance,"usdt_wallet");
+  if(locked.ton_wallet)overlay(tonBalance,"ton_wallet");
   document.querySelectorAll('button[onclick*="openDeposit"]').forEach(b=>{const a=String(b.getAttribute("onclick")||"").toUpperCase();if(a.includes("USDT")&&locked.usdt_wallet||a.includes("TON")&&locked.ton_wallet)lockControl(b,a.includes("USDT")?"usdt_wallet":"ton_wallet")});
   if(locked.id_verification)document.querySelectorAll('button[onclick*="openVerification"],a[href*="verification=1"]').forEach(b=>lockControl(b,"id_verification"));
-  if(locked.post_text){const t=document.getElementById("postContent");if(t)lockControl(t,"post_text");const b=document.getElementById("createPostButton");if(b)lockControl(b,"post_text")}
+  if(locked.post_text){const t=document.getElementById("postContent");if(t)lockControl(t,"post_text");note(t?.closest(".create-box"),"post_text")}
  }
  if(path.endsWith("/message.html")||path==="message.html"){
-  if(locked.message_text){lockControl(document.getElementById("messageInput"),"message_text");lockControl(document.getElementById("sendMessageButton"),"message_text");note(document.querySelector(".message-input-area"),"message_text")}
-  if(locked.message_photo){lockControl(document.getElementById("photoButton"),"message_photo");note(document.querySelector(".message-input-area"),"message_photo")}
+  const verificationMode=new URLSearchParams(location.search).get("verification")==="1";
+  if(locked.message_text){lockControl(document.getElementById("messageInput"),"message_text");note(document.querySelector(".input-row")||document.querySelector(".chat-input")||document.getElementById("messageInput")?.parentElement,"message_text")}
+  if(locked.message_photo){document.querySelectorAll('button[onclick*="photoPicker"],#photoInput').forEach(b=>lockControl(b,"message_photo"));note(document.querySelector(".input-row")||document.getElementById("messageInput")?.parentElement,"message_photo")}
+  if(verificationMode&&locked.id_verification){document.querySelectorAll(".input-row button,.input-row textarea,#photoInput").forEach(b=>lockControl(b,"id_verification"));note(document.querySelector(".input-row")||document.getElementById("messageInput")?.parentElement,"id_verification")}
  }
  if(path.endsWith("/index.html")||path==="index.html"||path==="/"){
-  if(locked.post_text){lockControl(document.getElementById("postContentInput"),"post_text");note(document.getElementById("createPostModal .modal-content"),"post_text")}
-  if(locked.post_photo){const type=document.getElementById("mediaType");if(type){const opt=[...type.options].find(o=>o.value==="image");if(opt){opt.disabled=true;opt.textContent="Picture · Locked"}}}
+  if(locked.post_text){lockControl(document.getElementById("postContentInput"),"post_text");note(document.querySelector("#createPostModal .modal-content"),"post_text")}
+  if(locked.post_photo){const type=document.getElementById("mediaType");if(type){const opt=[...type.options].find(o=>o.value==="image");if(opt){opt.disabled=true;opt.textContent="Picture · Locked"}if(type.value==="image")type.value="text";}note(document.querySelector("#createPostModal .modal-content"),"post_photo")}
  }
- if(/(buy|sell)(etb)?\.html$/.test(path)){
-  const parent=document.getElementById("offers")?.parentElement||document.querySelector("main");
-  if(locked.usdt_p2p_market)note(parent,"usdt_p2p_market");
-  if(locked.ton_p2p_market)note(parent,"ton_p2p_market");
+ if(/\/(buy|sell)[a-z]*\.html$/.test(path)||/^(buy|sell)[a-z]*\.html$/.test(path)){
+  let pairValue="";
+  try{pairValue=typeof pair==="function"?String(pair()).toUpperCase():""}catch{}
+  const marketKey=pairValue.includes("USDT")?"usdt_p2p_market":pairValue.includes("TON")?"ton_p2p_market":null;
+  const offers=document.getElementById("offers");
+  if(marketKey&&locked[marketKey])overlay(offers,marketKey);
  }
 }
-async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_access");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.locked)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}
+async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_locks");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.is_locked===true)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}
 document.addEventListener("click",e=>{const b=e.target?.closest?.('button[onclick*="openVerification"],a[href*="verification=1"]');if(b&&locked.id_verification){e.preventDefault();e.stopImmediatePropagation();return}});
 document.addEventListener("DOMContentLoaded",load,{once:true});
 window.addEventListener("load",()=>{if(!Object.keys(locked).length)load()},{once:true});

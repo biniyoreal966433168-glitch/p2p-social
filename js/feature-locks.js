@@ -15,11 +15,15 @@ function addStyles(){if(document.getElementById("p2pFeatureLockStyles"))return;c
 .p2p-locked-control{filter:blur(1.3px);opacity:.62!important;cursor:not-allowed!important}
 .p2p-feature-lock-note{display:flex;align-items:center;gap:8px;padding:9px 11px;margin:0 0 9px;border:1px solid rgba(8,127,115,.2);border-radius:10px;background:rgba(255,255,255,.82);color:#31514d;font-size:10px;font-weight:700}
 .p2p-feature-lock-note svg{width:17px;height:17px;flex:0 0 17px;stroke:#087f73;fill:none;stroke-width:1.8}
+.p2p-lock-badge{position:absolute;right:3px;top:3px;z-index:4;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.92);border:1px solid rgba(8,127,115,.25);pointer-events:none}
+.p2p-lock-badge svg{width:12px;height:12px;stroke:#087f73;fill:none;stroke-width:2}
+.p2p-market-lock-card{min-height:118px;border:1px solid rgba(8,127,115,.2);border-radius:14px;background:rgba(255,255,255,.75);overflow:hidden}
 `;document.head.appendChild(s)}
 function lockIcon(){return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>'}
 function overlay(el,key){if(!el||el.dataset.p2pLockKey)return;el.dataset.p2pLockKey=key;el.classList.add("p2p-feature-lock-host");[...el.children].forEach(c=>c.classList.add("p2p-feature-locked-content"));const cover=document.createElement("div");cover.className="p2p-feature-lock-cover";cover.innerHTML='<div class="p2p-lock-card">'+lockIcon()+'<span>'+labels[key]+' locked</span><small>Unavailable until unlocked by an administrator</small></div>';el.appendChild(cover)}
-function lockControl(el,key){if(!el)return;el.disabled=true;el.classList.add("p2p-locked-control");el.setAttribute("aria-disabled","true");el.title=labels[key]+" is locked by an administrator"}
+function lockControl(el,key){if(!el)return;el.disabled=true;el.classList.add("p2p-locked-control");el.setAttribute("aria-disabled","true");el.title=labels[key]+" is locked by an administrator";if(el.tagName==="BUTTON"&&!el.querySelector(".p2p-lock-badge")){el.style.position="relative";const badge=document.createElement("span");badge.className="p2p-lock-badge";badge.innerHTML=lockIcon();el.appendChild(badge)}}
 function note(parent,key){if(!parent||parent.querySelector('[data-p2p-lock-note="'+key+'"]'))return;const n=document.createElement("div");n.className="p2p-feature-lock-note";n.dataset.p2pLockNote=key;n.innerHTML=lockIcon()+'<span>'+labels[key]+' is temporarily locked.</span>';parent.insertBefore(n,parent.firstChild)}
+function marketLockedCard(offers,key){if(!offers||offers.querySelector('[data-p2p-market-lock="'+key+'"]'))return;const card=document.createElement("div");card.className="p2p-market-lock-card p2p-feature-lock-host";card.dataset.p2pMarketLock=key;card.innerHTML='<div style="padding:18px;text-align:center;color:#47615e;font-size:11px;font-weight:700">Market access is restricted</div>';offers.insertBefore(card,offers.firstChild);overlay(card,key)}
 function apply(){
  addStyles();
  const path=location.pathname.toLowerCase();

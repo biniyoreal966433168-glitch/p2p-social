@@ -51,7 +51,14 @@ function apply(){
   try{pairValue=typeof pair==="function"?String(pair()).toUpperCase():""}catch{}
   const marketKey=pairValue.includes("USDT")?"usdt_p2p_market":pairValue.includes("TON")?"ton_p2p_market":null;
   const offers=document.getElementById("offers");
-  if(marketKey&&locked[marketKey])overlay(offers,marketKey);
+  if(marketKey&&locked[marketKey]){
+   overlay(offers,marketKey);
+   if(offers&&!offers.dataset.p2pLockObserver){
+    offers.dataset.p2pLockObserver="1";
+    const observer=new MutationObserver(()=>overlay(offers,marketKey));
+    observer.observe(offers,{childList:true});
+   }
+  }
  }
 }
 async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_locks");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.is_locked===true)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}

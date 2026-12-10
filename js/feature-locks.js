@@ -35,7 +35,7 @@ function apply(){
   if(locked.usdt_wallet)overlay(usdtBalance,"usdt_wallet");
   if(locked.ton_wallet)overlay(tonBalance,"ton_wallet");
   document.querySelectorAll('button[onclick*="openDeposit"]').forEach(b=>{const a=String(b.getAttribute("onclick")||"").toUpperCase();if(a.includes("USDT")&&locked.usdt_wallet||a.includes("TON")&&locked.ton_wallet)lockControl(b,a.includes("USDT")?"usdt_wallet":"ton_wallet")});
-  if(locked.id_verification)document.querySelectorAll('button[onclick*="openVerification"],a[href*="verification=1"]').forEach(b=>lockControl(b,"id_verification"));
+  if(locked.id_verification){document.querySelectorAll('button[onclick*="openVerification"],a[href*="verification=1"]').forEach(b=>lockControl(b,"id_verification"));const badgeArea=document.getElementById("profileBadges");if(badgeArea)note(badgeArea.parentElement,"id_verification")}
   if(locked.post_text){const t=document.getElementById("postContent");if(t)lockControl(t,"post_text");note(t?.closest(".create-box"),"post_text")}
  }
  if(path.endsWith("/message.html")||path==="message.html"){

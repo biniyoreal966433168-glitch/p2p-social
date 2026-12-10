@@ -27,7 +27,24 @@ const corsHeaders={
  }
  const BICYCLE_API_TOKEN=Deno.env.get("BICYCLE_API_TOKEN")||"";
 
- async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=30000){
+ async function featureIsAllowed(userId:string,featureKey:string):Promise<boolean>{
+ const{data,error}=await supabase.from("admin_access_policies")
+  .select("scope,decision,updated_at,id")
+  .eq("action_key",featureKey)
+  .or("scope.eq.global,and(scope.eq.user,user_id.eq."+userId+")")
+  .order("scope",{ascending:false})
+  .order("updated_at",{ascending:false})
+  .order("id",{ascending:false})
+  .limit(1);
+ if(error)throw error;
+ return !data?.[0]||data[0].decision!=="restrict";
+}
+function featureLocked(featureKey:string){
+ const labels:Record<string,string>={ton_wallet:"TON wallet",usdt_wallet:"USDT wallet"};
+ return json({success:false,error:(labels[featureKey]||"This feature")+" is temporarily locked by the administrator.",feature_locked:true,feature_key:featureKey},423);
+}
+
+async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=30000){
  const endpoint=String(path||"").trim().replace(/^\/+/,"");
  const requestUrl=new URL(endpoint,BICYCLE_API_URL+"/").toString();
  const response=await fetch(requestUrl,{
@@ -336,6 +353,7 @@ if(action==="withdrawal_policy"){
  return json({success:true,withdrawal_fee_percent:Number(effective("withdrawal_fee_percent")),withdrawal_fixed_ton:Number(effective("withdrawal_fixed_ton")),withdrawal_fixed_usdt:Number(effective("withdrawal_fixed_usdt")),withdrawal_suspended:suspended,locked_ton,locked_usdt});
 }
 if(action==="available_balance"){
+ if(!await featureIsAllowed(userId,"usdt_wallet"))return featureLocked("usdt_wallet");
  const{data:balanceRow,error:balanceError}=await supabase
   .from("usdt_balances")
   .select("usdt_balance")
@@ -365,6 +383,8 @@ if(action==="available_balance"){
  if(action==="address"){
  const currency=String(body.currency||"").toUpperCase();
  if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
+ const featureKey=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,featureKey))return featureLocked(featureKey);
  const addresses=await ensureBicycleDepositAddresses(userId,currency==="USDT");
  const address=String(addresses[currency as "TON"|"USDT"]||"").trim();
  if(!address)throw new Error(`No ${currency} deposit address available after provisioning`);
@@ -374,6 +394,8 @@ if(action==="available_balance"){
 if(action==="balance"){
  const currency=String(body.currency||"USDT").toUpperCase();
  if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
+ const featureKey=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,featureKey))return featureLocked(featureKey);
  const addresses=await ensureBicycleDepositAddresses(userId,currency==="USDT",false);
  const address=String(addresses[currency as "TON"|"USDT"]||"").trim();
  if(!address)return json({error:"No registered "+currency+" deposit address is available."},404);

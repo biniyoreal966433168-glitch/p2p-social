@@ -450,6 +450,8 @@ if(action==="sync_balance"){
  const addresses=await ensureBicycleDepositAddresses(userId,true,false);
 
  for(const currency of["TON","USDT"] as const){
+ const featureKey=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,featureKey)){results.push({currency,locked:true,feature_locked:true,feature_key:featureKey});continue;}
  const depositAddress=String(addresses[currency]||"").trim();
  if(!depositAddress)throw new Error("No registered "+currency+" deposit address is available");
 

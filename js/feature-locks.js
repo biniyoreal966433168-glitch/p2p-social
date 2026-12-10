@@ -24,6 +24,8 @@ function overlay(el,key){if(!el)return;el.dataset.p2pLockKey=key;el.classList.ad
 function lockControl(el,key){if(!el)return;el.disabled=true;el.classList.add("p2p-locked-control");el.setAttribute("aria-disabled","true");el.title=labels[key]+" is locked by an administrator";if(el.tagName==="BUTTON"&&!el.querySelector(".p2p-lock-badge")){el.style.position="relative";const badge=document.createElement("span");badge.className="p2p-lock-badge";badge.innerHTML=lockIcon();el.appendChild(badge)}}
 function note(parent,key){if(!parent||parent.querySelector('[data-p2p-lock-note="'+key+'"]'))return;const n=document.createElement("div");n.className="p2p-feature-lock-note";n.dataset.p2pLockNote=key;n.innerHTML=lockIcon()+'<span>'+labels[key]+' is temporarily locked.</span>';parent.insertBefore(n,parent.firstChild)}
 function marketLockedCard(offers,key){if(!offers||offers.querySelector('[data-p2p-market-lock="'+key+'"]'))return;const card=document.createElement("div");card.className="p2p-market-lock-card p2p-feature-lock-host";card.dataset.p2pMarketLock=key;card.innerHTML='<div style="padding:18px;text-align:center;color:#47615e;font-size:11px;font-weight:700">Market access is restricted</div>';offers.insertBefore(card,offers.firstChild);overlay(card,key)}
+function clearOverlay(el){if(!el)return;el.querySelectorAll(":scope > .p2p-feature-lock-cover").forEach(x=>x.remove());el.classList.remove("p2p-feature-lock-host");delete el.dataset.p2pLockKey;el.querySelectorAll(".p2p-feature-locked-content").forEach(x=>x.classList.remove("p2p-feature-locked-content"))}
+function applyDepositLock(){const modal=document.getElementById("depositModal");if(!modal)return;const usdt=document.getElementById("depositUSDTOption")?.classList.contains("active");const key=usdt?"usdt_wallet":"ton_wallet";const address=document.getElementById("depositAddress"),qr=document.getElementById("depositQR"),copy=document.getElementById("copyDepositAddressButton");if(locked[key]){overlay(address,key);overlay(qr,key);lockControl(copy,key)}else{clearOverlay(address);clearOverlay(qr);if(copy){copy.classList.remove("p2p-locked-control");copy.removeAttribute("aria-disabled");copy.querySelectorAll(".p2p-lock-badge").forEach(x=>x.remove())}}}
 function apply(){
  addStyles();
  const market=document.getElementById("offers");
@@ -32,9 +34,10 @@ function apply(){
  if(path.endsWith("/profile.html")||path==="profile.html"){
   const usdtBalance=document.getElementById("usdtBalance")?.closest(".balance-box");
   const tonBalance=document.getElementById("tonBalance")?.closest(".balance-box");
-  if(locked.usdt_wallet)overlay(usdtBalance,"usdt_wallet");
-  if(locked.ton_wallet)overlay(tonBalance,"ton_wallet");
-  document.querySelectorAll('button[onclick*="openDeposit"]').forEach(b=>{const a=String(b.getAttribute("onclick")||"").toUpperCase();if(a.includes("USDT")&&locked.usdt_wallet||a.includes("TON")&&locked.ton_wallet)lockControl(b,a.includes("USDT")?"usdt_wallet":"ton_wallet")});
+  if(locked.usdt_wallet){overlay(usdtBalance,"usdt_wallet");lockControl(document.getElementById("depositUSDTOption"),"usdt_wallet")}
+  if(locked.ton_wallet){overlay(tonBalance,"ton_wallet");lockControl(document.getElementById("depositTONOption"),"ton_wallet")}
+  applyDepositLock();
+  const depositModal=document.getElementById("depositModal");if(depositModal&&!depositModal.dataset.p2pLockObserver){const observer=new MutationObserver(applyDepositLock);observer.observe(depositModal,{childList:true,subtree:true,attributes:true,characterData:true});depositModal.dataset.p2pLockObserver="1"}
   if(locked.id_verification){document.querySelectorAll('button[onclick*="openVerification"],a[href*="verification=1"]').forEach(b=>lockControl(b,"id_verification"));const badgeArea=document.getElementById("profileBadges");if(badgeArea)note(badgeArea.parentElement,"id_verification")}
   if(locked.post_text){const t=document.getElementById("postContent");if(t)lockControl(t,"post_text");note(t?.closest(".create-box"),"post_text")}
  }

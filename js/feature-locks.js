@@ -43,8 +43,8 @@ function apply(){
  }
  if(path.endsWith("/message.html")||path==="message.html"){
   const verificationMode=new URLSearchParams(location.search).get("verification")==="1";
-  if(locked.message_text){lockControl(document.getElementById("messageInput"),"message_text");note(document.querySelector(".input-row")||document.querySelector(".chat-input")||document.getElementById("messageInput")?.parentElement,"message_text")}
-  if(locked.message_photo){document.querySelectorAll('button[onclick*="photoPicker"],#photoInput').forEach(b=>lockControl(b,"message_photo"));note(document.querySelector(".input-row")||document.getElementById("messageInput")?.parentElement,"message_photo")}
+  if(locked.message_text){lockControl(document.getElementById("messageInput"),"message_text");lockControl(document.getElementById("sendMessageButton"),"message_text");note(document.querySelector(".input-row")||document.querySelector(".chat-input")||document.getElementById("messageInput")?.parentElement,"message_text")}
+  if(locked.message_photo){document.querySelectorAll('button[onclick*="photoPicker"],#photoButton,#photoInput').forEach(b=>lockControl(b,"message_photo"));note(document.querySelector(".input-row")||document.getElementById("messageInput")?.parentElement,"message_photo")}
   if(verificationMode&&locked.id_verification){document.querySelectorAll(".input-row button,.input-row textarea,#photoInput").forEach(b=>lockControl(b,"id_verification"));note(document.querySelector(".input-row")||document.getElementById("messageInput")?.parentElement,"id_verification")}
  }
  if(path.endsWith("/index.html")||path==="index.html"||path==="/"){
@@ -78,7 +78,7 @@ function apply(){
   }
  }
 }
-async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_locks");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.is_locked===true)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}
+async function load(){if(!client)return;try{const{data,error}=await client.rpc("get_my_feature_access");if(error)throw error;locked={};(data||[]).forEach(x=>{if(x.locked===true)locked[String(x.feature_key)]=true});apply()}catch(e){console.warn("Feature lock status unavailable:",e?.message||e)}}
 document.addEventListener("click",e=>{const b=e.target?.closest?.('button[onclick*="openVerification"],a[href*="verification=1"]');if(b&&locked.id_verification){e.preventDefault();e.stopImmediatePropagation();return}});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load,{once:true});else load();
 window.addEventListener("load",()=>{if(!Object.keys(locked).length)load()},{once:true});

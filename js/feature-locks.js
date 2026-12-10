@@ -43,9 +43,9 @@ function apply(){
  }
  if(path.endsWith("/message.html")||path==="message.html"){
   const verificationMode=new URLSearchParams(location.search).get("verification")==="1";
-  if(locked.message_text){lockControl(document.getElementById("messageInput"),"message_text");lockControl(document.getElementById("sendMessageButton"),"message_text");note(document.querySelector(".input-row")||document.querySelector(".chat-input")||document.getElementById("messageInput")?.parentElement,"message_text")}
-  if(locked.message_photo){document.querySelectorAll('button[onclick*="photoPicker"],#photoButton,#photoInput').forEach(b=>lockControl(b,"message_photo"));note(document.querySelector(".input-row")||document.getElementById("messageInput")?.parentElement,"message_photo")}
-  if(verificationMode&&locked.id_verification){document.querySelectorAll(".input-row button,.input-row textarea,#photoInput").forEach(b=>lockControl(b,"id_verification"));note(document.querySelector(".input-row")||document.getElementById("messageInput")?.parentElement,"id_verification")}
+  if(locked.message_text){lockControl(document.getElementById("messageInput"),"message_text");lockControl(document.getElementById("sendMessageButton"),"message_text");note(document.querySelector(".input-hint")||document.getElementById("messageInput")?.parentElement,"message_text")}
+  if(locked.message_photo){document.querySelectorAll('button[onclick*="photoPicker"],#photoButton,#photoInput').forEach(b=>lockControl(b,"message_photo"));note(document.querySelector(".input-hint")||document.getElementById("messageInput")?.parentElement,"message_photo")}
+  if(verificationMode&&locked.id_verification){document.querySelectorAll(".input-row button,.input-row textarea,#photoInput").forEach(b=>lockControl(b,"id_verification"));note(document.querySelector(".input-hint")||document.getElementById("messageInput")?.parentElement,"id_verification")}
  }
  if(path.endsWith("/index.html")||path==="index.html"||path==="/"){
   if(locked.post_text){lockControl(document.getElementById("postContentInput"),"post_text");note(document.querySelector("#createPostModal .modal-content"),"post_text")}

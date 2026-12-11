@@ -41,13 +41,15 @@ function applyProfile(){
  }else if(address){clearLock(address.parentElement);const copy=$("copyDepositAddressButton");if(copy)copy.disabled=false}
 }
 function activeMarketAsset(){
- try{if(typeof window.currency==="function")return String(window.currency()).toUpperCase()}catch{}
  const active=document.querySelector(".market-tab.active");
- return String(active?.dataset.pair||"").split("_")[0].toUpperCase();
+ const pair=String(active?.dataset.pair||document.querySelector("#marketPair")?.value||"").toUpperCase();
+ if(pair){const base=pair.split("_")[0];if(base==="TON"||base==="USDT")return base}
+ try{if(typeof window.currency==="function"){const value=String(window.currency()).toUpperCase();if(value==="TON"||value==="USDT")return value}}catch{}
+ return "USDT";
 }
 function applyMarket(){
  const asset=activeMarketAsset(),key=asset==="TON"?"ton_market":asset==="USDT"?"usdt_market":null;
- const offers=$("offers");if(!offers)return;
+ const offers=$("offers")||document.querySelector(".offer-list");if(!offers)return;
  const locked=!!(key&&state[key]);
  let screen=$("assetMarketLockScreen");
  if(locked){
@@ -82,10 +84,19 @@ async function refresh(){
   state={...state,...rows[0]};style();applyProfile();applyMarket();
  }catch(e){console.warn("P2P Social asset lock status could not be refreshed:",e)}
 }
-document.addEventListener("DOMContentLoaded",()=>{refresh();setInterval(refresh,30000);document.addEventListener("click",e=>{
- if(e.target.closest(".market-tab"))setTimeout(applyMarket,0);
- if(e.target.closest("#tradeSubmitButton,#tradeConfirmOk,#createOrderButton,#submitOrderButton")&&activeMarketAsset()&&state[activeMarketAsset().toLowerCase()+"_market"]===true){e.preventDefault();e.stopImmediatePropagation()}
-},true)});
-window.addEventListener("load",()=>{refresh();setTimeout(applyProfile,500);setTimeout(applyMarket,500)});
+document.addEventListener("DOMContentLoaded",()=>{
+ refresh();setInterval(refresh,15000);
+ const offers=$("offers")||document.querySelector(".offer-list");
+ if(offers&&window.MutationObserver){
+  const observer=new MutationObserver(()=>applyMarket());
+  observer.observe(offers,{childList:true});
+ }
+ document.addEventListener("click",e=>{
+  if(e.target.closest(".market-tab"))setTimeout(applyMarket,0);
+  const asset=activeMarketAsset();
+  if(e.target.closest("#tradeSubmitButton,#tradeConfirmOk,#createOrderButton,#submitOrderButton,.offer-trade")&&state[asset.toLowerCase()+"_market"]===true){e.preventDefault();e.stopImmediatePropagation()}
+ },true);
+});
+window.addEventListener("load",()=>{refresh();setTimeout(applyProfile,500);setTimeout(applyMarket,500);setTimeout(applyMarket,1800)});
 window.P2PAssetLocks={refresh,get state(){return {...state}}};
 })();

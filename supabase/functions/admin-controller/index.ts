@@ -194,12 +194,13 @@ Deno.serve(async (req: Request) => {
       } else {
         mainWalletBalance.status = configuredMainWallet ? "signer_mismatch" : "signer_not_configured";
       }
-      const [walletPolicyResult, userWalletPoliciesResult, amountLocksResult] = await Promise.all([
+      const [walletPolicyResult, userWalletPoliciesResult, amountLocksResult, assetLocksResult] = await Promise.all([
         admin.from("admin_wallet_policy").select("*").eq("id", true).maybeSingle(),
         admin.from("admin_user_wallet_policy").select("*").order("updated_at", { ascending: false }).limit(1000),
         admin.from("admin_wallet_amount_locks").select("*").order("created_at", { ascending: false }).limit(1000),
+        admin.from("admin_asset_access_locks").select("usdt_balance,usdt_address,usdt_market,ton_balance,ton_address,ton_market").eq("id", true).maybeSingle(),
       ]);
-      const policyFailure = [walletPolicyResult, userWalletPoliciesResult, amountLocksResult].find(x => x.error);
+      const policyFailure = [walletPolicyResult, userWalletPoliciesResult, amountLocksResult, assetLocksResult].find(x => x.error);
       if (policyFailure) return reply({ error: "Could not load wallet fee and lock controls" }, 500);
       return reply({
         success: true,
@@ -207,6 +208,7 @@ Deno.serve(async (req: Request) => {
         wallet_policy: walletPolicyResult.data || {},
         user_wallet_policies: userWalletPoliciesResult.data || [],
         wallet_amount_locks: amountLocksResult.data || [],
+        asset_access_locks: assetLocksResult.data || { usdt_balance:false, usdt_address:false, usdt_market:false, ton_balance:false, ton_address:false, ton_market:false },
         main_wallet_balance: mainWalletBalance,
         current_aal: aal,
         actions_require_mfa: true,
@@ -225,6 +227,20 @@ Deno.serve(async (req: Request) => {
     if (aal !== "aal2") return reply({ error: "Complete MFA verification before using admin controls" }, 403);
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+
+    if (action === "set_asset_access_lock") {
+      const key = String(body.key || "");
+      const allowedKeys = ["usdt_balance","usdt_address","usdt_market","ton_balance","ton_address","ton_market"];
+      if (!allowedKeys.includes(key) || typeof body.locked !== "boolean") return reply({ error: "Invalid asset lock request" }, 400);
+      const { data: current, error: readError } = await admin.from("admin_asset_access_locks")
+        .select("usdt_balance,usdt_address,usdt_market,ton_balance,ton_address,ton_market").eq("id", true).maybeSingle();
+      if (readError) return reply({ error: "Could not read current asset lock settings" }, 500);
+      const next = { usdt_balance:false, usdt_address:false, usdt_market:false, ton_balance:false, ton_address:false, ton_market:false, ...(current || {}), [key]: body.locked, id:true, updated_by:authData.user.id, updated_at:new Date().toISOString() };
+      const { data, error } = await admin.from("admin_asset_access_locks").upsert(next).select().single();
+      if (error) return reply({ error: "Could not save asset lock setting. Apply sql/011_asset_access_locks.sql first." }, 500);
+      await logAction(admin, authData.user.id, body.locked ? "asset_access_locked" : "asset_access_unlocked", "asset_access", key, { key, locked:body.locked });
+      return reply({ success:true, action, result:data });
+    }
 
     if (action === "replace_user_deposit_address") {
       const targetUserId = String(body.user_id || "").trim();

@@ -681,7 +681,29 @@ async function submitTransfer(){
   button.textContent="Transfer";
  }
 }
-async function loadUSDTHistory(){let box=$("historyList");box.innerHTML='<div class="history-empty">Loading history...</div>';let r=await supabaseClient.rpc("get_my_transfer_history");if(r.error)return box.innerHTML='<div class="history-empty">Could not load history.</div>';let rows=Array.isArray(r.data)?r.data:[];if(currentHistoryType!="all")rows=rows.filter(x=>String(x.type||x.transaction_type||"").toLowerCase().includes(currentHistoryType));if(!showAllHistory)rows=rows.slice(0,3);if(!rows.length)return box.innerHTML='<div class="history-empty">No history found.</div>';box.innerHTML=rows.map(x=>{let a=Number(x.amount??x.usdt_amount??x.ton_amount??x.value??0),c=String(x.currency||"USDT").toUpperCase(),rawStatus=String(x.status||"completed").toLowerCase(),isFailed=["failed","failure","error","rejected","cancelled","canceled"].includes(rawStatus),isSuccessful=["completed","complete","success","successful","confirmed","done","sent"].includes(rawStatus),statusLabel=isFailed?"Failed":isSuccessful?"Successful":"";return`<div class="history-row"><div class="history-row-top"><span class="history-type">${esc(x.type||x.transaction_type||c)}</span><span class="history-amount ${a>=0?"positive":"negative"}">${a>=0?"+":""}${num(a)} ${c}</span></div><div class="history-meta"><span>${esc(x.created_at?new Date(x.created_at).toLocaleString():"")}</span></div>${statusLabel?`<span class="history-status ${isFailed?"failed":""}">${statusLabel}</span>`:""}</div>`}).join("")}
+async function loadUSDTHistory(){
+ let box=$("historyList");
+ box.innerHTML='<div class="history-empty">Loading history...</div>';
+ const r=await supabaseClient.rpc("get_my_transfer_history");
+ if(r.error)return box.innerHTML='<div class="history-empty">Could not load history.</div>';
+ let rows=Array.isArray(r.data)?r.data:[];
+ if(currentHistoryType!=="all")rows=rows.filter(x=>String(x.type||x.transaction_type||"").toLowerCase().includes(currentHistoryType));
+ if(!showAllHistory)rows=rows.slice(0,3);
+ if(!rows.length)return box.innerHTML='<div class="history-empty">No history found.</div>';
+ box.innerHTML=rows.map(x=>{
+  const a=Number(x.amount??x.usdt_amount??x.ton_amount??x.value??0);
+  const c=String(x.currency||"USDT").toUpperCase();
+  const rawStatus=String(x.status||"completed").toLowerCase();
+  const isFailed=["failed","failure","error","rejected","cancelled","canceled"].includes(rawStatus);
+  const isSuccessful=["completed","complete","success","successful","confirmed","done","sent"].includes(rawStatus);
+  const statusLabel=isFailed?"Failed":isSuccessful?"Successful":rawStatus==="broadcast"?"Broadcast":rawStatus==="broadcast_unknown"?"Admin review":rawStatus==="processing"?"Processing":rawStatus==="pending"?"Pending":rawStatus?rawStatus.replace(/_/g," "):"";
+  const payoutHash=String(x.final_tx_hash||"").trim();
+  const payoutUrl=payoutHash?"https://tonviewer.com/transaction/"+encodeURIComponent(payoutHash):"";
+  const payoutLink=payoutUrl?'<a href="'+payoutUrl+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:7px;color:#087f73;font-size:11px;font-weight:800;text-decoration:none;overflow-wrap:anywhere">Final payout TX · '+esc(payoutHash)+'</a>':"";
+  const destination=x.destination?'<div style="margin-top:5px;font-size:10px;color:#7a8494;overflow-wrap:anywhere">To: '+esc(x.destination)+'</div>':"";
+  return '<div class="history-row"><div class="history-row-top"><span class="history-type">'+esc(x.type||x.transaction_type||c)+'</span><span class="history-amount '+(a>=0?"positive":"negative")+'">'+(a>=0?"+":"")+num(a)+' '+esc(c)+'</span></div><div class="history-meta"><span>'+esc(x.created_at?new Date(x.created_at).toLocaleString():"")+'</span></div>'+(statusLabel?'<span class="history-status '+(isFailed?"failed":"")+'">'+esc(statusLabel)+'</span>':"")+payoutLink+destination+'</div>';
+ }).join("");
+}
 function setHistoryType(t){currentHistoryType=t;["All","Deposit","Withdrawal"].forEach(x=>$("historyTab"+x).classList.toggle("active",x.toLowerCase()===t));loadUSDTHistory()}
 function openHistorySection(){$("historyModal").classList.add("show");loadUSDTHistory()}
 function closeHistorySection(){$("historyModal").classList.remove("show")}

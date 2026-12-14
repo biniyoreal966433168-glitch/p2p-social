@@ -84,22 +84,15 @@ function profileOrderAsset(){
 function applyProfileOrderLock(){
  const button=$("submitOrderButton");if(!button)return;
  const asset=profileOrderAsset(),locked=state[asset.toLowerCase()+"_market"]===true;
+ button.disabled=false;
+ delete button.dataset.assetLockDisabled;
+ button.removeAttribute("aria-disabled");
  if(locked){
-  button.disabled=true;
-  button.dataset.assetLockDisabled="1";
-  button.textContent=asset+" P2P Market Locked";
-  button.title=asset+" P2P Market is locked by an administrator.";
-  button.setAttribute("aria-disabled","true");
- }else if(button.dataset.assetLockDisabled==="1"){
-  button.disabled=false;
-  delete button.dataset.assetLockDisabled;
-  button.removeAttribute("aria-disabled");
+  button.title=asset+" P2P Market is locked by an administrator. Click Create Sell Order to see why it cannot be submitted.";
+ }else{
   button.removeAttribute("title");
-  const type=String($("orderModalType")?.textContent||"").toUpperCase();
-  button.textContent=type.includes("SELL")?"Create Sell Order":"Create Buy Order";
  }
 }
-
 async function refresh(){
  try{
   const r=await fetch(SUPABASE_URL+"/rest/v1/admin_asset_access_locks?id=eq.true&select=usdt_balance,usdt_address,usdt_market,ton_balance,ton_address,ton_market",{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,Accept:"application/json"},cache:"no-store"});

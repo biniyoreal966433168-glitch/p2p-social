@@ -491,7 +491,7 @@ if(action==="sync_balance"){
  },400);
 
  const pair=String(body.trading_pair||((currency+"_"+String(body.fiat_currency||"ETB")))).toUpperCase();
- await ensureBicycleDepositAddresses(userId);
+ await ensureBicycleDepositAddresses(userId,true,false);
 
  const{data:address,error:addressError}=await supabase
  .from("bicycle_deposit_addresses")

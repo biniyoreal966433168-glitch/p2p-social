@@ -28,7 +28,7 @@
       var controller=new AbortController();
       var timeout=setTimeout(function(){controller.abort();},6500);
       try{
-        await fetch(new URL('./?p2p_network_check='+Date.now(), document.baseURI).toString(),{
+        await fetch(new URL('/?p2p_network_check='+Date.now(), location.origin).toString(),{
           method:'HEAD',cache:'no-store',credentials:'same-origin',signal:controller.signal
         });
         clearTimeout(timeout);

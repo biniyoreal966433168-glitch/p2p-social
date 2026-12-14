@@ -5,6 +5,9 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const BICYCLE_BASE_RAW = Deno.env.get("BICYCLE_API_URL") || "";
 const BICYCLE_TOKEN = Deno.env.get("BICYCLE_API_TOKEN") || "";
+const TONCENTER_API_KEY = Deno.env.get("TONCENTER_API_KEY") || Deno.env.get("TONCENTER_API_TOKEN") || "";
+const MAIN_WALLET_ADDRESS = Deno.env.get("BICYCLE_MAIN_WALLET_ADDRESS") || "";
+const EXPECTED_MAIN_WALLET = "UQCt8Gf5ZHPmoXW_d6x0Ttt551tIg-KJZSx1CsSIIwE8NYUv";
 const ALLOWED_ORIGIN = "https://p2p-social.vercel.app";
 
 const corsHeaders = {
@@ -98,6 +101,83 @@ function isExplicitReject(error: unknown): boolean {
     error.status >= 400 && error.status < 500;
 }
 
+function normalizeTonAddress(input: string): string | null {
+  const value = String(input || "").trim();
+  const raw = value.match(/^(-1|0):([0-9a-fA-F]{64})$/);
+  if (raw) return raw[1] + ":" + raw[2].toLowerCase();
+  if (!/^[A-Za-z0-9_-]{48}$/.test(value)) return null;
+  try {
+    let encoded = value.replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - encoded.length % 4) % 4);
+    const binary = atob(encoded);
+    if (binary.length !== 36) return null;
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    if ((bytes[0] & 0x80) !== 0 || (bytes[0] & 0x3f) !== 0x11) return null;
+    const workchain = bytes[1] > 127 ? bytes[1] - 256 : bytes[1];
+    if (workchain !== -1 && workchain !== 0) return null;
+    let crc = 0;
+    for (let i = 0; i < 34; i++) {
+      crc ^= bytes[i] << 8;
+      for (let bit = 0; bit < 8; bit++) crc = (crc & 0x8000)
+        ? ((crc << 1) ^ 0x1021) & 0xffff
+        : (crc << 1) & 0xffff;
+    }
+    if (bytes[34] !== ((crc >> 8) & 255) || bytes[35] !== (crc & 255)) return null;
+    const hash = Array.from(bytes.slice(2, 34), b => b.toString(16).padStart(2, "0")).join("");
+    return workchain + ":" + hash;
+  } catch { return null; }
+}
+
+async function liveSourceBalance(currency: string, address: string): Promise<number> {
+  if (currency === "TON") {
+    const response = await fetch(
+      "https://toncenter.com/api/v2/getAddressBalance?address=" + encodeURIComponent(address),
+      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) },
+    );
+    const raw = await response.text();
+    let data: any = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("Invalid TON Center TON balance response."); }
+    if (!response.ok || data?.ok !== true) {
+      throw new Error(String(data?.error || data?.description || "TON Center HTTP " + response.status));
+    }
+    const nano = Number(String(data?.result ?? ""));
+    if (!Number.isFinite(nano) || nano < 0) throw new Error("Invalid TON balance returned for seller wallet.");
+    return nano / 1_000_000_000;
+  }
+
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (TONCENTER_API_KEY) headers["X-API-Key"] = TONCENTER_API_KEY;
+  const master = "0:B113A994B5024A16719F69139328EB759596C38A25F59028B146FECDC3621DFE";
+  let lastError = "TON Center USDT balance request failed.";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(
+        "https://toncenter.com/api/v3/jetton/wallets?owner_address=" + encodeURIComponent(address) +
+        "&jetton_address=" + encodeURIComponent(master) + "&limit=100",
+        { headers, signal: AbortSignal.timeout(20000) },
+      );
+      const raw = await response.text();
+      let data: any = {};
+      try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error("Invalid TON Center USDT balance response."); }
+      if (!response.ok) {
+        lastError = String(data?.error || data?.message || "TON Center HTTP " + response.status);
+        if (response.status !== 429 && response.status < 500) throw new Error(lastError);
+        if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+        continue;
+      }
+      const wallet = Array.isArray(data?.jetton_wallets) ? data.jetton_wallets[0] : null;
+      const rawBalance = Number(String(wallet?.balance ?? "0"));
+      if (!Number.isFinite(rawBalance) || rawBalance < 0) throw new Error("Invalid USDT balance returned for seller wallet.");
+      return rawBalance / 1_000_000;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      if (attempt === 2) throw new Error(lastError);
+      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+    }
+  }
+  throw new Error(lastError);
+}
+
 function amountString(value: number, currency: string): string {
   return value.toFixed(currency === "TON" ? 9 : 6).replace(/\.?0+$/, "");
 }
@@ -184,6 +264,12 @@ Deno.serve(async (req: Request) => {
     const currency = String(order.pair || "").split("_")[0].toUpperCase();
     if (!["TON", "USDT"].includes(currency)) return json({ success: false, error: "Unsupported P2P release currency." }, 400);
 
+    const configuredMain = normalizeTonAddress(MAIN_WALLET_ADDRESS);
+    const expectedMain = normalizeTonAddress(EXPECTED_MAIN_WALLET);
+    if (!configuredMain || configuredMain !== expectedMain) {
+      return json({ success: false, error: "P2P release blocked: BICYCLE_MAIN_WALLET_ADDRESS is not the verified Bicycle main-wallet address." }, 503);
+    }
+
     const amount = Number(trade.amount);
     if (!Number.isFinite(amount) || amount <= 0) return json({ success: false, error: "Invalid P2P trade amount." }, 400);
     const decimals = currency === "TON" ? 9 : 6;
@@ -200,6 +286,21 @@ Deno.serve(async (req: Request) => {
     if (lockError) throw lockError;
     if (Number(lockAmount || 0) + 1e-9 < amount) {
       return json({ success: false, error: "The seller's P2P-locked balance does not cover this trade amount." }, 409);
+    }
+
+    const totalLocked = Math.max(0, Number(lockAmount || 0));
+    const sourceBalance = await liveSourceBalance(currency, sellerAddress);
+    const tonFeeReserve = currency === "TON" ? 0.05 : 0;
+    if (sourceBalance + 1e-9 < totalLocked + tonFeeReserve) {
+      return json({
+        success: false,
+        error: "Seller wallet balance does not cover all existing P2P locks plus the TON network-fee reserve. No Bicycle sweep was submitted.",
+        currency,
+        blockchain_balance: sourceBalance,
+        p2p_locked_balance: totalLocked,
+        ton_fee_reserve: tonFeeReserve,
+        requested_trade_amount: amount,
+      }, 409);
     }
 
     const { data: wallets, error: walletsError } = await admin.from("bicycle_deposit_addresses")

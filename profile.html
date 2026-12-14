@@ -806,7 +806,7 @@ async function loadMyOrders(){
  }catch(e){console.error("Order history JavaScript error:",e);box.innerHTML='<div class="order-empty">Order history failed to load. Please refresh and try again.</div>'}
 }
 function setMyOrdersFilter(t){myOrdersFilter=["buy","sell"].includes(t)?t:"all";["all","buy","sell"].forEach(x=>{let id="ordersTab"+x.charAt(0).toUpperCase()+x.slice(1),b=$(id);if(b)b.classList.toggle("active",myOrdersFilter===x)});loadMyOrders()}
-async function cancelOrder(id){if(!confirm("Cancel this order?"))return;try{await p2pOrders({action:"cancel_order",order_id:id});await refreshWallet();await loadMyOrders();alert("Order cancelled.")}catch(e){alert("Could not cancel order: "+e.message)}}
+async function cancelOrder(id){if(!confirm("Cancel this order?"))return;try{const{data,error}=await supabaseClient.rpc("cancel_p2p_order",{p_order_id:Number(id)});if(error)throw Error(error.message);if(data?.success!==true)throw Error(data?.message||"Order was not cancelled.");await refreshWallet();await loadMyOrders();alert("Order cancelled.")}catch(e){alert("Could not cancel order: "+e.message)}}
 function openMyOrdersSection(){const m=$("myOrdersSectionModal");if(!m)return;activeP2POnly=false;showAllOrders=true;m.querySelector("h3").textContent="Order History";m.querySelector(".history-tabs").style.display="grid";m.querySelector(".list-controls").style.display="flex";$("ordersViewButton").style.display="";$("ordersViewButton").textContent="Show Latest 3";const b=m.querySelector(".modal-box");if(b){b.style.width="min(96vw,1040px)";b.style.maxWidth="1040px";b.style.maxHeight="92vh";b.style.overflowY="auto";b.style.boxSizing="border-box"}m.classList.add("show");m.style.display="flex";m.style.zIndex="99999";m.style.visibility="visible";m.style.opacity="1";m.setAttribute("aria-modal","true");m.setAttribute("role","dialog");loadMyOrders()}
 function openActiveP2POrders(){openMyOrdersSection();activeP2POnly=true;const m=$("myOrdersSectionModal");m.querySelector("h3").textContent="Active P2P Orders";m.querySelector(".history-tabs").style.display="none";$("ordersViewButton").style.display="none";loadMyOrders()}
 function closeMyOrdersSection(){activeP2POnly=false;const m=$("myOrdersSectionModal");if(!m)return;$("ordersViewButton").style.display="";m.querySelector(".history-tabs").style.display="grid";m.querySelector(".list-controls").style.display="flex";m.querySelector("h3").textContent="Order History";m.classList.remove("show");m.style.display="none";m.style.zIndex="";m.style.visibility="";m.style.opacity="";m.removeAttribute("aria-modal");m.removeAttribute("role");const b=m.querySelector(".modal-box");if(b){b.style.width="";b.style.maxWidth="";b.style.maxHeight="";b.style.overflowY="";b.style.boxSizing=""}}
@@ -851,7 +851,7 @@ function closeOrderModal(){$("orderModal").classList.remove("show")}
 async function createOrder(){
  let a=Number($("orderAmount").value),p=Number($("orderPrice").value),pay=[...$("orderPayment").selectedOptions].map(o=>o.value).join(", "),country=$("orderCountry").value,fiat=ORDER_COUNTRY_CURRENCY[country]||"ETB",b=$("submitOrderButton"),timer=Number($("orderTimer").value||15),minLimit=$("orderMinLimit").value.trim()===""?null:Number($("orderMinLimit").value),maxLimit=$("orderMaxLimit").value.trim()===""?null:Number($("orderMaxLimit").value),eligibility=$("orderEligibility").value.trim();
  const levelField=$("orderEligibilityLevel");if(levelField){const raw=levelField.value.trim(),n=Number(raw);if(raw!==""&&(!Number.isInteger(n)||n<1||n>100)){levelField.setCustomValidity("Enter a whole number from 1 to 100.");levelField.reportValidity();return;}if(raw==="")$("orderEligibility").value=$("orderEligibility").value.split("|").filter(x=>x&&!/^level:\d+$/.test(x)).join("|");}
- if(!Number.isFinite(a)||a<=0)return alert("Enter a valid amount.");
+ if(!Number.isFinite(a)||a<=0.3)return alert("Order amount must be greater than 0.3 "+orderCurrency+".");
  if(!Number.isFinite(p)||p<=0)return alert("Enter a valid price.");
  if(!pay)return alert("Select a payment method.");
  if(minLimit!==null&&(!Number.isFinite(minLimit)||minLimit<0))return alert("Enter a valid minimum limit.");
@@ -859,22 +859,31 @@ async function createOrder(){
  if(minLimit!==null&&maxLimit!==null&&minLimit>maxLimit)return alert("Minimum limit cannot exceed maximum limit.");
  if(minLimit!==null&&minLimit>a*p)return alert("Minimum limit cannot exceed this order total.");
  if(maxLimit!==null&&maxLimit>a*p)return alert("Maximum limit cannot exceed this order total.");
- b.disabled=true;b.textContent="Creating...";profileStatus("Creating P2P order","Submitting your order…","loading");
+ b.disabled=true;b.textContent="Creating...";profileStatus("Creating P2P order","Saving your order in the database…","loading");
  try{
   const{user,error}=await authUser();if(error||!user)throw Error("Please login again.");
   if(orderType==="sell"){
    await loadBlockchainBalances();await loadLockedBalances();
    let available=getAvailableBalance(orderCurrency);
    if(a>available)throw Error("Insufficient "+orderCurrency+" balance.");
-   const r=await bicycle({action:"create_sell_order",currency:orderCurrency,amount:a,price:p,payment_method:pay,country_code:country,fiat_currency:fiat,trading_pair:orderCurrency+"_"+fiat,payment_time_limit:timer,min_amount:minLimit,max_amount:maxLimit,eligibility:eligibility||null},user,90000);
-   if(!r?.success)throw Error(r?.error||"Sell order was not created.");
-   closeOrderModal();await refreshWallet();await loadMyOrders();
-   profileStatus("Order created successfully","Your Sell "+orderCurrency+" order is now active.","success");
-  }else{
-   await p2pOrders({action:"create_buy_order",currency:orderCurrency,amount:a,price:p,payment_method:pay,country_code:country,fiat_currency:fiat,trading_pair:orderCurrency+"_"+fiat,payment_time_limit:timer,min_amount:minLimit,max_amount:maxLimit,eligibility:eligibility||null});
-   closeOrderModal();await refreshWallet();await loadMyOrders();
-   profileStatus("Order created successfully","Your Buy "+orderCurrency+" order is now active.","success");
   }
+  const{data:created,error:createError}=await supabaseClient.rpc("create_p2p_market_order",{
+   p_order_type:orderType,
+   p_currency:orderCurrency,
+   p_amount:a,
+   p_price:p,
+   p_payment_method:pay,
+   p_trading_pair:orderCurrency+"_"+fiat,
+   p_payment_time_limit:timer,
+   p_min_amount:minLimit,
+   p_max_amount:maxLimit,
+   p_eligibility:eligibility||null,
+   p_fee_transaction_hash:null
+  });
+  if(createError)throw Error(createError.message||"Database could not create the P2P order.");
+  if(!created?.id)throw Error("Database did not return the created order.");
+  closeOrderModal();await refreshWallet();await loadMyOrders();
+  profileStatus("Order created successfully","Your "+(orderType==="sell"?"Sell ":"Buy ")+orderCurrency+" order is now active.","success");
  }catch(e){profileStatus("Could not create order",e.message||String(e),"error")}
  finally{b.disabled=false;b.textContent=orderType==="sell"?"Create Sell Order":"Create Buy Order"}
 }

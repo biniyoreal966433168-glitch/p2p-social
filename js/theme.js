@@ -58,6 +58,8 @@
     startedAt=performance.now();
     makeOverlay().classList.add("p2p-fingerprint-active");
     overlay.classList.remove("fp-complete");
+    progressRing?.style.setProperty("--fp-progress","0%");
+    overlay.querySelectorAll(".fp-fingerprint path").forEach(path=>{path.style.animation="none";void path.getBoundingClientRect();path.style.animation="";});
     stateLabel.textContent="Keep holding…";
     countLabel.textContent="5.0s";
     updateProgress();

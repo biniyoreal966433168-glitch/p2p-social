@@ -559,7 +559,31 @@ body.night-mode{background:radial-gradient(ellipse at 50% 0%,#123d4a 0%,#081b2b 
 @media(prefers-reduced-motion:reduce){.market-3d-backdrop:before,.market-3d-backdrop:after{animation:none!important}}
 
 </style>
-</head><body>
+<style>
+/* Full-screen transition while opening the trade conversation. */
+#p2pTradeNavigationLoader{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ z-index:100000!important;display:none!important;align-items:center!important;justify-content:center!important;
+ padding:24px!important;background:rgba(245,247,251,.98)!important;
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+#p2pTradeNavigationLoader.show{display:flex!important}
+#p2pTradeNavigationLoader .p2p-loader-card{
+ display:flex;flex-direction:column;align-items:center;gap:14px;min-width:230px;
+ padding:30px 34px;border:1px solid #dcebe7;border-radius:22px;background:#fff;
+ box-shadow:0 18px 55px rgba(7,94,84,.18);color:#173b36;text-align:center
+}
+#p2pTradeNavigationLoader .p2p-loader-logo{width:58px;height:58px;object-fit:contain;padding:7px;border-radius:16px;background:linear-gradient(135deg,#064e46,#10a889)}
+#p2pTradeNavigationLoader .p2p-loader-brand{font-size:20px;font-weight:800}
+#p2pTradeNavigationLoader .p2p-loader-brand span{color:#087f73}
+#p2pTradeNavigationLoader .p2p-loader-spinner{width:34px;height:34px;border:3px solid #d8eee9;border-top-color:#087f73;border-radius:50%;animation:p2pTradeSpin .75s linear infinite}
+#p2pTradeNavigationLoader .p2p-loader-message{font-size:13px;color:#667b76}
+@keyframes p2pTradeSpin{to{transform:rotate(360deg)}}
+body.night-mode #p2pTradeNavigationLoader{background:rgba(15,23,42,.98)!important}
+body.night-mode #p2pTradeNavigationLoader .p2p-loader-card{background:#172033;border-color:#344b52;color:#d8fff5}
+body.night-mode #p2pTradeNavigationLoader .p2p-loader-message{color:#b5c3c8}
+@media(prefers-reduced-motion:reduce){#p2pTradeNavigationLoader .p2p-loader-spinner{animation:none}}
+</style></head><body>
 <div class="market-3d-backdrop" aria-hidden="true"><div id="marketEarth"></div><span class="market-3d-stars"></span></div>
  </div>
 
@@ -626,7 +650,7 @@ function updateView(){const b=$("offerViewButton");if(filteredOffers.length<=15)
 function toggleOffers(){offersExpanded=!offersExpanded;render()}
 function pendingNotice(){toast("Pending Payment: this sell offer already has an active trade.","warning")}
 function viewUser(id){if(id)location.href="user_profile.html?user_id="+encodeURIComponent(id)}
-async function openExisting(tradeId,sellerId){const u=await getUsername(sellerId),p=new URLSearchParams({trade_id:String(tradeId),order_id:String(tradeId)});if(u)p.set("username",u);p.set("source","market");location.href="message.html?"+p}
+async function openExisting(tradeId,sellerId){showP2PTradeNavigationLoader("Opening your existing trade message...");try{const u=await getUsername(sellerId),p=new URLSearchParams({trade_id:String(tradeId),order_id:String(tradeId)});if(u)p.set("username",u);p.set("source","market");location.href="message.html?"+p}catch(e){hideP2PTradeNavigationLoader();toast("Could not open trade message: "+err(e),"error")}}
 
 function getOfferBankName(offer){return offer?.bank_name||offer?.bankName||offer?.payment_details?.bank_name||offer?.payment_details?.bankName||""}
 function tradeBankBrandMarkup(offer){const name=getOfferBankName(offer);return name?`<div class="trade-bank-brand"><span class="trade-bank-brand-label">BANK / PROVIDER</span><strong>${html(name)}</strong></div>`:""}
@@ -668,7 +692,7 @@ async function loadTradePaymentDetails(tradeId,paymentMethod){
  if(error)throw error;return Array.isArray(data)?data[0]||{}:data||{};
 }
 
-async function openMessages(tradeId,offer,paymentMethod){if(!tradeId||!offer?.user_id){toast("Trade started, but seller information is missing.","error");return}try{const seller=offer.user_id;let{data:c,error}=await sb.from("conversations").select("id").eq("user_one",currentUser.id).eq("user_two",seller).maybeSingle();if(error)throw error;if(!c){const r=await sb.from("conversations").select("id").eq("user_one",seller).eq("user_two",currentUser.id).maybeSingle();if(r.error)throw r.error;c=r.data}if(!c){const r=await sb.from("conversations").insert({user_one:currentUser.id,user_two:seller}).select("id").single();if(r.error){const x=await sb.from("conversations").select("id").eq("user_one",seller).eq("user_two",currentUser.id).maybeSingle();if(x.error)throw r.error;c=x.data}else c=r.data}if(!c?.id)throw Error("Conversation could not be created.");const paymentDetails=await loadTradePaymentDetails(tradeId,paymentMethod);const messageContent=" P2P Buy started. Please complete the payment for this trade."+tradePaymentMessage(paymentMethod,paymentDetails);const{data:old,error:me}=await sb.from("messages").select("id").eq("conversation_id",c.id).eq("sender_id",currentUser.id).eq("message_type","order").eq("order_id",tradeId).maybeSingle();if(me)throw me;if(!old){const{error:e}=await sb.from("messages").insert({conversation_id:c.id,sender_id:currentUser.id,content:messageContent,message_type:"order",order_id:tradeId});if(e)throw e}const u=await getUsername(seller),p=new URLSearchParams({trade_id:String(tradeId),order_id:String(tradeId)});if(u)p.set("username",u);p.set("source","market");location.href="message.html?"+p}catch(e){toast("Trade started, but the P2P trade message could not be created: "+err(e),"error")}}
+async function openMessages(tradeId,offer,paymentMethod){if(!tradeId||!offer?.user_id){toast("Trade started, but seller information is missing.","error");return}showP2PTradeNavigationLoader("Preparing your buy trade message...");try{const seller=offer.user_id;let{data:c,error}=await sb.from("conversations").select("id").eq("user_one",currentUser.id).eq("user_two",seller).maybeSingle();if(error)throw error;if(!c){const r=await sb.from("conversations").select("id").eq("user_one",seller).eq("user_two",currentUser.id).maybeSingle();if(r.error)throw r.error;c=r.data}if(!c){const r=await sb.from("conversations").insert({user_one:currentUser.id,user_two:seller}).select("id").single();if(r.error){const x=await sb.from("conversations").select("id").eq("user_one",seller).eq("user_two",currentUser.id).maybeSingle();if(x.error)throw r.error;c=x.data}else c=r.data}if(!c?.id)throw Error("Conversation could not be created.");const paymentDetails=await loadTradePaymentDetails(tradeId,paymentMethod);const messageContent=" P2P Buy started. Please complete the payment for this trade."+tradePaymentMessage(paymentMethod,paymentDetails);const{data:old,error:me}=await sb.from("messages").select("id").eq("conversation_id",c.id).eq("sender_id",currentUser.id).eq("message_type","order").eq("order_id",tradeId).maybeSingle();if(me)throw me;if(!old){const{error:e}=await sb.from("messages").insert({conversation_id:c.id,sender_id:currentUser.id,content:messageContent,message_type:"order",order_id:tradeId});if(e)throw e}const u=await getUsername(seller),p=new URLSearchParams({trade_id:String(tradeId),order_id:String(tradeId)});if(u)p.set("username",u);p.set("source","market");location.href="message.html?"+p}catch(e){hideP2PTradeNavigationLoader();toast("Trade started, but the P2P trade message could not be created: "+err(e),"error")}}
 async function checkBuyerEligibility(offer){
  const raw=offer?.eligibility??offer?.eligibility_requirements??offer?.eligibility_requirement??offer?.eligible_for??offer?.eligibility_criteria??offer?.requirements;
  let required=[];

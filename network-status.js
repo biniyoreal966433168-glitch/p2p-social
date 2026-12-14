@@ -18,7 +18,19 @@
     document.body.appendChild(overlay);
     return overlay;
   }
-  function show(){ensureOverlay().style.display='flex';document.body.classList.add('p2p-network-offline');}
+  function show(networkRestricted){
+    var el=ensureOverlay();
+    el.querySelector('h2').textContent=networkRestricted?'5G connection required':'No internet connection';
+    el.querySelector('p').textContent=networkRestricted
+      ?'P2P Social is available to regular users on a detected 5G mobile connection. Switch to 5G mobile data and turn off Wi-Fi. Admin accounts can use any network.'
+      :'P2P Social is offline. Check your internet connection. Your current page will return automatically when the connection is restored.';
+    var spinner=el.querySelector('.p2p-network-spin');
+    if(spinner)spinner.style.display=networkRestricted?'none':'block';
+    var small=el.querySelector('.p2p-network-small');
+    if(small)small.textContent=networkRestricted?'Network access restricted':'Reconnecting…';
+    el.style.display='flex';
+    document.body.classList.add('p2p-network-offline');
+  }
   function hide(){if(overlay) overlay.style.display='none';document.body.classList.remove('p2p-network-offline');}
   var adminCache={token:'',value:false,checkedAt:0};
   var SUPABASE_URL='https://mbsvuwrgigqfporxwpfr.supabase.co';
@@ -71,14 +83,7 @@
   async function enforceNetworkPolicy(){
     if(await isVerifiedAdmin())return true;
     if(isFiveGLike())return true;
-    ensureOverlay();
-    overlay.querySelector('h2').textContent='5G connection required';
-    overlay.querySelector('p').textContent='P2P Social is available to regular users on a detected 5G mobile connection. Switch to 5G mobile data and turn off Wi-Fi. Admin accounts can use any network.';
-    var spinner=overlay.querySelector('.p2p-network-spin');
-    if(spinner)spinner.style.display='none';
-    var small=overlay.querySelector('.p2p-network-small');
-    if(small)small.textContent='Network access restricted';
-    show();
+    show(true);
     return false;
   }
   async function check(){

@@ -395,8 +395,8 @@ async function start(){
   user=data.session.user;
   authUI();
   const app=$("app"),loader=$("p2pBrandLoader");
+  if(loader){loader.classList.remove("hide");const label=loader.querySelector(".p2p-loader-message");if(label)label.textContent="Opening your trade message...";}
   if(app)app.style.display="flex";
-  if(loader)loader.classList.add("hide");
   const startupTasks=[
    ["profile",()=>profileLoad()],
    ["presence",()=>updateMyLastSeen()],
@@ -408,12 +408,13 @@ async function start(){
   results.forEach((result,index)=>{if(result.status==="rejected")console.warn("Messages "+startupTasks[index][0]+" initialization failed:",result.reason)});
   try{globalRT();notificationRT()}catch(e){console.warn("Messages realtime initialization failed:",e)}
   try{await urlOpen()}catch(e){console.error("Message deep-link initialization failed:",e);notify(0,"Could not open the linked conversation: "+(e?.message||"Please try again."))}
+  if(loader)loader.classList.add("hide");
   if(window.__p2pMessagePresenceTimer)clearInterval(window.__p2pMessagePresenceTimer);
   window.__p2pMessagePresenceTimer=setInterval(()=>{updateMyLastSeen().catch(e=>console.warn("Presence heartbeat failed:",e))},5000);
  }catch(e){
   console.error("Messages authentication/startup failed:",e);
   const loader=$("p2pBrandLoader");
-  if(loader)loader.classList.add("hide");
+  if(loader){const label=loader.querySelector(".p2p-loader-message");if(label)label.textContent="Messages could not fully load. Showing available content...";loader.classList.add("hide");}
   if(e?.message?.toLowerCase?.().includes("auth")||e?.status===401){location.replace("login.html");return}
   const app=$("app");if(app)app.style.display="flex";
   chatList.innerHTML='<div class="loading">Could not initialize Messages.<br><small>'+esc(e?.message||"Please refresh and try again.")+'</small></div>';

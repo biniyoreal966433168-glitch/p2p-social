@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     if (!allowed) return json({ error: "Admin access required" }, 403);
 
     const checkedAt = new Date().toISOString();
-    const [profiles, verifiedUsers, unverifiedUsers, trades, disputedTrades, paymentUnconfirmed,
+    const [profiles, verifiedUsers, unverifiedUsers, trades, disputedTrades, paymentUnconfirmed, releaseRequests,
       orders, activeOrders, userReports, openUserReports, postReports, pendingPostReports,
       deposits, withdrawals, pendingWithdrawals, balanceSnapshots, walletLedger,
       tonTransfers, usdtTransfers, notifications, securityEvents, auditLogs, featureRegistry] = await Promise.all([
@@ -71,6 +71,7 @@ Deno.serve(async (req: Request) => {
       countRows(admin, "p2p_trades"),
       countRows(admin, "p2p_trades", { column: "status", value: "disputed" }),
       countRows(admin, "p2p_trades", { column: "payment_confirmed", value: false }),
+      countRows(admin, "p2p_release_requests"),
       countRows(admin, "p2p_orders"),
       countRows(admin, "p2p_orders", { column: "status", value: "active" }),
       countRows(admin, "user_reports"),
@@ -93,7 +94,7 @@ Deno.serve(async (req: Request) => {
     const metrics = {
       profiles, verified_users: verifiedUsers, unverified_users: unverifiedUsers,
       trades, disputed_trades: disputedTrades, payment_unconfirmed_trades: paymentUnconfirmed,
-      orders, active_orders: activeOrders, user_reports: userReports, open_user_reports: openUserReports,
+      p2p_release_requests: releaseRequests, orders, active_orders: activeOrders, user_reports: userReports, open_user_reports: openUserReports,
       post_reports: postReports, pending_post_reports: pendingPostReports,
       deposit_addresses: deposits, withdrawals, pending_withdrawals: pendingWithdrawals,
       balance_snapshots: balanceSnapshots, wallet_ledger: walletLedger,
@@ -129,14 +130,14 @@ Deno.serve(async (req: Request) => {
     }
 
     const tables = [
-      "profiles", "p2p_orders", "p2p_trades", "user_reports", "post_reports",
+      "profiles", "p2p_orders", "p2p_trades", "p2p_release_requests", "user_reports", "post_reports",
       "bicycle_deposit_addresses", "bicycle_withdrawals", "bicycle_balance_snapshots",
       "wallet_balance_ledger", "ton_transfers", "usdt_transfers", "notifications",
       "admin_feature_registry", "admin_security_events", "admin_audit_logs",
     ];
     const counts = await Promise.all(tables.map(async table => [table, await countRows(admin, table)] as const));
 
-    const recentTables = ["ton_transfers", "usdt_transfers", "p2p_trades", "p2p_orders", "bicycle_withdrawals", "bicycle_sweep_requests", "bicycle_balance_snapshots", "bicycle_deposit_addresses", "wallet_balance_ledger"];
+    const recentTables = ["ton_transfers", "usdt_transfers", "p2p_trades", "p2p_release_requests", "p2p_orders", "bicycle_withdrawals", "bicycle_sweep_requests", "bicycle_balance_snapshots", "bicycle_deposit_addresses", "wallet_balance_ledger"];
     const recentResults = await Promise.all(recentTables.map(async (table) => {
       const orderColumn = table === "bicycle_balance_snapshots" ? "checked_at" : "created_at";
       const rowLimit = table === "bicycle_balance_snapshots" || table === "bicycle_deposit_addresses" ? 1000 : 100;

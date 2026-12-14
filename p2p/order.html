@@ -2940,129 +2940,54 @@ async function confirmBuyerPayment(){
 
 async function releaseTrade(){
 
-  if(
-    !currentTrade ||
-    actionBusy
-  ){
+  if(!currentTrade || actionBusy) return;
+  const rpcTradeId = requireRpcTradeId();
+  if(!rpcTradeId) return;
 
-    return;
-
-  }
-
-
-  const rpcTradeId =
-    requireRpcTradeId();
-
-
-  if(!rpcTradeId){
-
-    return;
-
-  }
-
-
-  if(
-    isTradeExpired(
-      currentTrade
-    )
-  ){
-
-    toast(
-      "This trade has expired."
-    );
-
+  if(isTradeExpired(currentTrade)){
+    toast("This trade has expired.");
     await reloadTrade();
-
     return;
-
   }
 
+  if(!confirm("Release the trade to the buyer through the Bicycle main wallet?")) return;
 
-  if(
-    !confirm(
-      "Release the trade to the buyer?"
-    )
-  ){
-
-    return;
-
-  }
-
-
-  actionBusy =
-    true;
-
-
-  setButtonBusy(
-    "releaseBtn",
-    "Releasing..."
-  );
-
+  actionBusy = true;
+  setButtonBusy("releaseBtn","Releasing...");
 
   try{
-
-    const {
-      data,
-      error
-    } =
-    await supabaseClient.rpc(
-      "p2p_release_trade",
-      {
-        p_trade_id:
-          rpcTradeId,
-
-        p_user_id:
-          currentUser.id
-      }
-    );
-
+    let { data, error } = await supabaseClient.functions.invoke("p2p-release", {
+      body: { action: "release", trade_id: rpcTradeId }
+    });
 
     if(error){
-
-      console.error(
-        "SELLER RELEASE:",
-        error
-      );
-
-      toast(
-        friendlyError(
-          error,
-          "Trade release failed."
-        )
-      );
-
-      return;
-
+      let message = error.message || "P2P release request failed.";
+      try{
+        const response = error.context;
+        if(response && typeof response.clone === "function"){
+          const detail = await response.clone().json();
+          if(detail){ data = detail; message = detail.error || detail.message || message; }
+        }
+      }catch{}
+      if(!data) throw new Error(message);
     }
 
+    if(!data?.success || data?.status !== "completed"){
+      toast(data?.error || ("Release status: " + (data?.status || "unknown") + ". No completion was recorded."));
+      await reloadTrade();
+      return;
+    }
 
-    console.log(
-      "RELEASE RESULT:",
-      data
-    );
-
-
-    toast(
-      "Trade released successfully."
-    );
-
-
+    toast("Both Bicycle broadcasts were acknowledged. Trade completed.");
     await refreshUserIdentity();
-
     await reloadTrade();
-
+  }catch(error){
+    console.error("SELLER RELEASE:",error);
+    toast(friendlyError(error,"Trade release failed."));
   }finally{
-
-    actionBusy =
-      false;
-
-    resetButton(
-      "releaseBtn",
-      "💵 Release Trade"
-    );
-
+    actionBusy = false;
+    resetButton("releaseBtn","💵 Release Trade");
   }
-
 }
 
 

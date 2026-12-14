@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#087f73">
+<link rel="icon" href="./p2p-logo.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.json">
+<title>Plans • P2P Social</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+:root{color-scheme:light}body{background:#f5f7fb;color:#172033;padding-bottom:82px}
+button,input,textarea,select{font:inherit}button,a{ -webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,#075e54,#087f73);color:#fff;padding:14px 18px;box-shadow:0 5px 18px rgba(7,94,84,.12)}
+.header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1050px;margin:auto}
+.brand{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-size:19px;font-weight:800}
+.brand img{width:39px;height:39px;object-fit:contain}
+.header-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.header-links a,.header-links button{border:1px solid #ffffff55;background:#ffffff20;color:#fff;text-decoration:none;border-radius:9px;padding:9px 11px;font-size:12px;font-weight:700}
+main{max-width:900px;margin:0 auto;padding:22px 16px}
+.hero{background:#fff;border:1px solid #e7eeec;border-radius:18px;padding:20px;box-shadow:0 4px 16px #12232d0b}
+.eyebrow{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#087f73;font-weight:800}
+h1{font-size:25px;letter-spacing:-.5px;margin-top:7px}
+.subtitle{font-size:13px;line-height:1.55;color:#687386;margin-top:8px;max-width:650px}
+.hero-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.primary,.secondary,.danger{border:0;border-radius:10px;padding:11px 15px;font-weight:700;font-size:13px;cursor:pointer}
+.primary{background:#087f73;color:#fff}.secondary{background:#edf5f3;color:#087f73}.danger{background:#fff0f0;color:#c0392b}
+.form-panel{display:none;background:#fff;border:1px solid #dceae6;border-radius:17px;padding:18px;margin-top:14px;box-shadow:0 4px 16px #12232d0b}
+.form-panel.open{display:block}.form-title{font-size:17px;font-weight:800;margin-bottom:14px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{min-width:0}.field.full{grid-column:1/-1}
+label{display:block;font-size:12px;font-weight:700;color:#53616e;margin-bottom:6px}
+input,select,textarea{width:100%;border:1px solid #dfe5eb;border-radius:10px;background:#fff;color:#172033;padding:11px 12px;outline:none;font-size:14px}
+input:focus,select:focus,textarea:focus{border-color:#087f73;box-shadow:0 0 0 3px #087f7318}
+textarea{min-height:105px;resize:vertical;line-height:1.5}
+.price-row{display:grid;grid-template-columns:1fr 115px;gap:8px}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.form-note{font-size:11px;color:#7b8794;line-height:1.45;margin-top:10px}
+.feed-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 2px 12px;flex-wrap:wrap}
+.feed-head h2{font-size:18px}.feed-tools{display:flex;gap:8px;flex-wrap:wrap}
+.feed-tools input{width:min(230px,58vw);padding:9px 11px;font-size:12px}
+.feed-tools select{width:auto;padding:9px 10px;font-size:12px}
+.feed{display:flex;flex-direction:column;gap:12px}
+.plan-card{background:#fff;border:1px solid #e8edf0;border-radius:16px;padding:16px;box-shadow:0 3px 13px #12232d08;min-width:0}
+.plan-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.plan-name{font-size:16px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.plan-owner{font-size:11px;color:#87919d;margin-top:5px}
+.status{display:inline-flex;align-items:center;padding:5px 8px;border-radius:20px;background:#eaf7f2;color:#087f73;font-size:10px;font-weight:800;white-space:nowrap;text-transform:capitalize}
+.status.completed{background:#edf1f5;color:#667085}.status.cancelled{background:#fff0f0;color:#c0392b}
+.plan-price{font-size:20px;font-weight:800;color:#087f73;margin-top:14px;letter-spacing:-.3px;overflow-wrap:anywhere}
+.plan-date{font-size:11px;color:#667085;margin-top:5px}
+.plan-details{font-size:13px;color:#465363;line-height:1.6;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.plan-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #edf0f3;margin-top:14px;padding-top:11px}
+.plan-actions button{border:0;background:transparent;color:#087f73;font-size:12px;font-weight:700;padding:5px 7px;cursor:pointer}
+.plan-actions button.delete{color:#c0392b}
+.empty,.loading,.error{background:#fff;border:1px solid #e8edf0;border-radius:14px;padding:28px 18px;text-align:center;color:#7b8794;font-size:13px;line-height:1.5}
+.toast{position:fixed;left:50%;bottom:85px;transform:translate(-50%,15px);opacity:0;pointer-events:none;background:#172033;color:#fff;border-radius:10px;padding:11px 15px;font-size:12px;z-index:100;transition:.2s;max-width:90%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;height:68px;background:#fff;border-top:1px solid #e3e7eb;display:flex;justify-content:space-around;align-items:center;z-index:30;padding:0 4px}
+.bottom-nav a{flex:1;text-align:center;text-decoration:none;color:#6b7280;font-size:10px;font-weight:600;padding:10px 2px}
+.bottom-nav a.active{color:#087f73;font-weight:800}
+@media(max-width:560px){header{padding:11px 12px}.brand{font-size:16px}.brand img{width:34px;height:34px}.header-links{gap:5px}.header-links a,.header-links button{padding:8px;font-size:10px}main{padding:15px 11px}.hero{padding:17px}h1{font-size:22px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.plan-card{padding:14px}.plan-price{font-size:18px}}
+body.night-mode{background:#101820;color:#e8eef2}body.night-mode .hero,body.night-mode .form-panel,body.night-mode .plan-card,body.night-mode .empty,body.night-mode .loading,body.night-mode .error{background:#1b2731;border-color:#34434e;color:#e8eef2}body.night-mode .subtitle,body.night-mode .plan-owner,body.night-mode .plan-date,body.night-mode .plan-details,body.night-mode .form-note{color:#aab7c2}body.night-mode input,body.night-mode select,body.night-mode textarea{background:#111c25;color:#e8eef2;border-color:#40515d}body.night-mode label{color:#c2ccd4}body.night-mode .bottom-nav{background:#17232c;border-color:#34434e}body.night-mode .bottom-nav a{color:#aab7c2}body.night-mode .bottom-nav a.active{color:#56c6b2}body.night-mode .plan-actions{border-color:#34434e}body.night-mode .secondary{background:#263b3a;color:#8ce0d1}
+</style>
+</head>
+<body>
+<header><div class="header-row">
+<a class="brand" href="./index.html"><img src="./p2p-logo.svg" alt="P2P Social"><span>P2P <span style="color:#b9fff1">Social</span></span></a>
+<div class="header-links"><a href="./index.html">Home</a><a href="./buy.html">Buy</a><a href="./sell.html">Sell</a><button type="button" id="themeButton">Day / Night</button></div>
+</div></header>
+<main>
+<section class="hero">
+<div class="eyebrow">P2P Social • Community</div>
+<h1>What Is Your Plan?</h1>
+<p class="subtitle">Share a product, service, project, or personal plan with the P2P Social community. Everyone can view published plans. You can manage the plans you create.</p>
+<div class="hero-actions"><button class="primary" id="newPlanButton" type="button">Create a plan</button><a class="secondary" href="./profile.html" style="text-decoration:none">My profile</a></div>
+</section>
+<section class="form-panel" id="formPanel">
+<div class="form-title" id="formTitle">Create a plan</div>
+<form id="planForm">
+<div class="form-grid">
+<div class="field full"><label for="productName">Product / plan name *</label><input id="productName" maxlength="120" required placeholder="Example: New phone, clothing shop, business project"></div>
+<div class="field"><label for="price">Price *</label><div class="price-row"><input id="price" type="number" min="0.000001" step="0.000001" required placeholder="0.00"><select id="currency"><option>ETB</option><option>USD</option><option>USDT</option><option>TON</option><option>GRAM</option></select></div></div>
+<div class="field"><label for="planDate">Plan date *</label><input id="planDate" type="date" required></div>
+<div class="field"><label for="planStatus">Status</label><select id="planStatus"><option value="open">Open</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div>
+<div class="field full"><label for="details">Other details</label><textarea id="details" maxlength="3000" placeholder="Describe your plan, product condition, quantity, location, delivery, or other useful information..."></textarea></div>
+</div>
+<div class="form-note">Your plan will be visible to all visitors. Do not include passwords, private keys, or sensitive personal information.</div>
+<div class="form-actions"><button class="secondary" type="button" id="cancelFormButton">Cancel</button><button class="primary" type="submit" id="savePlanButton">Publish plan</button></div>
+</form>
+</section>
+<div class="feed-head"><h2>Community plans</h2><div class="feed-tools"><input id="searchPlans" type="search" placeholder="Search plans..."><select id="filterPlans" aria-label="Filter plans"><option value="all">All plans</option><option value="open">Open</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div></div>
+<section class="feed" id="plansFeed"><div class="loading">Loading community plans...</div></section>
+</main>
+<nav class="bottom-nav"><a href="./index.html">Home</a><a href="./buy.html">Buy</a><a href="./sell.html">Sell</a><a class="active" href="./plan.html">Plans</a><a href="./message.html">Messages</a><a href="./profile.html">Profile</a></nav>
+<div class="toast" id="toast"></div>
+<script>
+const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let currentSession=null,currentUser=null,plans=[],editingPlanId=null;
+const $=id=>document.getElementById(id);
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+function localDate(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
+function showToast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
+function formatDate(value){if(!value)return "Date not set";const d=new Date(value+"T00:00:00");return d.toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});}
+function openForm(plan){if(!currentUser){location.href="./login.html";return;}editingPlanId=plan?.id||null;$("formTitle").textContent=plan?"Edit plan":"Create a plan";$("savePlanButton").textContent=plan?"Save changes":"Publish plan";$("productName").value=plan?.product_name||"";$("price").value=plan?.price??"";$("currency").value=plan?.currency||"ETB";$("planDate").value=plan?.plan_date||localDate();$("planStatus").value=plan?.status||"open";$("details").value=plan?.details||"";$("formPanel").classList.add("open");$("formPanel").scrollIntoView({behavior:"smooth",block:"start"});}
+function closeForm(){$("formPanel").classList.remove("open");$("planForm").reset();$("planDate").value=localDate();editingPlanId=null;}
+function renderPlans(){const q=$("searchPlans").value.trim().toLowerCase(),filter=$("filterPlans").value;const visible=plans.filter(p=>(filter==="all"||p.status===filter)&&(!q||[p.product_name,p.owner_name,p.details,p.currency].some(v=>String(v||"").toLowerCase().includes(q))));if(!visible.length){$("plansFeed").innerHTML='<div class="empty">No plans found. Be the first to publish a plan.</div>';return;}
+$("plansFeed").innerHTML=visible.map(p=>{const mine=currentUser&&p.user_id===currentUser.id;const status=escapeHtml(p.status||"open");return '<article class="plan-card"><div class="plan-top"><div><div class="plan-name">'+escapeHtml(p.product_name)+'</div><div class="plan-owner">Published by '+escapeHtml(p.owner_name||"P2P Social user")+' · '+escapeHtml(new Date(p.created_at).toLocaleDateString())+'</div></div><span class="status '+status+'">'+status+'</span></div><div class="plan-price">'+escapeHtml(Number(p.price).toLocaleString(undefined,{maximumFractionDigits:6}))+' '+escapeHtml(p.currency)+'</div><div class="plan-date">Plan date: '+escapeHtml(formatDate(p.plan_date))+'</div>'+(p.details?'<div class="plan-details">'+escapeHtml(p.details)+'</div>':'')+(mine?'<div class="plan-actions"><button type="button" data-action="edit" data-id="'+escapeHtml(p.id)+'">Edit plan</button><button type="button" class="delete" data-action="delete" data-id="'+escapeHtml(p.id)+'">Delete plan</button></div>':'')+'</article>';}).join("");}
+async function loadPlans(){const{data,error}=await supabaseClient.from("user_plans").select("*").order("created_at",{ascending:false}).limit(200);if(error){$("plansFeed").innerHTML='<div class="error">Could not load plans: '+escapeHtml(error.message)+'</div>';return;}plans=data||[];renderPlans();}
+async function savePlan(event){event.preventDefault();if(!currentUser){location.href="./login.html";return;}const product_name=$("productName").value.trim(),price=Number($("price").value),currency=$("currency").value,plan_date=$("planDate").value,details=$("details").value.trim(),status=$("planStatus").value;if(product_name.length<2||!Number.isFinite(price)||price<=0||!plan_date){showToast("Enter a valid name, price, and date.");return;}const button=$("savePlanButton");button.disabled=true;button.textContent=editingPlanId?"Saving...":"Publishing...";let ownerName=currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"P2P Social user";const{data:profile}=await supabaseClient.from("profiles").select("display_name,username,first_name,last_name").eq("id",currentUser.id).maybeSingle();if(profile)ownerName=profile.display_name||[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.username||ownerName;const payload={product_name,price,currency,plan_date,details,status,owner_name:ownerName};let result;if(editingPlanId){result=await supabaseClient.from("user_plans").update(payload).eq("id",editingPlanId).eq("user_id",currentUser.id);}else{result=await supabaseClient.from("user_plans").insert({...payload,user_id:currentUser.id});}button.disabled=false;button.textContent=editingPlanId?"Save changes":"Publish plan";if(result.error){showToast("Could not save plan: "+result.error.message);return;}closeForm();showToast(editingPlanId?"Plan updated.":"Plan published.");await loadPlans();}
+async function deletePlan(id){if(!currentUser||!confirm("Delete this plan? This cannot be undone."))return;const{error}=await supabaseClient.from("user_plans").delete().eq("id",id).eq("user_id",currentUser.id);if(error){showToast("Could not delete plan: "+error.message);return;}showToast("Plan deleted.");await loadPlans();}
+$("planForm").addEventListener("submit",savePlan);$("newPlanButton").addEventListener("click",()=>openForm());$("cancelFormButton").addEventListener("click",closeForm);$("searchPlans").addEventListener("input",renderPlans);$("filterPlans").addEventListener("change",renderPlans);$("plansFeed").addEventListener("click",event=>{const button=event.target.closest("button[data-action]");if(!button)return;const plan=plans.find(p=>p.id===button.dataset.id);if(!plan)return;if(button.dataset.action==="edit")openForm(plan);if(button.dataset.action==="delete")deletePlan(plan.id);});
+$("themeButton").addEventListener("click",()=>{document.body.classList.toggle("night-mode");localStorage.setItem("p2p-plan-theme",document.body.classList.contains("night-mode")?"night":"day");});if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
+async function start(){ $("planDate").value=localDate();const{data,error}=await supabaseClient.auth.getSession();if(error)console.warn(error.message);currentSession=data?.session||null;currentUser=currentSession?.user||null;if(!currentUser){$("newPlanButton").textContent="Sign in to create a plan";}await loadPlans();}
+supabaseClient.auth.onAuthStateChange((_event,session)=>{currentSession=session;currentUser=session?.user||null;if(!currentUser)$("newPlanButton").textContent="Sign in to create a plan";else $("newPlanButton").textContent="Create a plan";renderPlans();});
+start();
+</script>
+</body>
+</html>

@@ -16,6 +16,7 @@
     overlay.setAttribute('aria-live','assertive');
     overlay.innerHTML='<div class="p2p-network-card"><img class="p2p-network-logo" src="/p2p-logo.svg" alt="P2P Social logo" width="88" height="88" fetchpriority="high"><h2>No internet connection</h2><p>P2P Social is offline. Check your internet connection. Your current page will return automatically when the connection is restored.</p><div class="p2p-network-spin"></div><div class="p2p-network-small">Reconnecting…</div></div>';
     document.body.appendChild(overlay);
+    attachHiddenBypass();
     return overlay;
   }
   function show(networkRestricted){
@@ -33,6 +34,27 @@
   }
   function hide(){if(overlay) overlay.style.display='none';document.body.classList.remove('p2p-network-offline');}
   var adminCache={token:'',value:false,checkedAt:0};
+  /* Hidden three-tap bypass for the 5G gate; no on-screen hint or label. */
+  var networkGateBypassed=false,logoTapCount=0,logoTapTimer=null;
+  function attachHiddenBypass(){
+    var logo=overlay&&overlay.querySelector('.p2p-network-logo');
+    if(!logo||logo.dataset.p2pTripleTapBound==='1')return;
+    logo.dataset.p2pTripleTapBound='1';
+    logo.addEventListener('click',function(){
+      if(networkGateBypassed)return;
+      logoTapCount++;
+      if(logoTapTimer)clearTimeout(logoTapTimer);
+      if(logoTapCount>=3){
+        networkGateBypassed=true;
+        logoTapCount=0;
+        if(logoTapTimer)clearTimeout(logoTapTimer);
+        logoTapTimer=null;
+        hide();
+        return;
+      }
+      logoTapTimer=setTimeout(function(){logoTapCount=0;logoTapTimer=null;},1200);
+    });
+  }
   var SUPABASE_URL='https://mbsvuwrgigqfporxwpfr.supabase.co';
   var SUPABASE_KEY='sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa';
   function getStoredSession(){
@@ -81,6 +103,7 @@
     return type==='cellular' && effective==='4g' && Number(connection.downlink)>=10;
   }
   async function enforceNetworkPolicy(){
+    if(networkGateBypassed)return true;
     if(await isVerifiedAdmin())return true;
     if(isFiveGLike())return true;
     show(true);

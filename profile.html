@@ -866,6 +866,27 @@ async function createOrder(){
    let available=getAvailableBalance(orderCurrency);
    if(a>available)throw Error("Insufficient "+orderCurrency+" balance.");
   }
+  let feeTransactionHash=null;
+  const invokeFee=async(payload)=>{
+   let{data,error}=await supabaseClient.functions.invoke("p2p-fee",{body:payload});
+   if(error){
+    let message=error.message||"P2P fee service failed.";
+    try{const response=error.context;if(response&&typeof response.clone==="function"){const detail=await response.clone().json();if(detail){data=detail;message=detail.error||detail.message||message}}}catch{}
+    if(!data)throw Error(message);
+   }
+   if(!data?.success)throw Error(data?.error||"P2P fee request failed.");
+   return data;
+  };
+  const feeQuote=await invokeFee({action:"quote",currency:orderCurrency,order_amount:a});
+  if(feeQuote.fee_required===true){
+   if(!feeQuote.wallet_address||!feeQuote.platform_wallet)throw Error("P2P fee wallet details are unavailable.");
+   alert("P2P order creation fee: "+num(feeQuote.fee_amount)+" "+orderCurrency+"\nSend this amount to:\n"+feeQuote.platform_wallet+"\nThen paste the transaction hash.");
+   const enteredHash=prompt("Paste the P2P creation fee transaction hash:");
+   if(!enteredHash||!enteredHash.trim())throw Error("P2P fee verification was cancelled.");
+   const verifiedFee=await invokeFee({action:"verify",currency:orderCurrency,order_amount:a,wallet_address:feeQuote.wallet_address,transaction_hash:enteredHash.trim(),fee_amount:feeQuote.fee_amount});
+   if(verifiedFee.verified!==true)throw Error(verifiedFee.error||"P2P creation fee was not verified.");
+   feeTransactionHash=enteredHash.trim();
+  }
   const{data:created,error:createError}=await supabaseClient.rpc("create_p2p_market_order",{
    p_order_type:orderType,
    p_currency:orderCurrency,
@@ -877,7 +898,7 @@ async function createOrder(){
    p_min_amount:minLimit,
    p_max_amount:maxLimit,
    p_eligibility:eligibility||null,
-   p_fee_transaction_hash:null
+   p_fee_transaction_hash:feeTransactionHash
   });
   if(createError)throw Error(createError.message||"Database could not create the P2P order.");
   if(!created?.id)throw Error("Database did not return the created order.");

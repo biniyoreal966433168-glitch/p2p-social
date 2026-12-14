@@ -111,24 +111,47 @@ function renderOperationStatuses(){
   return '<tr><td>'+esc(pick(x,["sender_id","from_user_id","user_id","sender_address"]))+'</td><td style="max-width:190px;overflow-wrap:anywhere">'+esc(pick(x,["recipient_address","destination","to_address","receiver_address","recipient_id"]))+'</td><td>'+esc(pick(x,["currency","asset","token"]))+'</td><td>'+num(x.amount,x.currency==="TON"?9:6)+' '+esc(pick(x,["currency","asset"],""))+'</td><td style="min-width:190px;max-width:240px;white-space:normal">'+statusPill(stopped)+'</td><td style="min-width:280px;max-width:390px;white-space:normal;overflow-wrap:anywhere;font-size:9px">'+esc(details)+'</td><td style="min-width:220px;max-width:320px;white-space:normal;overflow-wrap:anywhere;color:'+(errorText(x)==="No error recorded in the database."?"var(--muted)":"var(--red)")+'">'+esc(errorText(x))+'</td><td>'+ (fee===null?"—":num(fee,x.currency==="TON"?9:6)+" "+esc(pick(x,["currency","asset"],"")))+'</td><td>'+ (swept===null?"—":num(swept,x.currency==="TON"?9:6)+" "+esc(pick(x,["currency","asset"],"")))+'</td><td>'+statusPill(state)+'</td><td>'+statusPill(sweepState)+'</td><td>'+txLink(sweepHash)+'</td><td>'+txLink(hash)+'</td><td>'+dt(x.created_at)+'</td><td>'+dt(x.updated_at||x.completed_at)+'</td></tr>';
  };
  rows("transferStatusRows",transferRecords,transferRow,15);
- const trades=recent.p2p_trades||[],orders=recent.p2p_orders||[];
+ const trades=recent.p2p_trades||[],orders=recent.p2p_orders||[],releases=recent.p2p_release_requests||[];
  const p2pRow=x=>{
   const id=String(x.id??"—"),order=orders.find(o=>String(o.id)===String(x.order_id))||{};
+  const release=releases.find(r=>String(r.trade_id)===String(x.id))||null;
   const state=String(x.status||"unknown").toLowerCase(),paid=x.payment_confirmed===true;
-  const amount=x.amount??order.amount??null;
+  const amount=release?.amount??x.amount??order.amount??null;
   const pair=String(order.pair||"USDT/ETB").toUpperCase();
   const asset=pair.includes("TON")?"TON":"USDT";
-  const completed=state==="completed";
-  const stage=completed?"Internal balance credit completed":state==="payment_sent"?(paid?"Payment confirmed · awaiting seller release":"Payment sent · confirmation pending"):state==="disputed"?"Release paused · trade disputed":state==="cancelled"?"Cancelled · no release":state==="pending"?"Awaiting buyer payment":"Trade status · "+state;
-  const reason=pick(x,["dispute_reason","cancel_reason"],"No failure or cancellation reason recorded.");
-  const fee=Number(x.platform_fee_amount||0)+Number(x.trader_commission_amount||0);
-  const releaseStatus=completed?"internal_credit_completed":state==="payment_sent"?(paid?"awaiting_seller_release":"payment_not_confirmed"):state==="disputed"?"held_dispute":state==="cancelled"?"not_released":state;
-  const ids=["Request / trade ID: "+id,"Trade number: "+pick(x,["trade_number"]),"Order ID: "+pick(x,["order_id"]),"Bicycle request ID: not recorded","Sweep query / ID: not recorded","Trader ID: "+pick(x,["trader_id"])].join(" · ");
-  const mechanism="Current release function credits the buyer's internal USDT balance; it does not call Bicycle or broadcast a sweep/payout.";
-  const sweepStatus="not_recorded_by_release_function";
-  const noTx="Not recorded";
+  const stage1=String(release?.stage1_status||"not_started").toLowerCase();
+  const stage2=String(release?.stage2_status||"not_started").toLowerCase();
+  let stage="No Bicycle release request recorded";
+  if(release?.status==="completed")stage="Both Bicycle broadcasts acknowledged";
+  else if(stage1==="broadcast"&&stage2==="failed")stage="Seller → Main broadcast; Main → buyer failed";
+  else if(stage1==="broadcast"&&stage2==="broadcast_unknown")stage="Seller → Main broadcast; Main → buyer outcome unknown";
+  else if(stage1==="broadcast")stage="Seller → Main broadcast; Main → buyer not yet confirmed";
+  else if(stage1==="broadcast_unknown")stage="Seller → Main outcome unknown; second stage not submitted";
+  else if(stage1==="failed")stage="Seller → Main failed; second stage not submitted";
+  else if(release?.status)stage="Release request: "+String(release.status).replace(/_/g," ");
+  else if(state==="payment_sent"&&paid)stage="Payment confirmed · awaiting seller release";
+  else if(state==="payment_sent")stage="Payment sent · confirmation pending";
+  else if(state==="disputed")stage="Release paused · trade disputed";
+  else if(state==="cancelled")stage="Cancelled · no release";
+  else if(state==="completed")stage="Legacy completion · no Bicycle release record";
+  else if(state==="pending")stage="Awaiting buyer payment";
+  else stage="Trade status · "+state;
+  const reason=release?.stage1_error||release?.stage2_error||pick(x,["dispute_reason","cancel_reason"],"No failure or cancellation reason recorded.");
+  const fee=release?Number(release.fee_amount||0):Number(x.platform_fee_amount||0)+Number(x.trader_commission_amount||0);
+  const releaseStatus=release?.status|| (state==="completed"?"legacy_completed_no_broadcast_record":state);
+  const ids=[
+   "Release request ID: "+pick(release,["id"],"not recorded"),
+   "Trade ID: "+id,
+   "Order ID: "+pick(x,["order_id"]),
+   "Seller → Main query ID: "+pick(release,["stage1_query_id"],"not recorded"),
+   "Main → Buyer query ID: "+pick(release,["stage2_query_id"],"not recorded")
+  ].join(" · ");
+  const sweepHash=release?.stage1_message_hash||"";
+  const finalHash=release?.stage2_message_hash||"";
+  const mechanism=release?"Seller → Main → Buyer via Bicycle.":"No blockchain release request has been submitted.";
+  const sweepAmount=release?.amount??null;
   const recipient=String(x.buyer_id||"—")+" (buyer) · seller: "+String(x.seller_id||"—");
-  return '<tr><td style="min-width:190px;max-width:250px;overflow-wrap:anywhere">'+esc(recipient)+'</td><td>'+esc(asset)+' · '+esc(pair)+'</td><td>'+ (amount===null?"—":num(amount,asset==="TON"?9:6)+" "+esc(asset))+'</td><td style="min-width:190px;max-width:250px;white-space:normal">'+statusPill(stage)+'<div class="muted">'+esc(mechanism)+'</div></td><td style="min-width:300px;max-width:420px;white-space:normal;overflow-wrap:anywhere;font-size:9px">'+esc(ids)+'</td><td style="min-width:200px;max-width:280px;white-space:normal;overflow-wrap:anywhere;color:'+(reason==="No failure or cancellation reason recorded."?"var(--muted)":"var(--red)")+'">'+esc(reason)+'</td><td>'+num(fee,asset==="TON"?9:6)+' '+esc(asset)+'<div class="muted">Platform + trader commission</div></td><td>Not recorded</td><td>'+statusPill(releaseStatus)+'<div class="muted">Trade: '+esc(state)+' · payment: '+(paid?"confirmed":"not confirmed")+'</div></td><td>'+statusPill(sweepStatus)+'</td><td>'+esc(noTx)+'</td><td>'+esc(noTx)+'</td><td>'+dt(x.created_at)+'</td><td>'+dt(x.updated_at)+'</td></tr>';
+  return '<tr><td style="min-width:190px;max-width:250px;overflow-wrap:anywhere">'+esc(recipient)+'</td><td>'+esc(asset)+' · '+esc(pair)+'</td><td>'+(amount===null?"—":num(amount,asset==="TON"?9:6)+" "+esc(asset))+'</td><td style="min-width:190px;max-width:250px;white-space:normal">'+statusPill(stage)+'<div class="muted">'+esc(mechanism)+'</div></td><td style="min-width:300px;max-width:420px;white-space:normal;overflow-wrap:anywhere;font-size:9px">'+esc(ids)+'</td><td style="min-width:200px;max-width:280px;white-space:normal;overflow-wrap:anywhere;color:'+(reason==="No failure or cancellation reason recorded."?"var(--muted)":"var(--red)")+'">'+esc(reason)+'</td><td>'+num(fee,asset==="TON"?9:6)+' '+esc(asset)+'</td><td>'+(sweepAmount===null?"—":num(sweepAmount,asset==="TON"?9:6)+" "+esc(asset))+'</td><td>'+statusPill(stage2)+'</td><td>'+statusPill(stage1)+'</td><td>'+txLink(sweepHash)+'</td><td>'+txLink(finalHash)+'</td><td>'+dt(release?.created_at||x.created_at)+'</td><td>'+dt(release?.updated_at||x.updated_at)+'</td></tr>';
  };
  rows("p2pReleaseStatusRows",trades,p2pRow,14);
 }

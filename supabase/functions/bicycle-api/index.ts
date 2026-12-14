@@ -27,7 +27,24 @@ const corsHeaders={
  }
  const BICYCLE_API_TOKEN=Deno.env.get("BICYCLE_API_TOKEN")||"";
 
- async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=30000){
+ async function featureIsAllowed(userId:string,featureKey:string):Promise<boolean>{
+ const{data,error}=await supabase.from("admin_feature_locks")
+  .select("scope,user_id,is_locked,updated_at,id")
+  .eq("feature_key",featureKey)
+  .or("scope.eq.global,and(scope.eq.user,user_id.eq."+userId+")")
+  .order("scope",{ascending:false})
+  .order("updated_at",{ascending:false})
+  .order("id",{ascending:false})
+  .limit(1);
+ if(error)throw error;
+ return !data?.[0]||data[0].is_locked!==true;
+}
+function featureLocked(featureKey:string){
+ const labels:Record<string,string>={ton_wallet:"TON wallet",usdt_wallet:"USDT wallet"};
+ return json({success:false,error:(labels[featureKey]||"This feature")+" is temporarily locked by the administrator.",feature_locked:true,feature_key:featureKey},423);
+}
+
+async function bicycleFetch(path:string,method="GET",body?:unknown,timeoutMs=30000){
  const endpoint=String(path||"").trim().replace(/^\/+/,"");
  const requestUrl=new URL(endpoint,BICYCLE_API_URL+"/").toString();
  const response=await fetch(requestUrl,{
@@ -336,6 +353,7 @@ if(action==="withdrawal_policy"){
  return json({success:true,withdrawal_fee_percent:Number(effective("withdrawal_fee_percent")),withdrawal_fixed_ton:Number(effective("withdrawal_fixed_ton")),withdrawal_fixed_usdt:Number(effective("withdrawal_fixed_usdt")),withdrawal_suspended:suspended,locked_ton,locked_usdt});
 }
 if(action==="available_balance"){
+ if(!await featureIsAllowed(userId,"usdt_wallet"))return featureLocked("usdt_wallet");
  const{data:balanceRow,error:balanceError}=await supabase
   .from("usdt_balances")
   .select("usdt_balance")
@@ -365,6 +383,8 @@ if(action==="available_balance"){
  if(action==="address"){
  const currency=String(body.currency||"").toUpperCase();
  if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
+ const featureKey=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,featureKey))return featureLocked(featureKey);
  const addresses=await ensureBicycleDepositAddresses(userId,currency==="USDT");
  const address=String(addresses[currency as "TON"|"USDT"]||"").trim();
  if(!address)throw new Error(`No ${currency} deposit address available after provisioning`);
@@ -374,6 +394,8 @@ if(action==="available_balance"){
 if(action==="balance"){
  const currency=String(body.currency||"USDT").toUpperCase();
  if(!["TON","USDT"].includes(currency))return json({error:"Currency must be TON or USDT"},400);
+ const featureKey=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,featureKey))return featureLocked(featureKey);
  const addresses=await ensureBicycleDepositAddresses(userId,currency==="USDT",false);
  const address=String(addresses[currency as "TON"|"USDT"]||"").trim();
  if(!address)return json({error:"No registered "+currency+" deposit address is available."},404);
@@ -428,6 +450,8 @@ if(action==="sync_balance"){
  const addresses=await ensureBicycleDepositAddresses(userId,true,false);
 
  for(const currency of["TON","USDT"] as const){
+ const featureKey=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,featureKey)){results.push({currency,locked:true,feature_locked:true,feature_key:featureKey});continue;}
  const depositAddress=String(addresses[currency]||"").trim();
  if(!depositAddress)throw new Error("No registered "+currency+" deposit address is available");
 
@@ -459,185 +483,8 @@ if(action==="sync_balance"){
  }
 
  if(action==="create_sell_order"){
- const currency=String(
- body.currency||""
- ).toUpperCase();
-
- const amount=Number(body.amount);
- const price=Number(body.price);
-
- const paymentMethod=String(
- body.payment_method||""
- ).trim();
-
- if(!["TON","USDT"].includes(currency))
- return json({
- error:"Currency must be TON or USDT"
- },400);
-
- if(!Number.isFinite(amount)||amount<=0)
- return json({
- error:"Invalid amount"
- },400);
-
- if(!Number.isFinite(price)||price<=0)
- return json({
- error:"Invalid price"
- },400);
-
- if(!paymentMethod)
- return json({
- error:"Payment method is required"
- },400);
-
- const pair=String(body.trading_pair||((currency+"_"+String(body.fiat_currency||"ETB")))).toUpperCase();
- await ensureBicycleDepositAddresses(userId,true,false);
-
- const{data:address,error:addressError}=await supabase
- .from("bicycle_deposit_addresses")
- .select("address")
- .eq("user_id",userId)
- .eq("currency",currency)
- .maybeSingle();
-
- if(addressError)throw addressError;
-
- if(!address?.address)
- return json({
- error:`No Bicycle ${currency} address found`
- },400);
-
- let bicycleBalance=0;
-
- if(currency==="TON"){
- const ton=await getTonBalance(address.address);
- bicycleBalance=ton.balance;
- }else{
- const usdt=await getUsdtBalance(address.address);
- bicycleBalance=usdt.balance;
- }
-
- const{data:lockedData,error:lockedError}=await supabase.rpc("get_p2p_locked_balance",{p_user_id:userId,p_currency:currency});if(lockedError)throw lockedError;const locked=Math.max(0,Number(lockedData||0));const available=Math.max(0,bicycleBalance-locked);if(amount>available)
- return json({
- error:`Insufficient ${currency} balance`,
- currency,
- bicycle_balance:bicycleBalance,
- locked_balance:locked,
- available_balance:available,
- requested_amount:amount
- },400);
-
- const{data:profile,error:profileError}=await supabase
- .from("profiles")
- .select("username")
- .eq("id",userId)
- .maybeSingle();
-
- if(profileError)throw profileError;
-
- if(!profile?.username)
- return json({
- error:"User must have a username before creating a P2P order"
- },400);
-
- const{data:order,error:orderError}=await supabase
- .from("p2p_orders")
- .insert({
- user_id:userId,
- username:profile.username,
- order_type:"sell",
- pair,
- amount,
- remaining_amount:amount,
- price,
- payment_method:paymentMethod,
- status:"open", payment_time_limit:body.payment_time_limit==null?null:Number(body.payment_time_limit), min_amount:body.min_amount==null||body.min_amount===""?null:Number(body.min_amount), max_amount:body.max_amount==null||body.max_amount===""?null:Number(body.max_amount), eligibility:body.eligibility==null||String(body.eligibility).trim()===""?null:String(body.eligibility).trim()
- })
- .select()
- .single();
-
- if(orderError)throw orderError;
-
- return json({
- success:true,
- order,
- currency,
- bicycle_balance:bicycleBalance,
- locked_balance:locked+amount,
- available_balance:Math.max(
- 0,
- bicycleBalance-locked-amount
- )
- });
- }
-
- if(
- action==="deposit_history"||
- action==="deposit_income"||
- action==="income"
- ){
- const currency=String(
- body.currency||""
- ).toUpperCase();
-
- const limit=Number(body.limit??100);
- const offset=Number(body.offset??0);
-
- if(!["TON","USDT"].includes(currency))
- return json({
- error:"Currency must be TON or USDT"
- },400);
-
- if(
- !Number.isInteger(limit)||
- limit<1||
- limit>1000
- )
- return json({
- error:"Invalid limit"
- },400);
-
- if(
- !Number.isInteger(offset)||
- offset<0
- )
- return json({
- error:"Invalid offset"
- },400);
-
- const endpoint=
- action==="deposit_history"
- ?"/v1/deposit/history"
- :action==="deposit_income"
- ?"/v1/deposit/income"
- :"/v1/income";
-
- return json(
- await bicycleFetch(
- `${endpoint}?user_id=${encodeURIComponent(userId)}&currency=${encodeURIComponent(currency)}&limit=${limit}&offset=${offset}`
- )
- );
- }
-
- if(action==="withdrawal_status"){
- const queryId=String(body.query_id||"").trim();
- if(!queryId)return json({error:"Missing query_id"},400);
- const{data:row,error}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
- if(error)throw error;
- if(!row)return json({error:"Withdrawal not found"},404);
- const{data:sweep}=row.sweep_query_id
-  ?await supabase.from("bicycle_sweep_requests").select("id,query_id,status,error,bicycle_response,updated_at").eq("user_id",userId).eq("query_id",row.sweep_query_id).maybeSingle()
-  :{data:null};
- return json({
-  local:row,status:row.status,query_id:queryId,
-  sweep:sweep||null,
-  confirmation_unknown:sweep?.status==="unknown"||
-   String(sweep?.bicycle_response?.confirmation_status||"").toLowerCase()==="confirmation_unknown",
-  next_step:sweep?.status==="unknown"
-   ?"Check the existing TON transaction status before any retry. Do not submit another sweep or payout."
-   :null
- });
-} 
+ return json({success:false,error:"P2P order creation is SQL-only. Use public.create_p2p_market_order."},410);
+}
 if(action==="transfer"){
  const currency=String(body.currency||"").toUpperCase();
  const recipientUsername=String(body.recipient_username||"").trim().replace(/^@/,"");
@@ -649,6 +496,8 @@ if(action==="transfer"){
  const{data:existing,error:existingError}=await supabase.from("bicycle_withdrawals").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(existingError)throw existingError;
  if(existing)return json({...existing,destination:existing.destination});
+ const walletFeature=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,walletFeature))return featureLocked(walletFeature);
  const{data:recipientProfile,error:recipientProfileError}=await supabase.from("profiles").select("id,username").ilike("username",recipientUsername).maybeSingle();
  if(recipientProfileError)throw recipientProfileError;
  if(!recipientProfile?.id)return json({error:"P2P Social username not found"},404);
@@ -710,6 +559,8 @@ if(action==="sweep_to_main"){
  const{data:existing,error:existingError}=await supabase.from("bicycle_sweep_requests").select("*").eq("user_id",userId).eq("query_id",queryId).maybeSingle();
  if(existingError)throw existingError;
  if(existing)return json(existing);
+ const walletFeature=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,walletFeature))return featureLocked(walletFeature);
  await ensureBicycleDepositAddresses(userId);
  const{data:wallet,error:walletError}=await supabase.from("bicycle_deposit_addresses").select("address").eq("user_id",userId).eq("currency",currency).maybeSingle();
  if(walletError)throw walletError;
@@ -815,6 +666,9 @@ if(action==="withdrawal"){
    withdrawal_tonviewer_url:finalHash?"https://tonviewer.com/transaction/"+finalHash:null},202);
  }
 
+ // Enforce the per-asset wallet lock before creating a new withdrawal or moving funds.
+ const walletFeature=currency==="TON"?"ton_wallet":"usdt_wallet";
+ if(!await featureIsAllowed(userId,walletFeature))return featureLocked(walletFeature);
  // Read the user's source wallet and protect P2P-locked funds plus TON sweep gas.
  await ensureBicycleDepositAddresses(userId);
   const{data:depositRow,error:depositError}=await supabase.from("bicycle_deposit_addresses")

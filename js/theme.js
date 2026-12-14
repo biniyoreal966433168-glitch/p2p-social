@@ -55,6 +55,7 @@
     if(holdTimer||completed)return;
     e.preventDefault();
     activePointer=e.pointerId??"keyboard";
+    try{if(e.pointerId!==undefined&&button?.setPointerCapture)button.setPointerCapture(e.pointerId)}catch{}
     startedAt=performance.now();
     makeOverlay().classList.add("p2p-fingerprint-active");
     overlay.classList.remove("fp-complete");

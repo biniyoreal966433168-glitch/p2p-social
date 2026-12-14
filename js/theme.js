@@ -33,7 +33,7 @@
   `;
   let holdTimer=null,raf=0,startedAt=0,completed=false,activePointer=null,overlay=null,progressRing=null,countLabel=null,stateLabel=null,button=null;
   function currentMode(){return document.body.classList.contains("night-mode")?"night":"day"}
-  function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}if(button)button.textContent=night?"Hold 5s · Day Mode":"Hold 5s · Night Mode";document.documentElement.style.colorScheme=night?"dark":"light"}
+  function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}if(button)button.textContent="👽👽👽👽👽";document.documentElement.style.colorScheme=night?"dark":"light"}
   function makeOverlay(){
     if(overlay)return overlay;
     overlay=document.createElement("div");overlay.id="p2p-fingerprint-overlay";
@@ -90,7 +90,7 @@
     document.documentElement.style.colorScheme=saved==="night"?"dark":"light";
     button=document.getElementById("p2p-global-theme-toggle");
     if(!button){button=document.createElement("button");button.id="p2p-global-theme-toggle";button.type="button";document.body.appendChild(button)}
-    button.textContent=currentMode()==="night"?"Hold 5s · Day Mode":"Hold 5s · Night Mode";
+    button.textContent="👽👽👽👽👽";
     button.setAttribute("aria-label","Press and hold for five seconds to switch day and night mode");
     button.setAttribute("title","Press and hold for 5 seconds");
     button.addEventListener("pointerdown",startHold);

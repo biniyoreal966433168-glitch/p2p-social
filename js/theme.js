@@ -8,45 +8,49 @@
     body.night-mode :is(.muted,.subtitle,.description,.hint,.text-muted){color:#cbd5e1!important}
     #p2p-global-theme-toggle{position:fixed;right:12px;bottom:78px;top:auto;z-index:2100;border:1px solid #087f73;border-radius:999px;background:#087f73;color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:10px 13px;box-shadow:0 2px 10px #0002;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
     body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-color:#4f8e87}
-    #p2p-fingerprint-overlay{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 45%,rgba(13,72,67,.98),rgba(3,13,22,.99) 68%);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:none}
-    #p2p-fingerprint-overlay.p2p-fingerprint-active{display:flex}
-    #p2p-fingerprint-overlay .fp-card{width:min(100%,360px);padding:28px 20px 25px;border:1px solid rgba(255,255,255,.15);border-radius:26px;background:rgba(8,25,35,.72);box-shadow:0 22px 90px rgba(0,0,0,.4);backdrop-filter:blur(18px)}
-    #p2p-fingerprint-overlay .fp-title{font-size:20px;font-weight:750;letter-spacing:.01em;margin:0 0 7px}
-    #p2p-fingerprint-overlay .fp-hint{font-size:13px;line-height:1.5;color:#c8e5e0;margin:0 0 20px}
-    #p2p-fingerprint-overlay .fp-sensor{position:relative;width:174px;height:174px;margin:0 auto 19px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(from -90deg,#16e0bd var(--fp-progress,0%),rgba(255,255,255,.12) 0);box-shadow:0 0 35px rgba(0,229,190,.15)}
-    #p2p-fingerprint-overlay .fp-sensor:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#081b25;box-shadow:inset 0 0 25px rgba(0,0,0,.55)}
-    #p2p-fingerprint-overlay .fp-fingerprint{position:relative;width:116px;height:116px;overflow:visible;filter:drop-shadow(0 0 8px rgba(40,255,214,.45))}
-    #p2p-fingerprint-overlay .fp-fingerprint path{fill:none;stroke:url(#p2pFpGradient);stroke-width:3.1;stroke-linecap:round;stroke-dasharray:230;stroke-dashoffset:230;animation:fpDraw 5s linear forwards,fpGlow 1.4s ease-in-out infinite alternate}
-    #p2p-fingerprint-overlay .fp-fingerprint path:nth-child(2n){animation-delay:.12s}
-    #p2p-fingerprint-overlay .fp-fingerprint path:nth-child(3n){animation-delay:.24s}
-    #p2p-fingerprint-overlay .fp-count{position:relative;font-size:14px;font-weight:750;letter-spacing:.08em;color:#a8fff0}
-    #p2p-fingerprint-overlay .fp-state{font-size:13px;font-weight:650;color:#fff;min-height:20px}
-    #p2p-fingerprint-overlay .fp-bar{height:4px;overflow:hidden;background:#ffffff20;border-radius:9px;margin:14px auto 0;max-width:210px}
-    #p2p-fingerprint-overlay .fp-bar span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00e5bd,#37a5ff,#d66bff,#ffb347);box-shadow:0 0 15px #3debd2}
-    #p2p-fingerprint-overlay.p2p-fingerprint-active .fp-bar span{animation:fpProgress 5s linear forwards}
-    #p2p-fingerprint-overlay.fp-complete .fp-bar span{width:100%;animation:none}
-    #p2p-fingerprint-overlay.fp-complete .fp-state{color:#7dffce}
-    @keyframes fpDraw{to{stroke-dashoffset:0}}
-    @keyframes fpGlow{from{opacity:.58}to{opacity:1}}
-    @keyframes fpProgress{to{width:100%}}
-    @media(prefers-reduced-motion:reduce){#p2p-fingerprint-overlay *{animation-duration:0.01ms!important;animation-iteration-count:1!important}}
+    #p2p-world-transition{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 45%,rgba(8,127,115,.28),rgba(2,10,20,.97) 72%);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:none;overflow:hidden}
+    #p2p-world-transition.p2p-world-active{display:flex}
+    #p2p-world-transition .world-card{width:min(100%,380px);padding:28px 20px;border:1px solid rgba(255,255,255,.16);border-radius:26px;background:rgba(8,25,35,.62);box-shadow:0 22px 90px rgba(0,0,0,.4);backdrop-filter:blur(18px)}
+    #p2p-world-transition .world-title{font-size:20px;font-weight:750;margin:0 0 8px}
+    #p2p-world-transition .world-hint{font-size:13px;line-height:1.5;color:#c8e5e0;margin:0 0 20px}
+    #p2p-world-transition .world-orbit{position:relative;width:190px;height:190px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;filter:drop-shadow(0 0 28px rgba(45,204,220,.32))}
+    #p2p-world-transition .world-globe{position:relative;width:164px;height:164px;border-radius:50%;overflow:hidden;background:linear-gradient(120deg,#071a39 0%,#123e68 43%,#f6b65d 50%,#6bd6bd 66%,#0c5272 100%);box-shadow:inset -22px -8px 35px rgba(0,0,0,.52),inset 12px 5px 24px rgba(255,255,255,.28),0 0 0 1px rgba(255,255,255,.25);animation:p2pWorldSpin 5s linear infinite}
+    #p2p-world-transition .world-globe:before{content:"";position:absolute;inset:-15%;background:repeating-linear-gradient(90deg,transparent 0 28px,rgba(255,255,255,.12) 29px 30px,transparent 31px 56px);border-radius:50%;animation:p2pWorldSpin 8s linear infinite}
+    #p2p-world-transition .world-globe:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(90deg,rgba(0,5,24,.82),rgba(0,9,30,.12) 48%,rgba(255,231,166,.10) 62%,rgba(255,255,255,.30));animation:p2pDayNight 5s ease-in-out infinite alternate}
+    #p2p-world-transition .world-land{position:absolute;inset:0;z-index:1;opacity:.92;background:rgba(72,194,145,.78);clip-path:polygon(20% 20%,31% 14%,39% 22%,36% 31%,45% 36%,41% 47%,34% 53%,31% 68%,23% 61%,19% 47%,14% 37%,16% 27%,58% 13%,68% 19%,74% 30%,69% 39%,78% 45%,72% 56%,64% 55%,61% 70%,54% 65%,52% 48%,58% 37%,52% 28%,45% 25%)}
+    #p2p-world-transition .world-ring{position:absolute;inset:-9px;border:1px solid rgba(127,239,226,.45);border-radius:50%;transform:rotateX(68deg);box-shadow:0 0 22px rgba(39,220,207,.18)}
+    #p2p-world-transition .world-state{font-size:13px;font-weight:650;color:#fff;min-height:20px}
+    #p2p-world-transition .world-bar{height:4px;overflow:hidden;background:#ffffff20;border-radius:9px;margin:14px auto 0;max-width:210px}
+    #p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00e5bd,#37a5ff,#d66bff,#ffb347);box-shadow:0 0 15px #3debd2}
+    #p2p-world-transition.p2p-world-active .world-bar span{animation:p2pWorldProgress 5s linear forwards}
+    #p2p-world-transition.world-complete .world-bar span{width:100%;animation:none}
+    @keyframes p2pWorldSpin{to{transform:rotate(360deg)}}
+    @keyframes p2pDayNight{0%{transform:translateX(-35%);opacity:.95}100%{transform:translateX(35%);opacity:.45}}
+    @keyframes p2pWorldProgress{to{width:100%}}
+    @media(prefers-reduced-motion:reduce){#p2p-world-transition *{animation-duration:.01ms!important;animation-iteration-count:1!important}}
   `;
-  let holdTimer=null,raf=0,startedAt=0,completed=false,activePointer=null,overlay=null,progressRing=null,countLabel=null,stateLabel=null,button=null;
+  let holdTimer=null,raf=0,startedAt=0,completed=false,activePointer=null,overlay=null,button=null;
+  let stateLabel=null,bar=null;
   function currentMode(){return document.body.classList.contains("night-mode")?"night":"day"}
-  function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}if(button)button.textContent="▌│█║▌║▌║";document.documentElement.style.colorScheme=night?"dark":"light"}
+  function apply(mode){
+    const night=mode==="night";
+    document.body.classList.toggle("night-mode",night);
+    try{localStorage.setItem(KEY,night?"night":"day")}catch{}
+    if(button)button.textContent="▌│█║▌║▌║";
+    document.documentElement.style.colorScheme=night?"dark":"light";
+  }
   function makeOverlay(){
     if(overlay)return overlay;
-    overlay=document.createElement("div");overlay.id="p2p-fingerprint-overlay";
-    overlay.innerHTML=`<div class="fp-card"><div class="fp-title">P2P Social theme switch</div><p class="fp-hint">Keep your finger pressed on the sensor for 5 seconds.</p><div class="fp-sensor"><svg class="fp-fingerprint" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="p2pFpGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#00e5bd"/><stop offset=".35" stop-color="#39a7ff"/><stop offset=".68" stop-color="#d66bff"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs><path d="M60 13c-24 0-43 19-43 43"/><path d="M60 22c-19 0-34 15-34 34"/><path d="M60 31c-14 0-25 11-25 25"/><path d="M60 40c-9 0-16 7-16 16"/><path d="M60 13c24 0 43 19 43 43"/><path d="M60 22c19 0 34 15 34 34"/><path d="M60 31c14 0 25 11 25 25"/><path d="M60 40c9 0 16 7 16 16"/><path d="M17 59c0 27 10 42 21 51"/><path d="M26 59c0 22 8 34 17 43"/><path d="M35 59c0 16 6 26 13 34"/><path d="M103 59c0 27-10 42-21 51"/><path d="M94 59c0 22-8 34-17 43"/><path d="M85 59c0 16-6 26-13 34"/><path d="M48 58c0-7 5-12 12-12s12 5 12 12c0 18-3 32-9 43"/><path d="M57 59c0-2 1-3 3-3s3 1 3 3c0 15-2 26-6 36"/></svg></div><div class="fp-count">5.0s</div><div class="fp-state">Fingerprint flow starting…</div><div class="fp-bar"><span></span></div></div>`;
+    overlay=document.createElement("div");overlay.id="p2p-world-transition";
+    overlay.innerHTML=`<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Keep holding to change day and night.</p><div class="world-orbit"><div class="world-ring"></div><div class="world-globe"><div class="world-land"></div></div></div><div class="world-state">Rotating world…</div><div class="world-bar"><span></span></div></div>`;
     document.body.appendChild(overlay);
-    progressRing=overlay.querySelector(".fp-sensor");countLabel=overlay.querySelector(".fp-count");stateLabel=overlay.querySelector(".fp-state");
+    stateLabel=overlay.querySelector(".world-state");bar=overlay.querySelector(".world-bar span");
     return overlay;
   }
   function updateProgress(){
     if(!startedAt||completed)return;
     const p=Math.min(1,(performance.now()-startedAt)/5000);
-    if(progressRing)progressRing.style.setProperty("--fp-progress",(p*100)+"%");
-    if(countLabel)countLabel.textContent=Math.max(0,(5-p*5)).toFixed(1)+"s";
+    if(bar)bar.style.width=(p*100)+"%";
     if(raf)cancelAnimationFrame(raf);
     raf=requestAnimationFrame(updateProgress);
   }
@@ -57,34 +61,45 @@
     activePointer=e.pointerId??"keyboard";
     try{if(e.pointerId!==undefined&&button?.setPointerCapture)button.setPointerCapture(e.pointerId)}catch{}
     startedAt=performance.now();
-    makeOverlay().classList.add("p2p-fingerprint-active");
-    overlay.classList.remove("fp-complete");
-    progressRing?.style.setProperty("--fp-progress","0%");
-    overlay.querySelectorAll(".fp-fingerprint path").forEach(path=>{path.style.animation="none";void path.getBoundingClientRect();path.style.animation="";});
-    stateLabel.textContent="Keep holding…";
-    countLabel.textContent="5.0s";
+    makeOverlay().classList.add("p2p-world-active");
+    overlay.classList.remove("world-complete");
+    if(bar)bar.style.width="0%";
+    stateLabel.textContent=currentMode()==="night"?"Night → Day":"Day → Night";
     updateProgress();
     holdTimer=setTimeout(()=>{
       completed=true;holdTimer=null;
       if(raf)cancelAnimationFrame(raf);raf=0;
       const next=currentMode()==="night"?"day":"night";
       apply(next);
-      overlay.classList.add("fp-complete");
-      countLabel.textContent="Complete";
-      stateLabel.textContent=next==="night"?"Night Mode activated":"Day Mode activated";
-      overlay.querySelector(".fp-title").textContent="Theme changed";
+      overlay.classList.add("world-complete");
+      stateLabel.textContent=next==="night"?"Night mode activated":"Day mode activated";
+      overlay.querySelector(".world-title").textContent="World transformed";
     },5000);
   }
   function endHold(e){
     if(!holdTimer&&!completed)return;
     if(activePointer!==null&&e&&e.pointerId!==undefined&&activePointer!==e.pointerId)return;
     activePointer=null;
-    if(holdTimer){clearTimeout(holdTimer);holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;overlay?.classList.remove("p2p-fingerprint-active");}
-    else if(completed){setTimeout(()=>{overlay?.classList.remove("p2p-fingerprint-active","fp-complete");if(overlay){overlay.querySelector(".fp-title").textContent="P2P Social theme switch";stateLabel.textContent="Keep your finger pressed on the sensor for 5 seconds.";countLabel.textContent="5.0s";progressRing?.style.setProperty("--fp-progress","0%");}},650);}
+    if(holdTimer){
+      clearTimeout(holdTimer);holdTimer=null;
+      if(raf)cancelAnimationFrame(raf);raf=0;
+      overlay?.classList.remove("p2p-world-active");
+    }else if(completed){
+      setTimeout(()=>{
+        overlay?.classList.remove("p2p-world-active","world-complete");
+        if(overlay){
+          overlay.querySelector(".world-title").textContent="P2P Social";
+          stateLabel.textContent="Rotating world…";
+          if(bar)bar.style.width="0%";
+        }
+      },650);
+    }
     completed=false;startedAt=0;
   }
   function init(){
-    if(!document.getElementById("p2p-global-theme-css")){const style=document.createElement("style");style.id="p2p-global-theme-css";style.textContent=css;document.head.appendChild(style)}
+    if(!document.getElementById("p2p-global-theme-css")){
+      const style=document.createElement("style");style.id="p2p-global-theme-css";style.textContent=css;document.head.appendChild(style);
+    }
     let saved="day";try{saved=localStorage.getItem(KEY)||"day"}catch{}
     document.body.classList.toggle("night-mode",saved==="night");
     document.documentElement.style.colorScheme=saved==="night"?"dark":"light";

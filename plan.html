@@ -65,13 +65,13 @@ body.night-mode{background:#101820;color:#e8eef2}body.night-mode .hero,body.nigh
 
 /* Professional plan studio and template library */
 .template-section{margin-top:18px}.section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 2px 12px}.section-heading h2{font-size:18px}.section-heading p{font-size:11px;color:#748091;margin-top:4px}
-.template-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:9px;margin-bottom:12px}.template-toolbar input,.template-toolbar select{font-size:12px;padding:11px}
+.template-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;gap:9px;margin-bottom:12px}.template-toolbar input,.template-toolbar select{font-size:12px;padding:11px}
 .template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .template-card{background:#fff;border:1px solid #e5ecea;border-radius:14px;padding:14px;min-width:0;box-shadow:0 3px 12px #12232d07}
 .template-category{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#087f73;font-weight:800}
 .template-card h3{font-size:13px;line-height:1.4;margin-top:6px;min-height:36px}
 .template-budget{font-size:17px;font-weight:800;color:#087f73;margin-top:9px}
-.template-card button{width:100%;margin-top:11px;border:1px solid #cfe5df;background:#eff8f5;color:#087f73;border-radius:9px;padding:9px;font-size:11px;font-weight:800;cursor:pointer}
+.template-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}.template-card button{width:100%;margin-top:0;border:1px solid #cfe5df;background:#eff8f5;color:#087f73;border-radius:9px;padding:9px;font-size:11px;font-weight:800;cursor:pointer}
 .template-count{font-size:11px;color:#748091;white-space:nowrap}
 .form-intro{font-size:12px;line-height:1.5;color:#718091;margin:-5px 0 14px}
 .budget-hint{font-size:10px;color:#7b8794;margin-top:5px}
@@ -98,8 +98,8 @@ body.night-mode .template-card{background:#1b2731;border-color:#34434e}body.nigh
 </section>
 
 <section class="template-section" aria-labelledby="templateHeading">
- <div class="section-heading"><div><h2 id="templateHeading">Business plan ideas</h2><p>Explore ready-made ideas and start a plan with an estimated USD budget.</p></div><span class="template-count" id="templateCount">300 ideas</span></div>
- <div class="template-toolbar"><input id="templateSearch" type="search" placeholder="Search 300 business ideas..." aria-label="Search business plan ideas"><select id="templateCategory" aria-label="Filter by category"><option value="all">All categories</option></select></div>
+ <div class="section-heading"><div><h2 id="templateHeading">Business plan ideas</h2><p>Explore 600 ready-made ideas, save favorites to your account, and start a plan with an estimated USD budget.</p></div><span class="template-count" id="templateCount">600 ideas</span></div>
+ <div class="template-toolbar"><input id="templateSearch" type="search" placeholder="Search 600 business ideas..." aria-label="Search business plan ideas"><select id="templateCategory" aria-label="Filter by category"><option value="all">All categories</option></select><button class="secondary" id="favoritesToggle" type="button">Show favorites</button></div>
  <div class="template-grid" id="templateGrid"><div class="loading">Loading plan ideas...</div></div>
 </section>
 
@@ -129,6 +129,7 @@ const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let currentSession=null,currentUser=null,plans=[],editingPlanId=null;
+let favoriteTemplateKeys=new Set(),showFavoritesOnly=false;
 const PLAN_TEMPLATE_GROUPS=[
 ["Technology & software","Website Development|300;Mobile App Development|1000;Software Company|5000;Online Marketplace|2000;Computer Repair Shop|500;IT Support Business|300;Cybersecurity Services|2000;Cloud Hosting Business|1500;SaaS Platform|3000;AI Development Agency|2500;Graphic Design Studio|300;UI/UX Design Agency|500;Game Development Studio|2000;Web Hosting Company|1000;Data Analysis Services|500;Digital Payment Platform|5000;Blockchain Development|3000;IT Training Center|1000;Computer Accessories Shop|1500;Technology Startup|10000"],
 ["Online business","Online Clothing Store|500;Online Grocery Store|1000;Dropshipping Business|300;Affiliate Marketing|200;E-commerce Store|1000;Digital Products Shop|300;Online Bookstore|500;Online Electronics Shop|2000;Online Furniture Store|1500;Subscription Business|500;Online Ticket Booking|1000;Freelancing Agency|300;Virtual Assistant Agency|200;Online Advertising Agency|500;Domain Selling Business|300;Digital Marketplace|2000;Online Auction Platform|1000;Online Food Ordering|1000;Online Learning Platform|1500;Digital Consulting|500"],
@@ -172,11 +173,34 @@ function openForm(plan){
  $("formPanel").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function closeForm(){$("formPanel").classList.remove("open");$("planForm").reset();$("planDate").value=localDate();editingPlanId=null;}
+function templateKey(t){return t.name.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
 function renderTemplates(){
  const q=$("templateSearch").value.trim().toLowerCase(),cat=$("templateCategory").value;
- const filtered=PLAN_TEMPLATES.filter(t=>(cat==="all"||t.category===cat)&&(!q||(t.name+" "+t.category).toLowerCase().includes(q)));
- $("templateCount").textContent=filtered.length+" of "+PLAN_TEMPLATES.length+" ideas";
- $("templateGrid").innerHTML=filtered.length?filtered.map(t=>'<article class="template-card"><div class="template-category">'+escapeHtml(t.category)+'</div><h3>'+escapeHtml(t.name)+'</h3><div class="template-budget">Budget $'+t.budget.toLocaleString("en-US")+'</div><button type="button" data-template="'+PLAN_TEMPLATES.indexOf(t)+'">Use this plan</button></article>').join(""):'<div class="empty catalog-empty">No matching ideas. Try another search or category.</div>';
+ const filtered=PLAN_TEMPLATES.filter(t=>(cat==="all"||t.category===cat)&&(!q||(t.name+" "+t.category).toLowerCase().includes(q))&&(!showFavoritesOnly||favoriteTemplateKeys.has(templateKey(t))));
+ $("templateCount").textContent=filtered.length+" of "+PLAN_TEMPLATES.length+" ideas"+(showFavoritesOnly?" · favorites":"");
+ $("favoritesToggle").textContent=showFavoritesOnly?"Show all ideas":"Show favorites ("+favoriteTemplateKeys.size+")";
+ $("templateGrid").innerHTML=filtered.length?filtered.map(t=>{const i=PLAN_TEMPLATES.indexOf(t),key=templateKey(t),saved=favoriteTemplateKeys.has(key);return '<article class="template-card"><div class="template-category">'+escapeHtml(t.category)+'</div><h3>'+escapeHtml(t.name)+'</h3><div class="template-budget">Budget $'+t.budget.toLocaleString("en-US")+'</div><div class="template-actions"><button type="button" data-template="'+i+'">Use this plan</button><button type="button" data-favorite="'+i+'">'+(saved?"★ Favorited":"☆ Favorite")+'</button></div></article>';}).join(""):'<div class="empty catalog-empty">'+(showFavoritesOnly?'You have not saved any favorites yet.':'No matching ideas. Try another search or category.')+'</div>';
+}
+async function loadFavorites(){
+ if(!currentUser){favoriteTemplateKeys=new Set();renderTemplates();return;}
+ const{data,error}=await supabaseClient.from("user_plan_favorites").select("template_key").eq("user_id",currentUser.id);
+ if(error){console.warn("Could not load plan favorites:",error.message);showToast("Favorites could not be loaded.");return;}
+ favoriteTemplateKeys=new Set((data||[]).map(row=>row.template_key));renderTemplates();
+}
+async function toggleFavorite(index){
+ const t=PLAN_TEMPLATES[index];if(!t)return;
+ if(!currentUser){showToast("Sign in to save favorite plans.");location.href="./login.html";return;}
+ const key=templateKey(t),saved=favoriteTemplateKeys.has(key);
+ if(saved){
+  const{error}=await supabaseClient.from("user_plan_favorites").delete().eq("user_id",currentUser.id).eq("template_key",key);
+  if(error){showToast("Could not remove favorite: "+error.message);return;}
+  favoriteTemplateKeys.delete(key);showToast("Removed from favorites.");
+ }else{
+  const{error}=await supabaseClient.from("user_plan_favorites").insert({user_id:currentUser.id,template_key:key,template_name:t.name,category:t.category,budget_usd:t.budget});
+  if(error){showToast("Could not save favorite: "+error.message);return;}
+  favoriteTemplateKeys.add(key);showToast("Added to favorites.");
+ }
+ renderTemplates();
 }
 function usePlanTemplate(index){
  const t=PLAN_TEMPLATES[index];if(!t)return;
@@ -229,7 +253,8 @@ async function deletePlan(id){if(!currentUser||!confirm("Delete this plan? This 
 $("planForm").addEventListener("submit",savePlan);
 $("templateSearch").addEventListener("input",renderTemplates);
 $("templateCategory").addEventListener("change",renderTemplates);
-$("templateGrid").addEventListener("click",event=>{const b=event.target.closest("button[data-template]");if(b)usePlanTemplate(Number(b.dataset.template));});
+$("templateGrid").addEventListener("click",event=>{const favorite=event.target.closest("button[data-favorite]");if(favorite){toggleFavorite(Number(favorite.dataset.favorite));return;}const b=event.target.closest("button[data-template]");if(b)usePlanTemplate(Number(b.dataset.template));});
+$("favoritesToggle").addEventListener("click",()=>{if(!currentUser){showToast("Sign in to view your saved favorites.");location.href="./login.html";return;}showFavoritesOnly=!showFavoritesOnly;renderTemplates();});
 $("newPlanButton").addEventListener("click",()=>openForm());
 $("cancelFormButton").addEventListener("click",closeForm);
 $("searchPlans").addEventListener("input",renderPlans);
@@ -244,9 +269,10 @@ async function start(){
  const{data,error}=await supabaseClient.auth.getSession();if(error)console.warn(error.message);
  currentSession=data?.session||null;currentUser=currentSession?.user||null;
  if(!currentUser)$("newPlanButton").textContent="Sign in to create a plan";
+ await loadFavorites();
  await loadPlans();
 }
-supabaseClient.auth.onAuthStateChange((_event,session)=>{currentSession=session;currentUser=session?.user||null;$("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";renderPlans();});
+supabaseClient.auth.onAuthStateChange((_event,session)=>{currentSession=session;currentUser=session?.user||null;$("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";loadFavorites();renderPlans();});
 start();
 
 </script>

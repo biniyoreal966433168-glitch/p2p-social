@@ -17,6 +17,11 @@
     #p2p-world-transition .world-globe{position:relative;width:clamp(210px,58vw,280px);height:clamp(210px,58vw,280px);border-radius:50%;background:transparent;box-shadow:0 0 0 1px rgba(185,225,255,.38),0 0 52px rgba(54,169,255,.34);transform-style:preserve-3d;transform:rotateY(0deg);will-change:transform}
     #p2p-world-transition .world-globe:before,#p2p-world-transition .world-globe:after{content:none}
     #p2p-world-transition .world-globe canvas{display:block;width:100%;height:100%;border-radius:50%;filter:drop-shadow(0 0 18px rgba(60,160,255,.3))}
+    #p2p-world-transition .world-earth-fallback{display:none;position:absolute;inset:0;border-radius:50%;overflow:hidden;background-image:url("https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/january/world.200401.3x5400x2700.jpg");background-repeat:repeat-x;background-size:auto 100%;background-position:0 50%;box-shadow:inset -28px -8px 35px rgba(0,0,0,.62),inset 12px 5px 22px rgba(255,255,255,.18),0 0 32px rgba(50,155,255,.25)}
+    #p2p-world-transition .world-globe.earth-fallback-active canvas{display:none}
+    #p2p-world-transition .world-globe.earth-fallback-active .world-earth-fallback{display:block}
+    #p2p-world-transition.p2p-world-active .world-globe.earth-fallback-active .world-earth-fallback{animation:p2pFallbackRotate 5s ease-in-out forwards}
+    @keyframes p2pFallbackRotate{from{background-position:0 50%}to{background-position:100% 50%}}
     #p2p-world-transition .world-stars{position:absolute;inset:-45%;pointer-events:none;opacity:0;transition:opacity 1s;background-image:radial-gradient(1.5px 1.5px at 12% 22%,#fff 98%,transparent),radial-gradient(1px 1px at 76% 18%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 88% 62%,#fff 98%,transparent),radial-gradient(1px 1px at 32% 78%,#dbeaff 98%,transparent),radial-gradient(2px 2px at 55% 42%,#fff 98%,transparent),radial-gradient(1px 1px at 8% 66%,#fff 98%,transparent),radial-gradient(1px 1px at 68% 88%,#fff 98%,transparent)}
     #p2p-world-transition.world-to-night .world-stars,#p2p-world-transition.world-night .world-stars{opacity:1}
     #p2p-world-transition .world-sun{position:absolute;z-index:2;top:9%;right:12%;font-size:39px;line-height:1;color:#ffd76a;text-shadow:0 0 12px #ffb52e,0 0 28px #ff9e28;backface-visibility:hidden;transition:opacity 1.5s ease}
@@ -45,7 +50,7 @@
   function makeOverlay(){
     if(overlay)return overlay;
     overlay=document.createElement("div");overlay.id="p2p-world-transition";
-    overlay.innerHTML=`<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Keep holding to change day and night.</p><div class="world-orbit"><div class="world-globe" role="img" aria-label="Photorealistic three-dimensional Earth"><canvas class="world-earth-canvas"></canvas><span class="world-sun" aria-hidden="true">☀</span></div><div class="world-stars" aria-hidden="true"></div></div><div class="world-state">Rotating world…</div><div class="world-bar"><span></span></div></div>`;
+    overlay.innerHTML=`<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Keep holding to change day and night.</p><div class="world-orbit"><div class="world-globe" role="img" aria-label="Photorealistic three-dimensional Earth"><canvas class="world-earth-canvas"></canvas><span class="world-earth-fallback" aria-hidden="true"></span><span class="world-sun" aria-hidden="true">☀</span></div><div class="world-stars" aria-hidden="true"></div></div><div class="world-state">Rotating world…</div><div class="world-bar"><span></span></div></div>`;
     document.body.appendChild(overlay);
     stateLabel=overlay.querySelector(".world-state");bar=overlay.querySelector(".world-bar span");
     initEarthRenderer();
@@ -56,7 +61,7 @@
     if(earthRenderer||!overlay)return;
     const canvas=overlay.querySelector(".world-earth-canvas");
     const gl=canvas.getContext("webgl",{alpha:true,antialias:true,powerPreference:"high-performance"});
-    if(!gl)return;
+    if(!gl){overlay.querySelector(".world-globe")?.classList.add("earth-fallback-active");return;}
     const vs="attribute vec3 p;attribute vec2 uv0;uniform mat4 mvp;varying vec2 vuv;varying vec3 n;void main(){vuv=uv0;n=normalize(p);gl_Position=mvp*vec4(p,1.0);}";
     const fs="precision highp float;varying vec2 vuv;varying vec3 n;uniform sampler2D dayMap;uniform float angle;uniform float nightMix;void main(){vec2 uv=vuv;vec3 day=texture2D(dayMap,uv).rgb;float lon=(uv.x-0.5)*6.2831853;float lat=(0.5-uv.y)*3.1415926;vec3 normal=normalize(vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon)));float a=angle;vec3 rotatedNormal=vec3(cos(a)*normal.x+sin(a)*normal.z,normal.y,-sin(a)*normal.x+cos(a)*normal.z);vec3 lightDir=normalize(vec3(0.25,0.18,1.0));float illum=dot(rotatedNormal,lightDir);float dayFactor=smoothstep(-0.18,0.16,illum);float nightFactor=1.0-dayFactor;float grid=step(0.994, sin(lon*95.0+sin(lat*31.0))*sin(lat*150.0+cos(lon*43.0)));float city=grid*nightFactor*0.8;vec3 night=day*0.055+vec3(1.0,0.53,0.16)*city;vec3 color=mix(night,day,dayFactor);float rim=pow(1.0-max(dot(normal,normalize(vec3(0.0,0.0,1.0))),0.0),3.0);color+=vec3(0.10,0.35,0.85)*rim*0.22;gl_FragColor=vec4(color,1.0);}";
     function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh}
@@ -71,11 +76,11 @@
       const uvBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,uvBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uvs),gl.STATIC_DRAW);const uvLoc=gl.getAttribLocation(program,"uv0");gl.enableVertexAttribArray(uvLoc);gl.vertexAttribPointer(uvLoc,2,gl.FLOAT,false,0,0);
       const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);
       const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([5,35,65,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-      const img=new Image();img.crossOrigin="anonymous";img.decoding="async";img.src="https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/january/world.200401.3x5400x2700.jpg";img.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);drawEarth()};img.onerror=()=>{console.error("NASA Blue Marble Earth texture failed to load");if(stateLabel)stateLabel.textContent="NASA Earth image could not load — check connection"};
+      const img=new Image();img.crossOrigin="anonymous";img.decoding="async";img.src="https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/january/world.200401.3x5400x2700.jpg";img.onload=()=>{gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);drawEarth()};img.onerror=()=>{console.error("NASA Blue Marble Earth texture failed to load");overlay.querySelector(".world-globe")?.classList.add("earth-fallback-active");if(stateLabel)stateLabel.textContent="Earth preview mode"};
       const mvpLoc=gl.getUniformLocation(program,"mvp"),angleLoc=gl.getUniformLocation(program,"angle");
       function drawEarth(){if(!overlay?.classList.contains("p2p-world-active"))return;const w=canvas.clientWidth||280,h=canvas.clientHeight||280,dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);const c=Math.cos(earthAngle),q=Math.sin(earthAngle);const m=new Float32Array([c,0,-q,0,0,1,0,0,q,0,c,0,0,0,0,1]);gl.uniformMatrix4fv(mvpLoc,false,m);gl.uniform1f(angleLoc,earthAngle);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)}
       earthRenderer={draw:drawEarth,gl};
-    }catch(err){console.warn("Earth WebGL renderer unavailable",err)}
+    }catch(err){console.warn("Earth WebGL renderer unavailable",err);overlay.querySelector(".world-globe")?.classList.add("earth-fallback-active")}
   }
   function updateProgress(){
     if(!startedAt||completed)return;

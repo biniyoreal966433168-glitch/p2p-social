@@ -115,8 +115,13 @@ body.night-mode .form-dialog{background:#1b2731;border-color:#34434e;color:#e8ee
 <section class="hero">
 <div class="eyebrow">P2P Social • Community</div>
 <h1>What Is Your Plan?</h1>
-<p class="subtitle">Share a product, service, project, or personal plan with the P2P Social community. Everyone can view published plans. You can manage the plans you create.</p>
+<p class="subtitle">Create and manage your plans, view them in your own listing, and explore ideas you can save as favorites.</p>
 <div class="hero-actions"><a class="secondary" href="./profile.html" style="text-decoration:none">My profile</a></div>
+</section>
+
+<section class="template-section" aria-labelledby="myPlansHeading" id="myPlansSection">
+ <div class="section-heading"><div><h2 id="myPlansHeading">My Plans</h2><p>Your published plans, with Show plan and Favorite actions.</p></div><span class="template-count" id="myPlansCount">0 plans</span></div>
+ <div class="template-grid" id="myPlansGrid"><div class="empty catalog-empty">Sign in to see your plans.</div></div>
 </section>
 
 <section class="template-section" aria-labelledby="templateHeading">
@@ -139,8 +144,6 @@ body.night-mode .form-dialog{background:#1b2731;border-color:#34434e;color:#e8ee
 <div class="form-actions"><button class="secondary" type="button" id="cancelFormButton">Cancel</button><button class="primary" type="submit" id="savePlanButton">Publish plan</button></div>
 </form>
 </section></div>
-<div class="feed-head"><h2>Community plans</h2><div class="feed-tools"><input id="searchPlans" type="search" placeholder="Search plans..."><select id="filterPlans" aria-label="Filter plans"><option value="all">All plans</option><option value="open">Open</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div></div>
-<section class="feed" id="plansFeed"><div class="loading">Loading community plans...</div></section>
 </main>
 
 <button class="pinned-new-button" id="newPlanButton" type="button">New</button>
@@ -151,7 +154,8 @@ const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let currentSession=null,currentUser=null,plans=[],editingPlanId=null;
-let favoriteTemplateKeys=new Set(),showFavoritesOnly=false;
+let favoriteTemplateKeys=new Set(),showFavoritesOnly=false,createdPlanFavoriteKeys=new Set();
+let previewTemplateIndex=null,previewCreatedPlanId=null;
 const PLAN_TEMPLATE_GROUPS=[
 ["Technology & software","Website Development|300;Mobile App Development|1000;Software Company|5000;Online Marketplace|2000;Computer Repair Shop|500;IT Support Business|300;Cybersecurity Services|2000;Cloud Hosting Business|1500;SaaS Platform|3000;AI Development Agency|2500;Graphic Design Studio|300;UI/UX Design Agency|500;Game Development Studio|2000;Web Hosting Company|1000;Data Analysis Services|500;Digital Payment Platform|5000;Blockchain Development|3000;IT Training Center|1000;Computer Accessories Shop|1500;Technology Startup|10000"],
 ["Online business","Online Clothing Store|500;Online Grocery Store|1000;Dropshipping Business|300;Affiliate Marketing|200;E-commerce Store|1000;Digital Products Shop|300;Online Bookstore|500;Online Electronics Shop|2000;Online Furniture Store|1500;Subscription Business|500;Online Ticket Booking|1000;Freelancing Agency|300;Virtual Assistant Agency|200;Online Advertising Agency|500;Domain Selling Business|300;Digital Marketplace|2000;Online Auction Platform|1000;Online Food Ordering|1000;Online Learning Platform|1500;Digital Consulting|500"],
@@ -208,10 +212,13 @@ function renderTemplates(){
  $("templateGrid").innerHTML=filtered.length?filtered.map(t=>{const i=PLAN_TEMPLATES.indexOf(t),key=templateKey(t),saved=favoriteTemplateKeys.has(key);return '<article class="template-card"><div class="template-category">'+escapeHtml(t.category)+'</div><h3>'+escapeHtml(t.name)+'</h3><div class="template-budget">Budget $'+t.budget.toLocaleString("en-US")+'</div><div class="template-actions"><button type="button" data-template="'+i+'">Show plan</button><button type="button" data-favorite="'+i+'">'+(saved?"★ Favorited":"☆ Favorite")+'</button></div></article>';}).join(""):'<div class="empty catalog-empty">'+(showFavoritesOnly?'You have not saved any favorites yet.':'No matching ideas. Try another search or category.')+'</div>';
 }
 async function loadFavorites(){
- if(!currentUser){favoriteTemplateKeys=new Set();renderTemplates();return;}
+ if(!currentUser){favoriteTemplateKeys=new Set();createdPlanFavoriteKeys=new Set();renderTemplates();renderMyPlans();return;}
  const{data,error}=await supabaseClient.from("user_plan_favorites").select("template_key").eq("user_id",currentUser.id);
  if(error){console.warn("Could not load plan favorites:",error.message);showToast("Favorites could not be loaded.");return;}
- favoriteTemplateKeys=new Set((data||[]).map(row=>row.template_key));renderTemplates();
+ const keys=(data||[]).map(row=>row.template_key);
+ favoriteTemplateKeys=new Set(keys.filter(key=>!String(key).startsWith("created-plan:")));
+ createdPlanFavoriteKeys=new Set(keys.filter(key=>String(key).startsWith("created-plan:")));
+ renderTemplates();renderMyPlans();
 }
 async function toggleFavorite(index){
  const t=PLAN_TEMPLATES[index];if(!t)return;
@@ -228,7 +235,6 @@ async function toggleFavorite(index){
  }
  renderTemplates();
 }
-let previewTemplateIndex=null;
 function templatePlanDetails(t){
  const samplePrice=Number((t.budget*1.25).toFixed(2));
  return "Business category: "+t.category+"\nBusiness objective: Build and validate "+t.name.toLowerCase()+".\nSuggested starting budget: $"+t.budget.toLocaleString("en-US")+" USD.\nIllustrative product/service price: $"+samplePrice.toLocaleString("en-US")+" USD (edit after checking local market prices).\nTarget customers: Identify the main customer group and their needs.\nProducts or services: Describe the exact offer, quality, and quantity.\nBudget allocation: List setup, stock/equipment, transport, marketing, and operating costs.\nSales plan: Explain where customers will find and buy the offer.\nExpected revenue and profit: Calculate from real unit costs, sales volume, and expenses; results are not guaranteed.\nLaunch steps: Validate demand, confirm suppliers, test on a small scale, then track sales and costs.\nRisks and requirements: Add permits, competition, supply, and cash-flow risks.";
@@ -244,9 +250,10 @@ function usePlanTemplate(index){
  document.body.style.overflow="hidden";
 }
 function closePlanPreview(){
- $("planPreview").classList.remove("open");document.body.style.overflow="";previewTemplateIndex=null;
+ $("planPreview").classList.remove("open");document.body.style.overflow="";previewTemplateIndex=null;previewCreatedPlanId=null;$("previewUse").textContent="Use as my draft";
 }
 function applyPlanTemplate(){
+ if(previewCreatedPlanId){const p=plans.find(item=>String(item.id)===String(previewCreatedPlanId));closePlanPreview();if(p)openForm(p);return;}
  const t=PLAN_TEMPLATES[previewTemplateIndex];if(!t)return;
  closePlanPreview();openForm();
  const samplePrice=Number((t.budget*1.25).toFixed(2));
@@ -255,21 +262,89 @@ function applyPlanTemplate(){
  $("formPanel").scrollIntoView({behavior:"smooth",block:"start"});
  showToast("Draft prepared. It is not published until you submit it.");
 }
-function renderPlans(){
- const q=$("searchPlans").value.trim().toLowerCase(),filter=$("filterPlans").value;
- const visible=plans.filter(p=>(filter==="all"||p.status===filter)&&(!q||[p.product_name,p.owner_name,p.details,p.currency,p.budget_currency].some(v=>String(v||"").toLowerCase().includes(q))));
- if(!visible.length){$("plansFeed").innerHTML='<div class="empty">No plans found. Be the first to publish a plan.</div>';return;}
- $("plansFeed").innerHTML=visible.map(p=>{
-  const mine=currentUser&&p.user_id===currentUser.id,status=escapeHtml(p.status||"open");
-  const budget=p.budget==null?"Budget not provided":Number(p.budget).toLocaleString(undefined,{maximumFractionDigits:2})+" "+escapeHtml(p.budget_currency||p.currency||"");
-  const price=Number(p.price).toLocaleString(undefined,{maximumFractionDigits:6})+" "+escapeHtml(p.currency);
-  return '<article class="plan-card"><div class="plan-top"><div><div class="plan-name">'+escapeHtml(p.product_name)+'</div><div class="plan-owner">Published by '+escapeHtml(p.owner_name||"P2P Social user")+' · '+escapeHtml(new Date(p.created_at).toLocaleDateString())+'</div></div><span class="status '+status+'">'+status+'</span></div><div class="plan-price">Product / service price: '+price+'</div><div class="plan-date">Starting budget: '+budget+'</div><div class="plan-date">Plan date: '+escapeHtml(formatDate(p.plan_date))+'</div>'+(p.details?'<div class="plan-details">'+escapeHtml(p.details)+'</div>':'')+(mine?'<div class="plan-actions"><button type="button" data-action="edit" data-id="'+escapeHtml(p.id)+'">Edit plan</button><button type="button" class="delete" data-action="delete" data-id="'+escapeHtml(p.id)+'">Delete plan</button></div>':'')+'</article>';
- }).join("");
+function createdPlanKey(p){return "created-plan:"+String(p.id);}
+function createdPlanCategory(p){const match=String(p.details||"").match(/^\\[Category: (.+?)\\]\\s*\\n(?:\\n)?/);return match?match[1]:"Your plan";}
+function createdPlanDetails(p){const value=String(p.details||"");const match=value.match(/^\\[Category: (.+?)\\]\\s*\\n(?:\\n)?/);return match?value.slice(match[0].length):value;}
+function showCreatedPlan(p){
+ previewTemplateIndex=null;previewCreatedPlanId=p.id;
+ $("previewTitle").textContent=p.product_name||"My plan";$("previewCategory").textContent=createdPlanCategory(p);
+ $("previewBudget").textContent="Starting budget · $"+Number(p.budget||0).toLocaleString("en-US")+" USD";
+ $("previewDetails").textContent=createdPlanDetails(p)||"No additional details provided.";
+ $("previewUse").textContent="Edit my plan";$("planPreview").classList.add("open");document.body.style.overflow="hidden";
+}
+function renderMyPlans(){
+ const grid=$("myPlansGrid");if(!grid)return;
+ if(!currentUser){$("myPlansCount").textContent="Sign in required";grid.innerHTML='<div class="empty catalog-empty">Sign in to create and view your plans.</div>';return;}
+ const mine=plans.filter(p=>String(p.user_id)===String(currentUser.id));$("myPlansCount").textContent=mine.length+" plans";
+ if(!mine.length){grid.innerHTML='<div class="empty catalog-empty">You have not published a plan yet. Tap New to create your first plan.</div>';return;}
+ grid.innerHTML=mine.map(p=>{const key=createdPlanKey(p),saved=createdPlanFavoriteKeys.has(key);return '<article class="template-card"><div class="template-category">'+escapeHtml(createdPlanCategory(p))+'</div><h3>'+escapeHtml(p.product_name||"Untitled plan")+'</h3><div class="template-budget">Budget 
+ event.preventDefault();if(!currentUser){location.href="./login.html";return;}
+ const product_name=$("productName").value.trim(),category=$("planCategory").value.trim(),budget=Number($("budget").value),budget_currency="USD",price=Number($("price").value||budget),currency="USD",plan_date=$("planDate").value||localDate(),userDetails=$("details").value.trim(),details=category?"[Category: "+category+"]\n\n"+userDetails:userDetails,status=$("planStatus").value||"open";
+ if(!category){showToast("Choose a category for your plan.");return;}
+ if(product_name.length<2||!Number.isFinite(budget)||budget<=0||!Number.isFinite(price)||price<=0){showToast("Enter a valid plan name and starting budget.");return;}
+ if(details.length>3000){showToast("Details must be 3,000 characters or fewer.");return;}
+ const button=$("savePlanButton");button.disabled=true;button.textContent=editingPlanId?"Saving...":"Publishing...";
+ let ownerName=currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"P2P Social user";
+ const{data:profile}=await supabaseClient.from("profiles").select("display_name,username,first_name,last_name").eq("id",currentUser.id).maybeSingle();
+ if(profile)ownerName=profile.display_name||[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.username||ownerName;
+ const payload={product_name,budget,budget_currency,price,currency,plan_date,details,status,owner_name:ownerName};
+ let result;
+ if(editingPlanId)result=await supabaseClient.from("user_plans").update(payload).eq("id",editingPlanId).eq("user_id",currentUser.id);
+ else result=await supabaseClient.from("user_plans").insert({...payload,user_id:currentUser.id});
+ button.disabled=false;button.textContent=editingPlanId?"Save changes":"Publish plan";
+ if(result.error){showToast("Could not save plan: "+result.error.message);return;}
+ closeForm();showToast(editingPlanId?"Plan updated.":"Plan published.");await loadPlans();
+}
+async function deletePlan(id){if(!currentUser||!confirm("Delete this plan? This cannot be undone."))return;const{error}=await supabaseClient.from("user_plans").delete().eq("id",id).eq("user_id",currentUser.id);if(error){showToast("Could not delete plan: "+error.message);return;}showToast("Plan deleted.");await loadPlans();}
+$("planForm").addEventListener("submit",savePlan);
+$("templateSearch").addEventListener("input",renderTemplates);
+$("templateCategory").addEventListener("change",renderTemplates);
+$("closePreview").addEventListener("click",closePlanPreview);
+$("previewUse").addEventListener("click",applyPlanTemplate);
+$("planPreview").addEventListener("click",event=>{if(event.target===$("planPreview"))closePlanPreview();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"){closePlanPreview();if($("formPanel").classList.contains("open"))closeForm();}});
+$("templateGrid").addEventListener("click",event=>{const favorite=event.target.closest("button[data-favorite]");if(favorite){toggleFavorite(Number(favorite.dataset.favorite));return;}const b=event.target.closest("button[data-template]");if(b)usePlanTemplate(Number(b.dataset.template));});
+$("favoritesToggle").addEventListener("click",()=>{if(!currentUser){showToast("Sign in to view your saved favorites.");location.href="./login.html";return;}showFavoritesOnly=!showFavoritesOnly;renderTemplates();});
+$("newPlanButton").addEventListener("click",()=>openForm());
+$("cancelFormButton").addEventListener("click",closeForm);
+$("formPanel").addEventListener("click",event=>{if(event.target===$("formPanel"))closeForm();});
+$("myPlansGrid").addEventListener("click",event=>{
+ const favorite=event.target.closest("button[data-created-favorite]");if(favorite){toggleCreatedPlanFavorite(favorite.dataset.createdFavorite);return;}
+ const show=event.target.closest("button[data-created-show]");if(show){const p=plans.find(item=>String(item.id)===String(show.dataset.createdShow));if(p)showCreatedPlan(p);return;}
+ const action=event.target.closest("button[data-action]");if(action){const p=plans.find(item=>String(item.id)===String(action.dataset.id));if(!p)return;if(action.dataset.action==="edit")openForm(p);if(action.dataset.action==="delete")deletePlan(p.id);}
+});
+
+if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
+async function start(){
+ $("planDate").value=localDate();
+ PLAN_TEMPLATE_GROUPS.forEach(([category])=>{const o=document.createElement("option");o.value=category;o.textContent=category;$("templateCategory").appendChild(o);const formOption=document.createElement("option");formOption.value=category;formOption.textContent=category;$("planCategory").appendChild(formOption);});
+ renderTemplates();
+ const{data,error}=await supabaseClient.auth.getSession();if(error)console.warn(error.message);
+ currentSession=data?.session||null;currentUser=currentSession?.user||null;
+ if(!currentUser)$("newPlanButton").textContent="Sign in to create a plan";
+ await loadFavorites();
+ await loadPlans();
+}
+supabaseClient.auth.onAuthStateChange((_event,session)=>{currentSession=session;currentUser=session?.user||null;$("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";loadFavorites();renderMyPlans();});
+start();
+
+</script>
+</body>
+</html>
++Number(p.budget||0).toLocaleString("en-US")+'</div><div class="template-actions"><button type="button" data-created-show="'+escapeHtml(p.id)+'">Show plan</button><button type="button" data-created-favorite="'+escapeHtml(p.id)+'">'+(saved?"★ Favorited":"☆ Favorite")+'</button></div><div class="plan-actions"><button type="button" data-action="edit" data-id="'+escapeHtml(p.id)+'">Edit plan</button><button type="button" class="delete" data-action="delete" data-id="'+escapeHtml(p.id)+'">Delete plan</button></div></article>';}).join("");
+}
+async function toggleCreatedPlanFavorite(id){
+ const p=plans.find(item=>String(item.id)===String(id));if(!p)return;
+ if(!currentUser){location.href="./login.html";return;}
+ const key=createdPlanKey(p),saved=createdPlanFavoriteKeys.has(key);
+ if(saved){const{error}=await supabaseClient.from("user_plan_favorites").delete().eq("user_id",currentUser.id).eq("template_key",key);if(error){showToast("Could not remove favorite: "+error.message);return;}createdPlanFavoriteKeys.delete(key);showToast("Removed from favorites.");}
+ else{const{error}=await supabaseClient.from("user_plan_favorites").insert({user_id:currentUser.id,template_key:key,template_name:p.product_name,category:createdPlanCategory(p),budget_usd:Number(p.budget||0)});if(error){showToast("Could not save favorite: "+error.message);return;}createdPlanFavoriteKeys.add(key);showToast("Added to favorites.");}
+ renderMyPlans();
 }
 async function loadPlans(){
  const{data,error}=await supabaseClient.from("user_plans").select("*").order("created_at",{ascending:false}).limit(500);
- if(error){$("plansFeed").innerHTML='<div class="error">Could not load plans: '+escapeHtml(error.message)+'</div>';return;}
- plans=data||[];renderPlans();
+ if(error){$("myPlansGrid").innerHTML='<div class="error catalog-empty">Could not load your plans: '+escapeHtml(error.message)+'</div>';return;}
+ plans=data||[];renderMyPlans();
 }
 async function savePlan(event){
  event.preventDefault();if(!currentUser){location.href="./login.html";return;}

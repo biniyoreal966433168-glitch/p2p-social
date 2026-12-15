@@ -91,6 +91,17 @@ body.night-mode .preview-panel{background:linear-gradient(145deg,#1b2a32,#15232b
 
 
 
+
+/* Fixed create action and full-screen plan editor */
+body{padding-bottom:24px}
+.form-backdrop{display:none;position:fixed;inset:0;z-index:80;background:rgba(4,17,23,.76);backdrop-filter:blur(8px);padding:18px;align-items:center;justify-content:center}
+.form-backdrop.open{display:flex}
+.form-dialog{width:min(680px,100%);max-height:min(92vh,900px);overflow:auto;background:#fff;border:1px solid #dceae6;border-radius:20px;padding:22px;box-shadow:0 24px 75px #001c1a55;animation:previewIn .2s ease-out}
+.pinned-new-button{position:fixed;right:20px;bottom:22px;z-index:70;border:0;border-radius:999px;background:#087f73;color:#fff;padding:15px 23px;font-size:14px;font-weight:800;box-shadow:0 8px 28px #064e4660;cursor:pointer}
+.pinned-new-button:active{transform:translateY(1px)}
+body.night-mode .form-dialog{background:#1b2731;border-color:#34434e;color:#e8eef2}
+@media(max-width:560px){.form-backdrop{padding:0}.form-dialog{width:100%;height:100%;max-height:100%;border:0;border-radius:0;padding:18px 14px 28px}.pinned-new-button{right:15px;bottom:18px;padding:14px 21px}}
+
 /* Hide the community feed and its search/filter controls while keeping publishing active. */
 .feed-head,#plansFeed{display:none!important;}
 </style>
@@ -105,7 +116,7 @@ body.night-mode .preview-panel{background:linear-gradient(145deg,#1b2a32,#15232b
 <div class="eyebrow">P2P Social • Community</div>
 <h1>What Is Your Plan?</h1>
 <p class="subtitle">Share a product, service, project, or personal plan with the P2P Social community. Everyone can view published plans. You can manage the plans you create.</p>
-<div class="hero-actions"><button class="primary" id="newPlanButton" type="button">New</button><a class="secondary" href="./profile.html" style="text-decoration:none">My profile</a></div>
+<div class="hero-actions"><a class="secondary" href="./profile.html" style="text-decoration:none">My profile</a></div>
 </section>
 
 <section class="template-section" aria-labelledby="templateHeading">
@@ -114,7 +125,7 @@ body.night-mode .preview-panel{background:linear-gradient(145deg,#1b2a32,#15232b
  <div class="template-grid" id="templateGrid"><div class="loading">Loading plan ideas...</div></div>
 </section>
 
-<section class="form-panel" id="formPanel">
+<div class="form-backdrop" id="formPanel" role="dialog" aria-modal="true" aria-labelledby="formTitle"><section class="form-dialog">
 <div class="form-title" id="formTitle">New</div><p class="form-intro">Choose a category, name your plan, and add its starting budget and details.</p>
 <form id="planForm">
 <div class="form-grid">
@@ -127,11 +138,12 @@ body.night-mode .preview-panel{background:linear-gradient(145deg,#1b2a32,#15232b
 <div class="form-note">Your plan will be visible to all visitors. Do not include passwords, private keys, or sensitive personal information.</div>
 <div class="form-actions"><button class="secondary" type="button" id="cancelFormButton">Cancel</button><button class="primary" type="submit" id="savePlanButton">Publish plan</button></div>
 </form>
-</section>
+</section></div>
 <div class="feed-head"><h2>Community plans</h2><div class="feed-tools"><input id="searchPlans" type="search" placeholder="Search plans..."><select id="filterPlans" aria-label="Filter plans"><option value="all">All plans</option><option value="open">Open</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></div></div>
 <section class="feed" id="plansFeed"><div class="loading">Loading community plans...</div></section>
 </main>
 
+<button class="pinned-new-button" id="newPlanButton" type="button">New</button>
 <div class="preview-backdrop" id="planPreview" role="dialog" aria-modal="true" aria-labelledby="previewTitle"><section class="preview-panel"><div class="preview-kicker">P2P Social · Plan preview</div><h2 id="previewTitle">Plan idea</h2><div class="preview-meta"><span class="preview-chip" id="previewCategory"></span></div><div class="preview-budget" id="previewBudget"></div><div class="preview-content" id="previewDetails"></div><div class="preview-actions"><button class="preview-close" type="button" id="closePreview">Close</button><button class="preview-use" type="button" id="previewUse">Use as my draft</button></div></section></div><div class="toast" id="toast"></div>
 <script>
 
@@ -181,9 +193,9 @@ function openForm(plan){
  $("planStatus").value=plan?.status||"open";
  
  $("formPanel").classList.add("open");
- $("formPanel").scrollIntoView({behavior:"smooth",block:"start"});
+ document.body.style.overflow="hidden";
 }
-function closeForm(){$("formPanel").classList.remove("open");$("planForm").reset();$("planDate").value=localDate();$("price").value="";$("planStatus").value="open";editingPlanId=null;}
+function closeForm(){$("formPanel").classList.remove("open");document.body.style.overflow="";$("planForm").reset();$("planDate").value=localDate();$("price").value="";$("planStatus").value="open";editingPlanId=null;}
 function templateKey(t){return t.name.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
 function renderTemplates(){
  const q=$("templateSearch").value.trim().toLowerCase(),cat=$("templateCategory").value;
@@ -280,11 +292,12 @@ $("templateCategory").addEventListener("change",renderTemplates);
 $("closePreview").addEventListener("click",closePlanPreview);
 $("previewUse").addEventListener("click",applyPlanTemplate);
 $("planPreview").addEventListener("click",event=>{if(event.target===$("planPreview"))closePlanPreview();});
-document.addEventListener("keydown",event=>{if(event.key==="Escape")closePlanPreview();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"){closePlanPreview();if($("formPanel").classList.contains("open"))closeForm();}});
 $("templateGrid").addEventListener("click",event=>{const favorite=event.target.closest("button[data-favorite]");if(favorite){toggleFavorite(Number(favorite.dataset.favorite));return;}const b=event.target.closest("button[data-template]");if(b)usePlanTemplate(Number(b.dataset.template));});
 $("favoritesToggle").addEventListener("click",()=>{if(!currentUser){showToast("Sign in to view your saved favorites.");location.href="./login.html";return;}showFavoritesOnly=!showFavoritesOnly;renderTemplates();});
 $("newPlanButton").addEventListener("click",()=>openForm());
 $("cancelFormButton").addEventListener("click",closeForm);
+$("formPanel").addEventListener("click",event=>{if(event.target===$("formPanel"))closeForm();});
 $("searchPlans").addEventListener("input",renderPlans);
 $("filterPlans").addEventListener("change",renderPlans);
 $("plansFeed").addEventListener("click",event=>{const b=event.target.closest("button[data-action]");if(!b)return;const p=plans.find(x=>x.id===b.dataset.id);if(!p)return;if(b.dataset.action==="edit")openForm(p);if(b.dataset.action==="delete")deletePlan(p.id);});

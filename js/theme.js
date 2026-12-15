@@ -27,7 +27,7 @@ function apply(mode){const night=mode==="night";document.body.classList.toggle("
 function ensureOverlay(){
  if(overlay)return overlay;
  overlay=document.createElement("div");overlay.id="p2p-world-transition";
- overlay.innerHTML='<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Hold for five seconds to rotate the NASA satellite-image Earth.</p><div class="world-canvas-wrap"><canvas aria-label="Rotating globe using NASA Blue Marble satellite imagery"></canvas></div><div class="world-state">Loading NASA Earth imagery…</div><div class="world-bar"><span></span></div></div>';
+ overlay.innerHTML='<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint"></p><div class="world-canvas-wrap"><canvas aria-label="Rotating globe using NASA Blue Marble satellite imagery"></canvas></div><div class="world-state">Loading NASA Earth imagery…</div><div class="world-bar"><span></span></div></div>';
  document.body.appendChild(overlay);canvas=overlay.querySelector("canvas");ctx=canvas.getContext("2d");stateLabel=overlay.querySelector(".world-state");bar=overlay.querySelector(".world-bar span");return overlay;
 }
 function loadEarthTexture(){

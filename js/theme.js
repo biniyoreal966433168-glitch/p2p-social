@@ -13,19 +13,23 @@
     #p2p-world-transition .world-card{width:min(100%,420px);padding:30px 20px;border:1px solid rgba(160,215,255,.18);border-radius:30px;background:linear-gradient(160deg,rgba(8,22,42,.76),rgba(2,10,24,.82));box-shadow:0 28px 100px rgba(0,0,0,.56),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(16px)}
     #p2p-world-transition .world-title{font-size:20px;font-weight:750;margin:0 0 8px}
     #p2p-world-transition .world-hint{font-size:13px;line-height:1.5;color:#c8e5e0;margin:0 0 20px}
-    #p2p-world-transition .world-orbit{position:relative;width:clamp(230px,62vw,300px);height:clamp(230px,62vw,300px);margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;filter:drop-shadow(0 0 28px rgba(45,204,220,.32))}
-    #p2p-world-transition .world-globe{position:relative;width:clamp(210px,58vw,280px);height:clamp(210px,58vw,280px);border-radius:50%;overflow:hidden;background:#020916 url("https://svs.gsfc.nasa.gov/vis/a000000/a005400/a005477/thumbnail_big.jpg") center/cover no-repeat;box-shadow:inset -28px -12px 42px rgba(0,0,0,.62),inset 10px 6px 24px rgba(255,255,255,.22),0 0 0 1px rgba(185,225,255,.38),0 0 48px rgba(54,169,255,.32);transform-style:preserve-3d;backface-visibility:visible;animation:p2pEarthSpin 32s linear infinite;will-change:transform}
-    #p2p-world-transition .world-globe:before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at 32% 25%,rgba(255,255,255,.10),transparent 34%),linear-gradient(90deg,rgba(0,5,22,.04),rgba(0,4,20,.06) 48%,rgba(0,3,17,.58));box-shadow:inset -30px -8px 35px rgba(0,0,0,.62),inset 8px 5px 18px rgba(255,255,255,.22);pointer-events:none}
-    #p2p-world-transition .world-globe:after{content:"";position:absolute;inset:-2px;border-radius:50%;border:1px solid rgba(163,224,255,.5);box-shadow:inset 0 0 18px rgba(120,205,255,.16),0 0 18px rgba(80,180,255,.18);pointer-events:none}
-    #p2p-world-transition .world-land{display:none}
-    #p2p-world-transition .world-ring{position:absolute;inset:-9px;border:1px solid rgba(127,239,226,.45);border-radius:50%;transform:rotateX(68deg);box-shadow:0 0 22px rgba(39,220,207,.18)}
+    #p2p-world-transition .world-orbit{position:relative;width:clamp(230px,62vw,300px);height:clamp(230px,62vw,300px);margin:0 auto 20px;display:grid;place-items:center;perspective:1000px}
+    #p2p-world-transition .world-globe{position:relative;width:clamp(210px,58vw,280px);height:clamp(210px,58vw,280px);border-radius:50%;background:transparent;box-shadow:0 0 0 1px rgba(185,225,255,.38),0 0 52px rgba(54,169,255,.34);transform-style:preserve-3d;transform:rotateY(0deg);will-change:transform}
+    #p2p-world-transition .world-globe:before{content:"";position:absolute;inset:0;border-radius:50%;background:#020916 url("https://svs.gsfc.nasa.gov/vis/a000000/a005400/a005477/thumbnail_big.jpg") center/cover no-repeat;box-shadow:inset -28px -12px 42px rgba(0,0,0,.62),inset 10px 6px 24px rgba(255,255,255,.22);backface-visibility:hidden}
+    #p2p-world-transition .world-globe:after{content:"✦  ·  ✧     ✦\A   ·     ✦\A ✧    ·    ✦";white-space:pre;position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;line-height:2.8;color:#fff;font-size:21px;letter-spacing:7px;background:radial-gradient(circle at 35% 30%,#263e69,#071329 65%,#020713);box-shadow:inset -28px -12px 42px rgba(0,0,0,.72),inset 10px 6px 24px rgba(255,255,255,.08);transform:rotateY(180deg);backface-visibility:hidden}
+    #p2p-world-transition .world-sun{position:absolute;z-index:2;top:14%;right:19%;font-size:35px;line-height:1;color:#ffd76a;text-shadow:0 0 12px #ffb52e,0 0 28px #ff9e28;backface-visibility:hidden}
+    #p2p-world-transition .world-ring{display:none}
+    #p2p-world-transition.world-to-night .world-globe{animation:p2pEarthToNight 5s cubic-bezier(.22,.72,.25,1) forwards}
+    #p2p-world-transition.world-to-day .world-globe{animation:p2pEarthToDay 5s cubic-bezier(.22,.72,.25,1) forwards}
+    #p2p-world-transition.world-to-night .world-sun{opacity:0;transition:opacity 1.8s ease}
+    #p2p-world-transition.world-to-day .world-sun{opacity:1;transition:opacity 1.8s ease 2.8s}
     #p2p-world-transition .world-state{font-size:13px;font-weight:650;color:#fff;min-height:20px}
     #p2p-world-transition .world-bar{height:4px;overflow:hidden;background:#ffffff20;border-radius:9px;margin:14px auto 0;max-width:210px}
     #p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00e5bd,#37a5ff,#d66bff,#ffb347);box-shadow:0 0 15px #3debd2}
     #p2p-world-transition.p2p-world-active .world-bar span{animation:p2pWorldProgress 5s linear forwards}
     #p2p-world-transition.world-complete .world-bar span{width:100%;animation:none}
-    @keyframes p2pEarthSpin{from{transform:rotateY(0deg) rotateZ(-7deg)}to{transform:rotateY(360deg) rotateZ(-7deg)}}
-    @keyframes p2pDayNight{0%{transform:translateX(-35%);opacity:.95}100%{transform:translateX(35%);opacity:.45}}
+    @keyframes p2pEarthToNight{from{transform:rotateY(0deg)}to{transform:rotateY(180deg)}}
+    @keyframes p2pEarthToDay{from{transform:rotateY(180deg)}to{transform:rotateY(360deg)}}
     @keyframes p2pWorldProgress{to{width:100%}}
     @media(prefers-reduced-motion:reduce){#p2p-world-transition *{animation-duration:.01ms!important;animation-iteration-count:1!important}}\n    @media(max-width:380px){#p2p-world-transition{padding:14px}#p2p-world-transition .world-card{padding:24px 12px}}
   `;
@@ -42,7 +46,7 @@
   function makeOverlay(){
     if(overlay)return overlay;
     overlay=document.createElement("div");overlay.id="p2p-world-transition";
-    overlay.innerHTML=`<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Keep holding to change day and night.</p><div class="world-orbit"><div class="world-ring"></div><div class="world-globe" role="img" aria-label="NASA Earth day and night satellite imagery"></div></div><div class="world-state">Rotating world…</div><div class="world-bar"><span></span></div></div>`;
+    overlay.innerHTML=`<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Keep holding to change day and night.</p><div class="world-orbit"><div class="world-globe" role="img" aria-label="Three-dimensional Earth rotating from day to night"><span class="world-sun" aria-hidden="true">☀</span></div></div><div class="world-state">Rotating world…</div><div class="world-bar"><span></span></div></div>`;
     document.body.appendChild(overlay);
     stateLabel=overlay.querySelector(".world-state");bar=overlay.querySelector(".world-bar span");
     return overlay;
@@ -62,7 +66,8 @@
     try{if(e.pointerId!==undefined&&button?.setPointerCapture)button.setPointerCapture(e.pointerId)}catch{}
     startedAt=performance.now();
     makeOverlay().classList.add("p2p-world-active");
-    overlay.classList.remove("world-complete");
+    overlay.classList.remove("world-complete","world-to-night","world-to-day");
+    overlay.classList.add(currentMode()==="night"?"world-to-day":"world-to-night");
     if(bar)bar.style.width="0%";
     stateLabel.textContent=currentMode()==="night"?"Night → Day":"Day → Night";
     updateProgress();
@@ -83,10 +88,10 @@
     if(holdTimer){
       clearTimeout(holdTimer);holdTimer=null;
       if(raf)cancelAnimationFrame(raf);raf=0;
-      overlay?.classList.remove("p2p-world-active");
+      overlay?.classList.remove("p2p-world-active","world-to-night","world-to-day");
     }else if(completed){
       setTimeout(()=>{
-        overlay?.classList.remove("p2p-world-active","world-complete");
+        overlay?.classList.remove("p2p-world-active","world-complete","world-to-night","world-to-day");
         if(overlay){
           overlay.querySelector(".world-title").textContent="P2P Social";
           stateLabel.textContent="Rotating world…";

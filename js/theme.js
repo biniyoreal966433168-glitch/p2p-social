@@ -9,18 +9,17 @@ body.night-mode :is(input,select,textarea){background-color:#273449!important;co
 body.night-mode :is(.muted,.subtitle,.description,.hint,.text-muted){color:#cbd5e1!important}
 #p2p-global-theme-toggle{position:fixed;right:12px;bottom:78px;z-index:2100;border:1px solid #087f73;border-radius:999px;background:#087f73;color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:10px 13px;box-shadow:0 2px 10px #0002;cursor:pointer;touch-action:manipulation;user-select:none}
 body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-color:#4f8e87}
-#p2p-world-transition{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:18px;background:#071321;color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:none;overflow:hidden}
+#p2p-world-transition{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:0;background:radial-gradient(ellipse at 50% 48%,rgba(8,127,115,.18),transparent 58%),linear-gradient(145deg,#04151f,#082b35 55%,#061923);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:none;overflow:hidden}
 #p2p-world-transition.p2p-world-active{display:flex}
-#p2p-world-transition .world-card{width:min(100%,420px);padding:26px 16px;background:#0b1c2d;border:1px solid #29445a;border-radius:22px}
-#p2p-world-transition .world-title{font-size:20px;font-weight:750;margin:0 0 8px}
-#p2p-world-transition .world-hint{font-size:13px;line-height:1.5;color:#c4d6e5;margin:0 0 18px}
-#p2p-world-transition .world-canvas-wrap{width:min(76vw,300px);height:min(76vw,300px);margin:0 auto 18px;border-radius:50%;overflow:hidden}
+#p2p-world-transition .world-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100vw;height:100vh;height:100dvh;max-width:none;padding:24px 16px;background:transparent;border:0;border-radius:0}
+#p2p-world-transition .world-title{position:absolute;top:max(24px,env(safe-area-inset-top));left:0;right:0;font-size:clamp(20px,4vw,30px);font-weight:750;margin:0;text-shadow:0 2px 18px #0009}
+#p2p-world-transition .world-hint{display:none}
+#p2p-world-transition .world-canvas-wrap{width:min(94vw,82dvh);height:min(94vw,82dvh);max-width:900px;max-height:900px;margin:0 auto 18px;border-radius:50%;overflow:hidden;filter:drop-shadow(0 18px 60px rgba(35,220,205,.24))}
 #p2p-world-transition canvas{display:block;width:100%;height:100%}
-#p2p-world-transition .world-state{font-size:13px;font-weight:650;min-height:20px;color:#fff}
-#p2p-world-transition .world-bar{height:4px;overflow:hidden;background:#ffffff20;border-radius:9px;margin:13px auto 0;max-width:210px}
-#p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:#25c4ad}
-@media(max-width:380px){#p2p-world-transition{padding:12px}#p2p-world-transition .world-card{padding:22px 10px}}
-`;
+#p2p-world-transition .world-state{position:absolute;bottom:max(54px,calc(env(safe-area-inset-bottom) + 38px));left:12px;right:12px;font-size:14px;font-weight:650;min-height:20px;color:#fff;text-shadow:0 2px 12px #000}
+#p2p-world-transition .world-bar{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 14px));left:50%;transform:translateX(-50%);height:4px;width:min(70vw,320px);overflow:hidden;background:#ffffff30;border-radius:9px;margin:0}
+#p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:#25c4ad;transition:width .08s linear}
+;
 let overlay=null,button=null,canvas=null,ctx=null,stateLabel=null,bar=null,holdTimer=null,raf=0,startAt=0,completed=false,activePointer=null,earthImage=null,earthPixels=null,texturePromise=null,angle=0,modeAtStart="day";
 function currentMode(){return document.body.classList.contains("night-mode")?"night":"day"}
 function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}document.documentElement.style.colorScheme=night?"dark":"light";if(button)button.textContent="▌│█║▌║▌║"}

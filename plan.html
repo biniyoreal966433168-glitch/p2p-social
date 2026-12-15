@@ -78,6 +78,17 @@ body.night-mode{background:#101820;color:#e8eef2}body.night-mode .hero,body.nigh
 .catalog-empty{grid-column:1/-1}
 @media(max-width:560px){.template-grid{grid-template-columns:1fr}.template-toolbar{grid-template-columns:1fr}.section-heading{align-items:flex-start;flex-direction:column}}
 body.night-mode .template-card{background:#1b2731;border-color:#34434e}body.night-mode .template-card h3{color:#e8eef2}body.night-mode .template-card button{background:#263b3a;border-color:#405b56;color:#8ce0d1}body.night-mode .section-heading p,body.night-mode .template-count,body.night-mode .budget-hint,body.night-mode .form-intro{color:#aab7c2}
+.preview-backdrop{display:none;position:fixed;inset:0;z-index:90;background:rgba(5,18,24,.72);backdrop-filter:blur(9px);padding:18px;align-items:center;justify-content:center}.preview-backdrop.open{display:flex}
+.preview-panel{width:min(620px,100%);max-height:min(86vh,850px);overflow:auto;background:linear-gradient(145deg,#fff 0%,#f2faf7 100%);border:1px solid #d8eee7;border-radius:23px;padding:22px;box-shadow:0 25px 80px #001c1a55;animation:previewIn .22s ease-out}
+.preview-kicker{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#087f73;font-weight:900}.preview-panel h2{font-size:25px;line-height:1.2;margin:8px 0}
+.preview-meta{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 17px}.preview-chip{background:#e4f4ee;color:#087f73;border-radius:30px;padding:7px 11px;font-size:11px;font-weight:800}
+.preview-budget{font-size:27px;font-weight:900;letter-spacing:-.8px;color:#087f73;margin:8px 0 15px}.preview-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;color:#465363;background:#fff;border:1px solid #e4efeb;border-radius:14px;padding:15px}
+.preview-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:16px}.preview-actions button{padding:11px 15px;border-radius:11px;font-weight:800;font-size:12px;cursor:pointer}
+.preview-close{border:1px solid #d8e5e1;background:#fff;color:#53616e}.preview-use{border:0;background:#087f73;color:#fff}
+@keyframes previewIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+body.night-mode .preview-panel{background:linear-gradient(145deg,#1b2a32,#15232b);border-color:#3b5a56;color:#e8eef2}body.night-mode .preview-content{background:#111c25;border-color:#344b4a;color:#d2dedf}body.night-mode .preview-close{background:#263b3a;border-color:#405b56;color:#d2e9e3}
+@media(max-width:560px){.preview-backdrop{padding:10px}.preview-panel{padding:17px;border-radius:18px}.preview-panel h2{font-size:22px}.preview-budget{font-size:24px}}
+
 
 
 /* Hide the community feed and its search/filter controls while keeping publishing active. */
@@ -120,7 +131,7 @@ body.night-mode .template-card{background:#1b2731;border-color:#34434e}body.nigh
 <section class="feed" id="plansFeed"><div class="loading">Loading community plans...</div></section>
 </main>
 <nav class="bottom-nav"><a href="./index.html">Home</a><a href="./buy.html">Buy</a><a href="./sell.html">Sell</a><a class="active" href="./plan.html">Plans</a><a href="./message.html">Messages</a><a href="./profile.html">Profile</a></nav>
-<div class="toast" id="toast"></div>
+<div class="preview-backdrop" id="planPreview" role="dialog" aria-modal="true" aria-labelledby="previewTitle"><section class="preview-panel"><div class="preview-kicker">P2P Social · Plan preview</div><h2 id="previewTitle">Plan idea</h2><div class="preview-meta"><span class="preview-chip" id="previewCategory"></span><span class="preview-chip">Preview only · Not published</span></div><div class="preview-budget" id="previewBudget"></div><div class="preview-content" id="previewDetails"></div><div class="preview-actions"><button class="preview-close" type="button" id="closePreview">Close</button><button class="preview-use" type="button" id="previewUse">Use as my draft</button></div></section></div><div class="toast" id="toast"></div>
 <script>
 
 const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
@@ -177,7 +188,7 @@ function renderTemplates(){
  const filtered=PLAN_TEMPLATES.filter(t=>(cat==="all"||t.category===cat)&&(!q||(t.name+" "+t.category).toLowerCase().includes(q))&&(!showFavoritesOnly||favoriteTemplateKeys.has(templateKey(t))));
  $("templateCount").textContent=filtered.length+" of "+PLAN_TEMPLATES.length+" ideas"+(showFavoritesOnly?" · favorites":"");
  $("favoritesToggle").textContent=showFavoritesOnly?"Show all ideas":"Show favorites ("+favoriteTemplateKeys.size+")";
- $("templateGrid").innerHTML=filtered.length?filtered.map(t=>{const i=PLAN_TEMPLATES.indexOf(t),key=templateKey(t),saved=favoriteTemplateKeys.has(key);return '<article class="template-card"><div class="template-category">'+escapeHtml(t.category)+'</div><h3>'+escapeHtml(t.name)+'</h3><div class="template-budget">Budget $'+t.budget.toLocaleString("en-US")+'</div><div class="template-actions"><button type="button" data-template="'+i+'">Use this plan</button><button type="button" data-favorite="'+i+'">'+(saved?"★ Favorited":"☆ Favorite")+'</button></div></article>';}).join(""):'<div class="empty catalog-empty">'+(showFavoritesOnly?'You have not saved any favorites yet.':'No matching ideas. Try another search or category.')+'</div>';
+ $("templateGrid").innerHTML=filtered.length?filtered.map(t=>{const i=PLAN_TEMPLATES.indexOf(t),key=templateKey(t),saved=favoriteTemplateKeys.has(key);return '<article class="template-card"><div class="template-category">'+escapeHtml(t.category)+'</div><h3>'+escapeHtml(t.name)+'</h3><div class="template-budget">Budget $'+t.budget.toLocaleString("en-US")+'</div><div class="template-actions"><button type="button" data-template="'+i+'">Show plan</button><button type="button" data-favorite="'+i+'">'+(saved?"★ Favorited":"☆ Favorite")+'</button></div></article>';}).join(""):'<div class="empty catalog-empty">'+(showFavoritesOnly?'You have not saved any favorites yet.':'No matching ideas. Try another search or category.')+'</div>';
 }
 async function loadFavorites(){
  if(!currentUser){favoriteTemplateKeys=new Set();renderTemplates();return;}
@@ -200,19 +211,32 @@ async function toggleFavorite(index){
  }
  renderTemplates();
 }
+let previewTemplateIndex=null;
+function templatePlanDetails(t){
+ const samplePrice=Number((t.budget*1.25).toFixed(2));
+ return "Business category: "+t.category+"\nBusiness objective: Build and validate "+t.name.toLowerCase()+".\nSuggested starting budget: $"+t.budget.toLocaleString("en-US")+" USD.\nIllustrative product/service price: $"+samplePrice.toLocaleString("en-US")+" USD (edit after checking local market prices).\nTarget customers: Identify the main customer group and their needs.\nProducts or services: Describe the exact offer, quality, and quantity.\nBudget allocation: List setup, stock/equipment, transport, marketing, and operating costs.\nSales plan: Explain where customers will find and buy the offer.\nExpected revenue and profit: Calculate from real unit costs, sales volume, and expenses; results are not guaranteed.\nLaunch steps: Validate demand, confirm suppliers, test on a small scale, then track sales and costs.\nRisks and requirements: Add permits, competition, supply, and cash-flow risks.";
+}
 function usePlanTemplate(index){
  const t=PLAN_TEMPLATES[index];if(!t)return;
- openForm();
+ previewTemplateIndex=index;
+ $("previewTitle").textContent=t.name;
+ $("previewCategory").textContent=t.category;
+ $("previewBudget").textContent="Starting budget · $"+t.budget.toLocaleString("en-US")+" USD";
+ $("previewDetails").textContent=templatePlanDetails(t);
+ $("planPreview").classList.add("open");
+ document.body.style.overflow="hidden";
+}
+function closePlanPreview(){
+ $("planPreview").classList.remove("open");document.body.style.overflow="";previewTemplateIndex=null;
+}
+function applyPlanTemplate(){
+ const t=PLAN_TEMPLATES[previewTemplateIndex];if(!t)return;
+ closePlanPreview();openForm();
  const samplePrice=Number((t.budget*1.25).toFixed(2));
- $("productName").value=t.name;
- $("budget").value=t.budget;
- $("budgetCurrency").value="USD";
- $("price").value=samplePrice;
- $("currency").value="USD";
- $("planStatus").value="open";
- $("details").value="Business category: "+t.category+"\nBusiness objective: Build and validate "+t.name.toLowerCase()+".\nSuggested starting budget: $"+t.budget.toLocaleString("en-US")+" USD.\nIllustrative product/service price: $"+samplePrice.toLocaleString("en-US")+" USD (edit after checking local market prices).\nTarget customers: Identify the main customer group and their needs.\nProducts or services: Describe the exact offer, quality, and quantity.\nBudget allocation: List setup, stock/equipment, transport, marketing, and operating costs.\nSales plan: Explain where customers will find and buy the offer.\nExpected revenue and profit: Calculate from real unit costs, sales volume, and expenses; results are not guaranteed.\nLaunch steps: Validate demand, confirm suppliers, test on a small scale, then track sales and costs.\nRisks and requirements: Add permits, competition, supply, and cash-flow risks.";
- $("formTitle").textContent="Create plan from idea";
+ $("productName").value=t.name;$("budget").value=t.budget;$("budgetCurrency").value="USD";$("price").value=samplePrice;$("currency").value="USD";$("planStatus").value="open";$("details").value=templatePlanDetails(t);
+ $("formTitle").textContent="Your plan draft";$("savePlanButton").textContent="Publish plan";
  $("formPanel").scrollIntoView({behavior:"smooth",block:"start"});
+ showToast("Draft prepared. It is not published until you submit it.");
 }
 function renderPlans(){
  const q=$("searchPlans").value.trim().toLowerCase(),filter=$("filterPlans").value;
@@ -251,6 +275,10 @@ async function deletePlan(id){if(!currentUser||!confirm("Delete this plan? This 
 $("planForm").addEventListener("submit",savePlan);
 $("templateSearch").addEventListener("input",renderTemplates);
 $("templateCategory").addEventListener("change",renderTemplates);
+$("closePreview").addEventListener("click",closePlanPreview);
+$("previewUse").addEventListener("click",applyPlanTemplate);
+$("planPreview").addEventListener("click",event=>{if(event.target===$("planPreview"))closePlanPreview();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape")closePlanPreview();});
 $("templateGrid").addEventListener("click",event=>{const favorite=event.target.closest("button[data-favorite]");if(favorite){toggleFavorite(Number(favorite.dataset.favorite));return;}const b=event.target.closest("button[data-template]");if(b)usePlanTemplate(Number(b.dataset.template));});
 $("favoritesToggle").addEventListener("click",()=>{if(!currentUser){showToast("Sign in to view your saved favorites.");location.href="./login.html";return;}showFavoritesOnly=!showFavoritesOnly;renderTemplates();});
 $("newPlanButton").addEventListener("click",()=>openForm());

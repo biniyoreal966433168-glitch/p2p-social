@@ -276,25 +276,43 @@ function renderMyPlans(){
  if(!currentUser){$("myPlansCount").textContent="Sign in required";grid.innerHTML='<div class="empty catalog-empty">Sign in to create and view your plans.</div>';return;}
  const mine=plans.filter(p=>String(p.user_id)===String(currentUser.id));$("myPlansCount").textContent=mine.length+" plans";
  if(!mine.length){grid.innerHTML='<div class="empty catalog-empty">You have not published a plan yet. Tap New to create your first plan.</div>';return;}
- grid.innerHTML=mine.map(p=>{const key=createdPlanKey(p),saved=createdPlanFavoriteKeys.has(key);return '<article class="template-card"><div class="template-category">'+escapeHtml(createdPlanCategory(p))+'</div><h3>'+escapeHtml(p.product_name||"Untitled plan")+'</h3><div class="template-budget">Budget 
+ grid.innerHTML=mine.map(p=>{const key=createdPlanKey(p),saved=createdPlanFavoriteKeys.has(key);return '<article class="template-card"><div class="template-category">'+escapeHtml(createdPlanCategory(p))+'</div><h3>'+escapeHtml(p.product_name||"Untitled plan")+'</h3><div class="template-budget">Budget $'+Number(p.budget||0).toLocaleString("en-US")+'</div><div class="template-actions"><button type="button" data-created-show="'+escapeHtml(p.id)+'">Show plan</button><button type="button" data-created-favorite="'+escapeHtml(p.id)+'">'+(saved?"★ Favorited":"☆ Favorite")+'</button></div><div class="plan-actions"><button type="button" data-action="edit" data-id="'+escapeHtml(p.id)+'">Edit plan</button><button type="button" class="delete" data-action="delete" data-id="'+escapeHtml(p.id)+'">Delete plan</button></div></article>';}).join("");
+}
+async function toggleCreatedPlanFavorite(id){
+ const p=plans.find(item=>String(item.id)===String(id));if(!p)return;
+ if(!currentUser){location.href="./login.html";return;}
+ const key=createdPlanKey(p),saved=createdPlanFavoriteKeys.has(key);
+ if(saved){const{error}=await supabaseClient.from("user_plan_favorites").delete().eq("user_id",currentUser.id).eq("template_key",key);if(error){showToast("Could not remove favorite: "+error.message);return;}createdPlanFavoriteKeys.delete(key);showToast("Removed from favorites.");}
+ else{const{error}=await supabaseClient.from("user_plan_favorites").insert({user_id:currentUser.id,template_key:key,template_name:p.product_name,category:createdPlanCategory(p),budget_usd:Number(p.budget||0)});if(error){showToast("Could not save favorite: "+error.message);return;}createdPlanFavoriteKeys.add(key);showToast("Added to favorites.");}
+ renderMyPlans();
+}
+async function loadPlans(){
+ if(!currentUser){plans=[];renderMyPlans();return;}
+ const{data,error}=await supabaseClient.from("user_plans").select("*").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(500);
+ if(error){$("myPlansGrid").innerHTML='<div class="error catalog-empty">Could not load your plans: '+escapeHtml(error.message)+'</div>';return;}
+ plans=data||[];renderMyPlans();
+}
+async function savePlan(event){
  event.preventDefault();if(!currentUser){location.href="./login.html";return;}
  const product_name=$("productName").value.trim(),category=$("planCategory").value.trim(),budget=Number($("budget").value),budget_currency="USD",price=Number($("price").value||budget),currency="USD",plan_date=$("planDate").value||localDate(),userDetails=$("details").value.trim(),details=category?"[Category: "+category+"]\n\n"+userDetails:userDetails,status=$("planStatus").value||"open";
  if(!category){showToast("Choose a category for your plan.");return;}
  if(product_name.length<2||!Number.isFinite(budget)||budget<=0||!Number.isFinite(price)||price<=0){showToast("Enter a valid plan name and starting budget.");return;}
  if(details.length>3000){showToast("Details must be 3,000 characters or fewer.");return;}
  const button=$("savePlanButton");button.disabled=true;button.textContent=editingPlanId?"Saving...":"Publishing...";
- let ownerName=currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"P2P Social user";
- const{data:profile}=await supabaseClient.from("profiles").select("display_name,username,first_name,last_name").eq("id",currentUser.id).maybeSingle();
- if(profile)ownerName=profile.display_name||[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.username||ownerName;
- const payload={product_name,budget,budget_currency,price,currency,plan_date,details,status,owner_name:ownerName};
- let result;
- if(editingPlanId)result=await supabaseClient.from("user_plans").update(payload).eq("id",editingPlanId).eq("user_id",currentUser.id);
- else result=await supabaseClient.from("user_plans").insert({...payload,user_id:currentUser.id});
- button.disabled=false;button.textContent=editingPlanId?"Save changes":"Publish plan";
- if(result.error){showToast("Could not save plan: "+result.error.message);return;}
- closeForm();showToast(editingPlanId?"Plan updated.":"Plan published.");await loadPlans();
+ const wasEditing=Boolean(editingPlanId);
+ try{
+  let ownerName=currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"P2P Social user";
+  const{data:profile}=await supabaseClient.from("profiles").select("display_name,username,first_name,last_name").eq("id",currentUser.id).maybeSingle();
+  if(profile)ownerName=profile.display_name||[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.username||ownerName;
+  const payload={product_name,budget,budget_currency,price,currency,plan_date,details,status,owner_name:ownerName};
+  const result=wasEditing?await supabaseClient.from("user_plans").update(payload).eq("id",editingPlanId).eq("user_id",currentUser.id):await supabaseClient.from("user_plans").insert({...payload,user_id:currentUser.id});
+  if(result.error){showToast("Could not save plan: "+result.error.message);return;}
+  closeForm();showToast(wasEditing?"Plan updated.":"Plan published.");await loadPlans();
+ }catch(error){showToast("Could not save plan: "+(error?.message||"Unknown error"));}
+ finally{button.disabled=false;button.textContent="Publish plan";}
 }
 async function deletePlan(id){if(!currentUser||!confirm("Delete this plan? This cannot be undone."))return;const{error}=await supabaseClient.from("user_plans").delete().eq("id",id).eq("user_id",currentUser.id);if(error){showToast("Could not delete plan: "+error.message);return;}showToast("Plan deleted.");await loadPlans();}
+
 $("planForm").addEventListener("submit",savePlan);
 $("templateSearch").addEventListener("input",renderTemplates);
 $("templateCategory").addEventListener("change",renderTemplates);
@@ -314,83 +332,25 @@ $("myPlansGrid").addEventListener("click",event=>{
 });
 
 if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
-async function start(){
- $("planDate").value=localDate();
- PLAN_TEMPLATE_GROUPS.forEach(([category])=>{const o=document.createElement("option");o.value=category;o.textContent=category;$("templateCategory").appendChild(o);const formOption=document.createElement("option");formOption.value=category;formOption.textContent=category;$("planCategory").appendChild(formOption);});
- renderTemplates();
- const{data,error}=await supabaseClient.auth.getSession();if(error)console.warn(error.message);
- currentSession=data?.session||null;currentUser=currentSession?.user||null;
- if(!currentUser)$("newPlanButton").textContent="Sign in to create a plan";
- await loadFavorites();
- await loadPlans();
-}
-supabaseClient.auth.onAuthStateChange((_event,session)=>{currentSession=session;currentUser=session?.user||null;$("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";loadFavorites();renderMyPlans();});
-start();
-
-</script>
-</body>
-</html>
-+Number(p.budget||0).toLocaleString("en-US")+'</div><div class="template-actions"><button type="button" data-created-show="'+escapeHtml(p.id)+'">Show plan</button><button type="button" data-created-favorite="'+escapeHtml(p.id)+'">'+(saved?"★ Favorited":"☆ Favorite")+'</button></div><div class="plan-actions"><button type="button" data-action="edit" data-id="'+escapeHtml(p.id)+'">Edit plan</button><button type="button" class="delete" data-action="delete" data-id="'+escapeHtml(p.id)+'">Delete plan</button></div></article>';}).join("");
-}
-async function toggleCreatedPlanFavorite(id){
- const p=plans.find(item=>String(item.id)===String(id));if(!p)return;
- if(!currentUser){location.href="./login.html";return;}
- const key=createdPlanKey(p),saved=createdPlanFavoriteKeys.has(key);
- if(saved){const{error}=await supabaseClient.from("user_plan_favorites").delete().eq("user_id",currentUser.id).eq("template_key",key);if(error){showToast("Could not remove favorite: "+error.message);return;}createdPlanFavoriteKeys.delete(key);showToast("Removed from favorites.");}
- else{const{error}=await supabaseClient.from("user_plan_favorites").insert({user_id:currentUser.id,template_key:key,template_name:p.product_name,category:createdPlanCategory(p),budget_usd:Number(p.budget||0)});if(error){showToast("Could not save favorite: "+error.message);return;}createdPlanFavoriteKeys.add(key);showToast("Added to favorites.");}
- renderMyPlans();
-}
-async function loadPlans(){
- const{data,error}=await supabaseClient.from("user_plans").select("*").order("created_at",{ascending:false}).limit(500);
- if(error){$("myPlansGrid").innerHTML='<div class="error catalog-empty">Could not load your plans: '+escapeHtml(error.message)+'</div>';return;}
- plans=data||[];renderMyPlans();
-}
-async function savePlan(event){
- event.preventDefault();if(!currentUser){location.href="./login.html";return;}
- const product_name=$("productName").value.trim(),category=$("planCategory").value.trim(),budget=Number($("budget").value),budget_currency="USD",price=Number($("price").value||budget),currency="USD",plan_date=$("planDate").value||localDate(),userDetails=$("details").value.trim(),details=category?"[Category: "+category+"]\n\n"+userDetails:userDetails,status=$("planStatus").value||"open";
- if(!category){showToast("Choose a category for your plan.");return;}
- if(product_name.length<2||!Number.isFinite(budget)||budget<=0||!Number.isFinite(price)||price<=0){showToast("Enter a valid plan name and starting budget.");return;}
- if(details.length>3000){showToast("Details must be 3,000 characters or fewer.");return;}
- const button=$("savePlanButton");button.disabled=true;button.textContent=editingPlanId?"Saving...":"Publishing...";
- let ownerName=currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"P2P Social user";
- const{data:profile}=await supabaseClient.from("profiles").select("display_name,username,first_name,last_name").eq("id",currentUser.id).maybeSingle();
- if(profile)ownerName=profile.display_name||[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.username||ownerName;
- const payload={product_name,budget,budget_currency,price,currency,plan_date,details,status,owner_name:ownerName};
- let result;
- if(editingPlanId)result=await supabaseClient.from("user_plans").update(payload).eq("id",editingPlanId).eq("user_id",currentUser.id);
- else result=await supabaseClient.from("user_plans").insert({...payload,user_id:currentUser.id});
- button.disabled=false;button.textContent=editingPlanId?"Save changes":"Publish plan";
- if(result.error){showToast("Could not save plan: "+result.error.message);return;}
- closeForm();showToast(editingPlanId?"Plan updated.":"Plan published.");await loadPlans();
-}
-async function deletePlan(id){if(!currentUser||!confirm("Delete this plan? This cannot be undone."))return;const{error}=await supabaseClient.from("user_plans").delete().eq("id",id).eq("user_id",currentUser.id);if(error){showToast("Could not delete plan: "+error.message);return;}showToast("Plan deleted.");await loadPlans();}
-$("planForm").addEventListener("submit",savePlan);
-$("templateSearch").addEventListener("input",renderTemplates);
-$("templateCategory").addEventListener("change",renderTemplates);
-$("closePreview").addEventListener("click",closePlanPreview);
-$("previewUse").addEventListener("click",applyPlanTemplate);
-$("planPreview").addEventListener("click",event=>{if(event.target===$("planPreview"))closePlanPreview();});
-document.addEventListener("keydown",event=>{if(event.key==="Escape"){closePlanPreview();if($("formPanel").classList.contains("open"))closeForm();}});
-$("templateGrid").addEventListener("click",event=>{const favorite=event.target.closest("button[data-favorite]");if(favorite){toggleFavorite(Number(favorite.dataset.favorite));return;}const b=event.target.closest("button[data-template]");if(b)usePlanTemplate(Number(b.dataset.template));});
-$("favoritesToggle").addEventListener("click",()=>{if(!currentUser){showToast("Sign in to view your saved favorites.");location.href="./login.html";return;}showFavoritesOnly=!showFavoritesOnly;renderTemplates();});
-$("newPlanButton").addEventListener("click",()=>openForm());
-$("cancelFormButton").addEventListener("click",closeForm);
-$("formPanel").addEventListener("click",event=>{if(event.target===$("formPanel"))closeForm();});
-
 if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
+let planPageStarted=false;
 async function start(){
+ if(planPageStarted)return;planPageStarted=true;
  $("planDate").value=localDate();
  PLAN_TEMPLATE_GROUPS.forEach(([category])=>{const o=document.createElement("option");o.value=category;o.textContent=category;$("templateCategory").appendChild(o);const formOption=document.createElement("option");formOption.value=category;formOption.textContent=category;$("planCategory").appendChild(formOption);});
  renderTemplates();
  const{data,error}=await supabaseClient.auth.getSession();if(error)console.warn(error.message);
  currentSession=data?.session||null;currentUser=currentSession?.user||null;
- if(!currentUser)$("newPlanButton").textContent="Sign in to create a plan";
- await loadFavorites();
- await loadPlans();
+ $("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";
+ await loadFavorites();await loadPlans();
 }
-supabaseClient.auth.onAuthStateChange((_event,session)=>{currentSession=session;currentUser=session?.user||null;$("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";loadFavorites();renderMyPlans();});
+supabaseClient.auth.onAuthStateChange((event,session)=>{
+ if(event==="INITIAL_SESSION")return;
+ currentSession=session;currentUser=session?.user||null;
+ $("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";
+ loadFavorites();loadPlans();
+});
 start();
-
 </script>
 </body>
 </html>

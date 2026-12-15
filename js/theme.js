@@ -42,7 +42,7 @@
   function makeOverlay(){
     if(overlay)return overlay;
     overlay=document.createElement("div");overlay.id="p2p-world-transition";
-    overlay.innerHTML=`<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Keep holding to change day and night.</p><div class="world-orbit"><div class="world-ring"></div><div class="world-globe"><div class="world-land"></div></div></div><div class="world-state">Rotating world…</div><div class="world-bar"><span></span></div></div>`;
+    overlay.innerHTML=`<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Keep holding to change day and night.</p><div class="world-orbit"><div class="world-ring"></div><div class="world-globe" role="img" aria-label="NASA Earth day and night satellite imagery"></div></div><div class="world-state">Rotating world…</div><div class="world-bar"><span></span></div></div>`;
     document.body.appendChild(overlay);
     stateLabel=overlay.querySelector(".world-state");bar=overlay.querySelector(".world-bar span");
     return overlay;

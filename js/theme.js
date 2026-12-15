@@ -14,17 +14,17 @@
     #p2p-world-transition .world-title{font-size:20px;font-weight:750;margin:0 0 8px}
     #p2p-world-transition .world-hint{font-size:13px;line-height:1.5;color:#c8e5e0;margin:0 0 20px}
     #p2p-world-transition .world-orbit{position:relative;width:190px;height:190px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;filter:drop-shadow(0 0 28px rgba(45,204,220,.32))}
-    #p2p-world-transition .world-globe{position:relative;width:164px;height:164px;border-radius:50%;overflow:hidden;background:linear-gradient(120deg,#071a39 0%,#123e68 43%,#f6b65d 50%,#6bd6bd 66%,#0c5272 100%);box-shadow:inset -22px -8px 35px rgba(0,0,0,.52),inset 12px 5px 24px rgba(255,255,255,.28),0 0 0 1px rgba(255,255,255,.25);animation:p2pWorldSpin 5s linear infinite}
-    #p2p-world-transition .world-globe:before{content:"";position:absolute;inset:-15%;background:repeating-linear-gradient(90deg,transparent 0 28px,rgba(255,255,255,.12) 29px 30px,transparent 31px 56px);border-radius:50%;animation:p2pWorldSpin 8s linear infinite}
-    #p2p-world-transition .world-globe:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(90deg,rgba(0,5,24,.82),rgba(0,9,30,.12) 48%,rgba(255,231,166,.10) 62%,rgba(255,255,255,.30));animation:p2pDayNight 5s ease-in-out infinite alternate}
-    #p2p-world-transition .world-land{position:absolute;inset:0;z-index:1;opacity:.92;background:rgba(72,194,145,.78);clip-path:polygon(20% 20%,31% 14%,39% 22%,36% 31%,45% 36%,41% 47%,34% 53%,31% 68%,23% 61%,19% 47%,14% 37%,16% 27%,58% 13%,68% 19%,74% 30%,69% 39%,78% 45%,72% 56%,64% 55%,61% 70%,54% 65%,52% 48%,58% 37%,52% 28%,45% 25%)}
+    #p2p-world-transition .world-globe{position:relative;width:174px;height:174px;border-radius:50%;overflow:hidden;background-color:#061426;background-image:url("https://svs.gsfc.nasa.gov/vis/a000000/a005400/a005477/nightlights_day-night_ksc_sos_01.00001.png");background-repeat:repeat-x;background-size:200% 100%;background-position:0% center;box-shadow:inset -24px -10px 34px rgba(0,0,0,.62),inset 8px 4px 20px rgba(255,255,255,.24),0 0 0 1px rgba(255,255,255,.28),0 0 34px rgba(54,169,255,.24);animation:p2pEarthRotate 34s linear infinite}
+    #p2p-world-transition .world-globe:before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at 34% 28%,rgba(255,255,255,.18),transparent 38%),linear-gradient(90deg,rgba(0,7,25,.05),rgba(0,5,20,.10) 55%,rgba(0,4,18,.58));pointer-events:none}
+    #p2p-world-transition .world-globe:after{content:"";position:absolute;inset:-2px;border-radius:50%;border:1px solid rgba(163,224,255,.5);box-shadow:inset 0 0 18px rgba(120,205,255,.16),0 0 18px rgba(80,180,255,.18);pointer-events:none}
+    #p2p-world-transition .world-land{display:none}
     #p2p-world-transition .world-ring{position:absolute;inset:-9px;border:1px solid rgba(127,239,226,.45);border-radius:50%;transform:rotateX(68deg);box-shadow:0 0 22px rgba(39,220,207,.18)}
     #p2p-world-transition .world-state{font-size:13px;font-weight:650;color:#fff;min-height:20px}
     #p2p-world-transition .world-bar{height:4px;overflow:hidden;background:#ffffff20;border-radius:9px;margin:14px auto 0;max-width:210px}
     #p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00e5bd,#37a5ff,#d66bff,#ffb347);box-shadow:0 0 15px #3debd2}
     #p2p-world-transition.p2p-world-active .world-bar span{animation:p2pWorldProgress 5s linear forwards}
     #p2p-world-transition.world-complete .world-bar span{width:100%;animation:none}
-    @keyframes p2pWorldSpin{to{transform:rotate(360deg)}}
+    @keyframes p2pEarthRotate{from{background-position:0% center}to{background-position:100% center}}
     @keyframes p2pDayNight{0%{transform:translateX(-35%);opacity:.95}100%{transform:translateX(35%);opacity:.45}}
     @keyframes p2pWorldProgress{to{width:100%}}
     @media(prefers-reduced-motion:reduce){#p2p-world-transition *{animation-duration:.01ms!important;animation-iteration-count:1!important}}

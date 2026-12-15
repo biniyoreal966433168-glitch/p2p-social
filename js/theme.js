@@ -11,10 +11,12 @@ body.night-mode :is(.muted,.subtitle,.description,.hint,.text-muted){color:#cbd5
 body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-color:#4f8e87}
 #p2p-world-transition{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:0;background:radial-gradient(ellipse at 50% 48%,rgba(8,127,115,.18),transparent 58%),linear-gradient(145deg,#04151f,#082b35 55%,#061923);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:none;overflow:hidden}
 #p2p-world-transition.p2p-world-active{display:flex}
+body.p2p-world-holding{overflow:hidden!important;touch-action:none!important}
+body.p2p-world-holding>:not(#p2p-world-transition){visibility:hidden!important}
 #p2p-world-transition .world-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100vw;height:100vh;height:100dvh;max-width:none;padding:24px 16px;background:transparent;border:0;border-radius:0}
 #p2p-world-transition .world-title{position:absolute;top:max(24px,env(safe-area-inset-top));left:0;right:0;font-size:clamp(20px,4vw,30px);font-weight:750;margin:0;text-shadow:0 2px 18px #0009}
 #p2p-world-transition .world-hint{display:none}
-#p2p-world-transition .world-canvas-wrap{width:min(94vw,82dvh);height:min(94vw,82dvh);max-width:900px;max-height:900px;margin:0 auto 18px;border-radius:50%;overflow:hidden;filter:drop-shadow(0 18px 60px rgba(35,220,205,.24))}
+#p2p-world-transition .world-canvas-wrap{width:min(100vw,100dvh);height:min(100vw,100dvh);max-width:none;max-height:none;flex:0 0 auto;margin:0 auto 18px;border-radius:50%;overflow:hidden;filter:drop-shadow(0 18px 60px rgba(35,220,205,.24))}
 #p2p-world-transition canvas{display:block;width:100%;height:100%}
 #p2p-world-transition .world-state{position:absolute;bottom:max(54px,calc(env(safe-area-inset-bottom) + 38px));left:12px;right:12px;font-size:14px;font-weight:650;min-height:20px;color:#fff;text-shadow:0 2px 12px #000}
 #p2p-world-transition .world-bar{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 14px));left:50%;transform:translateX(-50%);height:4px;width:min(70vw,320px);overflow:hidden;background:#ffffff30;border-radius:9px;margin:0}
@@ -85,7 +87,7 @@ function animate(){
 function startHold(e){
  if(e.button!==undefined&&e.button!==0)return;if(holdTimer||completed)return;e.preventDefault();
  activePointer=e.pointerId??"keyboard";try{if(e.pointerId!==undefined)button.setPointerCapture(e.pointerId)}catch{}
- modeAtStart=currentMode();startAt=performance.now();ensureOverlay().classList.add("p2p-world-active");
+ modeAtStart=currentMode();startAt=performance.now();document.body.classList.add("p2p-world-holding");ensureOverlay().classList.add("p2p-world-active");
  stateLabel.textContent="Loading NASA satellite imagery…";if(bar)bar.style.width="0%";
  loadEarthTexture().then(()=>{if(!holdTimer&&!completed)return;stateLabel.textContent=modeAtStart==="night"?"Night → Day":"Day → Night";renderGlobe();animate()}).catch(err=>{console.error("NASA Earth image could not load",err);stateLabel.textContent="NASA Earth image unavailable. Check your connection and reload.";});
  holdTimer=setTimeout(()=>{
@@ -96,8 +98,8 @@ function startHold(e){
 }
 function endHold(e){
  if(!holdTimer&&!completed)return;if(activePointer!==null&&e&&e.pointerId!==undefined&&activePointer!==e.pointerId)return;activePointer=null;
- if(holdTimer){clearTimeout(holdTimer);holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;overlay?.classList.remove("p2p-world-active");}
- else if(completed){setTimeout(()=>{overlay?.classList.remove("p2p-world-active");if(stateLabel)stateLabel.textContent="Hold to change day and night";if(bar)bar.style.width="0%"},600)}
+ if(holdTimer){clearTimeout(holdTimer);holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;overlay?.classList.remove("p2p-world-active");document.body.classList.remove("p2p-world-holding");}
+ else if(completed){setTimeout(()=>{overlay?.classList.remove("p2p-world-active");document.body.classList.remove("p2p-world-holding");if(stateLabel)stateLabel.textContent="Hold to change day and night";if(bar)bar.style.width="0%"},600)}
  completed=false;startAt=0;
 }
 function init(){

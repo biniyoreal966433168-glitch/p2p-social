@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 const KEY="p2p-social-theme";
-const DATA_URL="https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson";
+const EARTH_TEXTURE_URL="https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg";
 const css=`
 body.night-mode{background:#111827!important;color:#e5e7eb!important;color-scheme:dark}
 body.night-mode :is(header,main,section,article,aside,nav,footer,.card,.container,.modal,.modal-content,.box,.panel,.form-container,.auth-container,.message-list,.chat-container,.order-card,.market-card,.profile-card,.settings-card,.content,.wrapper,.chat-list,.sidebar,.settings-item,.modal-box,.history-box,.order-box,.create-box,.post-card,.feedback-summary,.feedback-item){background-color:#1f2937!important;color:#e5e7eb!important}
@@ -21,48 +21,60 @@ body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-co
 #p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:#25c4ad}
 @media(max-width:380px){#p2p-world-transition{padding:12px}#p2p-world-transition .world-card{padding:22px 10px}}
 `;
-let overlay=null,button=null,canvas=null,ctx=null,stateLabel=null,bar=null,holdTimer=null,raf=0,startAt=0,completed=false,activePointer=null,geoData=null,geoPromise=null,angle=0,modeAtStart="day";
+let overlay=null,button=null,canvas=null,ctx=null,stateLabel=null,bar=null,holdTimer=null,raf=0,startAt=0,completed=false,activePointer=null,earthImage=null,earthPixels=null,texturePromise=null,angle=0,modeAtStart="day";
 function currentMode(){return document.body.classList.contains("night-mode")?"night":"day"}
 function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}document.documentElement.style.colorScheme=night?"dark":"light";if(button)button.textContent="▌│█║▌║▌║"}
 function ensureOverlay(){
  if(overlay)return overlay;
  overlay=document.createElement("div");overlay.id="p2p-world-transition";
- overlay.innerHTML='<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Hold for five seconds to turn the real world map.</p><div class="world-canvas-wrap"><canvas aria-label="Globe rendered from real Natural Earth country boundaries"></canvas></div><div class="world-state">Loading geographic boundaries…</div><div class="world-bar"><span></span></div></div>';
+ overlay.innerHTML='<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint">Hold for five seconds to rotate the NASA satellite-image Earth.</p><div class="world-canvas-wrap"><canvas aria-label="Rotating globe using NASA Blue Marble satellite imagery"></canvas></div><div class="world-state">Loading NASA Earth imagery…</div><div class="world-bar"><span></span></div></div>';
  document.body.appendChild(overlay);canvas=overlay.querySelector("canvas");ctx=canvas.getContext("2d");stateLabel=overlay.querySelector(".world-state");bar=overlay.querySelector(".world-bar span");return overlay;
 }
-function loadCountries(){
- if(geoData)return Promise.resolve(geoData);
- if(geoPromise)return geoPromise;
- geoPromise=fetch(DATA_URL,{cache:"force-cache"}).then(r=>{if(!r.ok)throw new Error("Map data request failed: HTTP "+r.status);return r.json()}).then(data=>{if(!data||data.type!=="FeatureCollection"||!Array.isArray(data.features)||!data.features.length)throw new Error("Country boundary data is invalid");geoData=data;return data}).catch(err=>{geoPromise=null;throw err});
- return geoPromise;
+function loadEarthTexture(){
+ if(earthPixels)return Promise.resolve(earthPixels);
+ if(texturePromise)return texturePromise;
+ texturePromise=new Promise((resolve,reject)=>{
+  const img=new Image();img.crossOrigin="anonymous";
+  img.onload=()=>{
+   try{
+    const source=document.createElement("canvas");source.width=img.naturalWidth;source.height=img.naturalHeight;
+    const sourceCtx=source.getContext("2d",{willReadFrequently:true});sourceCtx.drawImage(img,0,0);
+    earthPixels={data:sourceCtx.getImageData(0,0,source.width,source.height).data,width:source.width,height:source.height};
+    earthImage=img;resolve(earthPixels);
+   }catch(err){reject(new Error("NASA image could not be read by the browser: "+err.message))}
+  };
+  img.onerror=()=>reject(new Error("NASA Blue Marble image could not be loaded"));
+  img.src=EARTH_TEXTURE_URL;
+ }).catch(err=>{texturePromise=null;throw err});
+ return texturePromise;
 }
 function resizeCanvas(){
- const box=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),size=Math.max(220,Math.round(Math.min(box.width||280,box.height||280)*dpr));
+ const box=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.5),size=Math.max(220,Math.round(Math.min(box.width||280,box.height||280)*dpr));
  if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size}
 }
-function polygonPath(ring,cx,cy,r,rot){
- ctx.beginPath();let open=false,prev=null;
- for(const point of ring){const lon=point[0]*Math.PI/180+rot,lat=point[1]*Math.PI/180;
- const x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon);
- if(z<=0){open=false;prev=null;continue}
- const px=cx+r*x,py=cy-r*y;
- if(!open){ctx.moveTo(px,py);open=true}else ctx.lineTo(px,py);
- prev=[px,py];
- }
- if(open&&prev)ctx.closePath();
-}
 function renderGlobe(){
- if(!ctx||!canvas||!geoData)return;
- resizeCanvas();const w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,r=Math.min(w,h)*.47;
- ctx.clearRect(0,0,w,h);
- ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
- ctx.fillStyle=currentMode()==="night"?"#071a2b":"#1477a5";ctx.fillRect(cx-r,cy-r,2*r,2*r);
- ctx.strokeStyle=currentMode()==="night"?"#8aa5b8":"#d8e7dc";ctx.lineWidth=Math.max(.65,w/420);
- ctx.fillStyle=currentMode()==="night"?"#607d72":"#a9b98c";
- for(const feature of geoData.features){const g=feature.geometry;if(!g)continue;const polys=g.type==="Polygon"?[g.coordinates]:g.type==="MultiPolygon"?g.coordinates:[];
- for(const poly of polys){if(!poly||!poly[0])continue;polygonPath(poly[0],cx,cy,r,angle);ctx.fill();ctx.stroke();}}
- ctx.restore();
- ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle=currentMode()==="night"?"#7896ad":"#d7e9f2";ctx.lineWidth=Math.max(1,w/280);ctx.stroke();
+ if(!ctx||!canvas||!earthPixels)return;
+ resizeCanvas();const w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,r=Math.min(w,h)*.465;
+ const output=ctx.createImageData(w,h),dst=output.data,src=earthPixels.data,tw=earthPixels.width,th=earthPixels.height;
+ const dark=currentMode()==="night",cosRot=Math.cos(angle),sinRot=Math.sin(angle);
+ for(let y=0;y<h;y++){
+  const ny=(cy-y)/r;if(Math.abs(ny)>1)continue;
+  for(let x=0;x<w;x++){
+   const nx=(x-cx)/r,rr=nx*nx+ny*ny;if(rr>1)continue;
+   const nz=Math.sqrt(1-rr);
+   const lon=Math.atan2(nx*cosRot+nz*sinRot,nz*cosRot-nx*sinRot);
+   const lat=Math.asin(ny);
+   let u=((lon/(Math.PI*2)+.5)*tw)|0;u=(u%tw+tw)%tw;
+   const v=Math.max(0,Math.min(th-1,((.5-lat/Math.PI)*th)|0));
+   const si=(v*tw+u)*4,di=(y*w+x)*4;
+   const shade=dark?.30+.20*nz:Math.min(1,.72+.28*nz);
+   dst[di]=src[si]*shade;dst[di+1]=src[si+1]*shade;dst[di+2]=src[si+2]*shade;dst[di+3]=255;
+  }
+ }
+ ctx.clearRect(0,0,w,h);ctx.putImageData(output,0,0);
+ const glow=ctx.createRadialGradient(cx-r*.84,cy-r*.88,r*.72,cx,cy,r*1.08);
+ glow.addColorStop(0,"rgba(255,255,255,0)");glow.addColorStop(.88,dark?"rgba(90,151,190,.08)":"rgba(210,245,255,.12)");glow.addColorStop(1,dark?"rgba(106,183,225,.75)":"rgba(224,249,255,.95)");
+ ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle=glow;ctx.lineWidth=Math.max(2,w*.018);ctx.stroke();
 }
 function animate(){
  if(!startAt||completed)return;
@@ -75,8 +87,8 @@ function startHold(e){
  if(e.button!==undefined&&e.button!==0)return;if(holdTimer||completed)return;e.preventDefault();
  activePointer=e.pointerId??"keyboard";try{if(e.pointerId!==undefined)button.setPointerCapture(e.pointerId)}catch{}
  modeAtStart=currentMode();startAt=performance.now();ensureOverlay().classList.add("p2p-world-active");
- stateLabel.textContent="Loading real country boundaries…";if(bar)bar.style.width="0%";
- loadCountries().then(()=>{if(!holdTimer&&!completed)return;stateLabel.textContent=modeAtStart==="night"?"Night → Day":"Day → Night";renderGlobe();animate()}).catch(err=>{console.error("Real world map could not load",err);stateLabel.textContent="Real map data unavailable. Check your connection.";});
+ stateLabel.textContent="Loading NASA satellite imagery…";if(bar)bar.style.width="0%";
+ loadEarthTexture().then(()=>{if(!holdTimer&&!completed)return;stateLabel.textContent=modeAtStart==="night"?"Night → Day":"Day → Night";renderGlobe();animate()}).catch(err=>{console.error("NASA Earth image could not load",err);stateLabel.textContent="NASA Earth image unavailable. Check your connection and reload.";});
  holdTimer=setTimeout(()=>{
   completed=true;holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;
   const next=modeAtStart==="night"?"day":"night";apply(next);stateLabel.textContent=next==="night"?"Night mode activated":"Day mode activated";

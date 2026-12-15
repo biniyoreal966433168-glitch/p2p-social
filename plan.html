@@ -249,30 +249,4 @@ start();
 
 </script>
 </body>
-</html>+t.budget.toLocaleString("en-US")+'</div><button type="button" data-template="'+PLAN_TEMPLATES.indexOf(t)+'">Use this plan</button></article>').join(""):'<div class="empty catalog-empty">No matching ideas. Try another search or category.</div>';
-}
-function usePlanTemplate(index){
- const t=PLAN_TEMPLATES[index];if(!t)return;
- openForm();
- $("productName").value=t.name;
- $("price").value=t.budget;
- $("currency").value="USD";
- $("planStatus").value="open";
- $("details").value="Business category: "+t.category+"\nEstimated starting budget: $"+t.budget.toLocaleString("en-US")+" USD\n\nBusiness objective:\nTarget customers:\nProducts or services:\nHow I will use the budget:\nExpected revenue:\nExpected profit:\nRisks and requirements:\nProgress update:";
- $("formTitle").textContent="Create plan from template";
- $("formPanel").scrollIntoView({behavior:"smooth",block:"start"});
-}
-
-function renderPlans(){const q=$("searchPlans").value.trim().toLowerCase(),filter=$("filterPlans").value;const visible=plans.filter(p=>(filter==="all"||p.status===filter)&&(!q||[p.product_name,p.owner_name,p.details,p.currency].some(v=>String(v||"").toLowerCase().includes(q))));if(!visible.length){$("plansFeed").innerHTML='<div class="empty">No plans found. Be the first to publish a plan.</div>';return;}
-$("plansFeed").innerHTML=visible.map(p=>{const mine=currentUser&&p.user_id===currentUser.id;const status=escapeHtml(p.status||"open");return '<article class="plan-card"><div class="plan-top"><div><div class="plan-name">'+escapeHtml(p.product_name)+'</div><div class="plan-owner">Published by '+escapeHtml(p.owner_name||"P2P Social user")+' · '+escapeHtml(new Date(p.created_at).toLocaleDateString())+'</div></div><span class="status '+status+'">'+status+'</span></div><div class="plan-price">'+escapeHtml(Number(p.price).toLocaleString(undefined,{maximumFractionDigits:6}))+' '+escapeHtml(p.currency)+'</div><div class="plan-date">Plan date: '+escapeHtml(formatDate(p.plan_date))+'</div>'+(p.details?'<div class="plan-details">'+escapeHtml(p.details)+'</div>':'')+(mine?'<div class="plan-actions"><button type="button" data-action="edit" data-id="'+escapeHtml(p.id)+'">Edit plan</button><button type="button" class="delete" data-action="delete" data-id="'+escapeHtml(p.id)+'">Delete plan</button></div>':'')+'</article>';}).join("");}
-async function loadPlans(){const{data,error}=await supabaseClient.from("user_plans").select("*").order("created_at",{ascending:false}).limit(200);if(error){$("plansFeed").innerHTML='<div class="error">Could not load plans: '+escapeHtml(error.message)+'</div>';return;}plans=data||[];renderPlans();}
-async function savePlan(event){event.preventDefault();if(!currentUser){location.href="./login.html";return;}const product_name=$("productName").value.trim(),price=Number($("price").value),currency=$("currency").value,plan_date=$("planDate").value,details=$("details").value.trim(),status=$("planStatus").value;if(product_name.length<2||!Number.isFinite(price)||price<=0||!plan_date){showToast("Enter a valid name, price, and date.");return;}const button=$("savePlanButton");button.disabled=true;button.textContent=editingPlanId?"Saving...":"Publishing...";let ownerName=currentUser.user_metadata?.display_name||currentUser.user_metadata?.full_name||currentUser.user_metadata?.username||currentUser.email?.split("@")[0]||"P2P Social user";const{data:profile}=await supabaseClient.from("profiles").select("display_name,username,first_name,last_name").eq("id",currentUser.id).maybeSingle();if(profile)ownerName=profile.display_name||[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.username||ownerName;const payload={product_name,price,currency,plan_date,details,status,owner_name:ownerName};let result;if(editingPlanId){result=await supabaseClient.from("user_plans").update(payload).eq("id",editingPlanId).eq("user_id",currentUser.id);}else{result=await supabaseClient.from("user_plans").insert({...payload,user_id:currentUser.id});}button.disabled=false;button.textContent=editingPlanId?"Save changes":"Publish plan";if(result.error){showToast("Could not save plan: "+result.error.message);return;}closeForm();showToast(editingPlanId?"Plan updated.":"Plan published.");await loadPlans();}
-async function deletePlan(id){if(!currentUser||!confirm("Delete this plan? This cannot be undone."))return;const{error}=await supabaseClient.from("user_plans").delete().eq("id",id).eq("user_id",currentUser.id);if(error){showToast("Could not delete plan: "+error.message);return;}showToast("Plan deleted.");await loadPlans();}
-$("planForm").addEventListener("submit",savePlan);$("newPlanButton").addEventListener("click",()=>openForm());$("cancelFormButton").addEventListener("click",closeForm);$("searchPlans").addEventListener("input",renderPlans);$("filterPlans").addEventListener("change",renderPlans);$("plansFeed").addEventListener("click",event=>{const button=event.target.closest("button[data-action]");if(!button)return;const plan=plans.find(p=>p.id===button.dataset.id);if(!plan)return;if(button.dataset.action==="edit")openForm(plan);if(button.dataset.action==="delete")deletePlan(plan.id);});
-$("themeButton").addEventListener("click",()=>{document.body.classList.toggle("night-mode");localStorage.setItem("p2p-plan-theme",document.body.classList.contains("night-mode")?"night":"day");});if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
-async function start(){ $("planDate").value=localDate();const{data,error}=await supabaseClient.auth.getSession();if(error)console.warn(error.message);currentSession=data?.session||null;currentUser=currentSession?.user||null;if(!currentUser){$("newPlanButton").textContent="Sign in to create a plan";}await loadPlans();}
-supabaseClient.auth.onAuthStateChange((_event,session)=>{currentSession=session;currentUser=session?.user||null;if(!currentUser)$("newPlanButton").textContent="Sign in to create a plan";else $("newPlanButton").textContent="Create a plan";renderPlans();});
-start();
-</script>
-</body>
 </html>

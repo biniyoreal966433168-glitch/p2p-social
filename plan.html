@@ -126,7 +126,7 @@ body.night-mode .form-dialog{background:#1b2731;border-color:#34434e;color:#e8ee
 <section class="template-section" aria-labelledby="templateHeading">
  <div class="section-heading"><div><h2 id="templateHeading">Business plan ideas</h2><p>Explore 1,745 ready-made ideas, save favorites to your account, and start a plan with an estimated USD budget.</p></div><span class="template-count" id="templateCount">1,745 ideas</span></div>
  <div class="template-toolbar"><input id="templateSearch" type="search" placeholder="Search 1,745 business ideas..." aria-label="Search business plan ideas"><select id="templateCategory" aria-label="Filter by category"><option value="all">All categories</option></select><button class="secondary" id="favoritesToggle" type="button">Show favorites</button></div>
- <div class="template-grid" id="templateGrid"><div class="loading">Loading plan ideas...</div></div>
+ <div class="template-grid" id="templateGrid"></div>
 </section>
 
 <div class="form-backdrop" id="formPanel" role="dialog" aria-modal="true" aria-labelledby="formTitle"><section class="form-dialog">
@@ -351,8 +351,14 @@ $("myPlansGrid").addEventListener("click",event=>{
 });
 
 if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
-if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
 let planPageStarted=false;
+let lastAccountLoadKey=null;
+async function refreshAccountData(){
+ const key=currentUser?.id||"signed-out";
+ if(lastAccountLoadKey===key)return;
+ lastAccountLoadKey=key;
+ await Promise.all([loadFavorites(),loadPlans()]);
+}
 async function start(){
  if(planPageStarted)return;planPageStarted=true;
  $("planDate").value=localDate();

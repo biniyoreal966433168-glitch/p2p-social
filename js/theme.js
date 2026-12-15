@@ -21,8 +21,6 @@
     #p2p-world-transition.world-to-night .world-stars,#p2p-world-transition.world-night .world-stars{opacity:1}
     #p2p-world-transition .world-sun{position:absolute;z-index:2;top:9%;right:12%;font-size:39px;line-height:1;color:#ffd76a;text-shadow:0 0 12px #ffb52e,0 0 28px #ff9e28;backface-visibility:hidden;transition:opacity 1.5s ease}
     #p2p-world-transition .world-ring{display:none}
-    #p2p-world-transition.world-to-night .world-globe{animation:p2pEarthToNight 5s cubic-bezier(.22,.72,.25,1) forwards}
-    #p2p-world-transition.world-to-day .world-globe{animation:p2pEarthToDay 5s cubic-bezier(.22,.72,.25,1) forwards}
     #p2p-world-transition.world-to-night .world-sun{opacity:0;transition:opacity 1.8s ease}
     #p2p-world-transition.world-to-day .world-sun{opacity:1;transition:opacity 1.8s ease 2.8s}
     #p2p-world-transition.world-night .world-sun{opacity:0}
@@ -31,8 +29,6 @@
     #p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:linear-gradient(90deg,#00e5bd,#37a5ff,#d66bff,#ffb347);box-shadow:0 0 15px #3debd2}
     #p2p-world-transition.p2p-world-active .world-bar span{animation:p2pWorldProgress 5s linear forwards}
     #p2p-world-transition.world-complete .world-bar span{width:100%;animation:none}
-    @keyframes p2pEarthToNight{from{transform:rotateY(0deg)}to{transform:rotateY(180deg)}}
-    @keyframes p2pEarthToDay{from{transform:rotateY(180deg)}to{transform:rotateY(360deg)}}
     @keyframes p2pWorldProgress{to{width:100%}}
     @media(prefers-reduced-motion:reduce){#p2p-world-transition *{animation-duration:.01ms!important;animation-iteration-count:1!important}}\n    @media(max-width:380px){#p2p-world-transition{padding:14px}#p2p-world-transition .world-card{padding:24px 12px}}
   `;

@@ -367,13 +367,15 @@ async function start(){
  const{data,error}=await supabaseClient.auth.getSession();if(error)console.warn(error.message);
  currentSession=data?.session||null;currentUser=currentSession?.user||null;
  $("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";
- await loadFavorites();await loadPlans();
+ await refreshAccountData();
 }
 supabaseClient.auth.onAuthStateChange((event,session)=>{
  if(event==="INITIAL_SESSION")return;
- currentSession=session;currentUser=session?.user||null;
+ const nextUser=session?.user||null;
+ const userChanged=(currentUser?.id||null)!==(nextUser?.id||null);
+ currentSession=session;currentUser=nextUser;
  $("newPlanButton").textContent=currentUser?"Create a plan":"Sign in to create a plan";
- loadFavorites();loadPlans();
+ if(userChanged)refreshAccountData();
 });
 start();
 </script>

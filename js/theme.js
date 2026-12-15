@@ -19,7 +19,7 @@ body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-co
 #p2p-world-transition .world-state{position:absolute;bottom:max(54px,calc(env(safe-area-inset-bottom) + 38px));left:12px;right:12px;font-size:14px;font-weight:650;min-height:20px;color:#fff;text-shadow:0 2px 12px #000}
 #p2p-world-transition .world-bar{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 14px));left:50%;transform:translateX(-50%);height:4px;width:min(70vw,320px);overflow:hidden;background:#ffffff30;border-radius:9px;margin:0}
 #p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:#25c4ad;transition:width .08s linear}
-;
+`;
 let overlay=null,button=null,canvas=null,ctx=null,stateLabel=null,bar=null,holdTimer=null,raf=0,startAt=0,completed=false,activePointer=null,earthImage=null,earthPixels=null,texturePromise=null,angle=0,modeAtStart="day";
 function currentMode(){return document.body.classList.contains("night-mode")?"night":"day"}
 function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}document.documentElement.style.colorScheme=night?"dark":"light";if(button)button.textContent="▌│█║▌║▌║"}

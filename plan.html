@@ -118,10 +118,6 @@ body.night-mode .form-dialog{background:#1b2731;border-color:#34434e;color:#e8ee
 <div class="hero-actions"><a class="secondary" href="./profile.html" style="text-decoration:none">My profile</a></div>
 </section>
 
-<section class="template-section" aria-labelledby="myPlansHeading" id="myPlansSection">
- <div class="section-heading"><div><h2 id="myPlansHeading">My Plans</h2><p>Your published plans, with Show plan and Favorite actions.</p></div><span class="template-count" id="myPlansCount">0 plans</span></div>
- <div class="template-grid" id="myPlansGrid"><div class="empty catalog-empty">Sign in to see your plans.</div></div>
-</section>
 
 <section class="template-section" aria-labelledby="templateHeading">
  <div class="section-heading"><div><h2 id="templateHeading">Business plan ideas</h2><p>Explore 1,745 ready-made ideas, save favorites to your account, and start a plan with an estimated USD budget.</p></div><span class="template-count" id="templateCount">1,745 ideas</span></div>
@@ -326,7 +322,7 @@ async function savePlan(event){
   const payload={product_name,budget,budget_currency,price,currency,plan_date,details,status,owner_name:"Anonymous"};
   const result=wasEditing?await supabaseClient.from("user_plans").update(payload).eq("id",editingPlanId).eq("user_id",currentUser.id):await supabaseClient.from("user_plans").insert({...payload,user_id:currentUser.id});
   if(result.error){showToast("Could not save plan: "+result.error.message);return;}
-  closeForm();showToast(wasEditing?"Plan updated.":"Plan published.");await loadPlans();
+  closeForm();showToast(wasEditing?"Plan updated.":"Plan published.");
  }catch(error){showToast("Could not save plan: "+(error?.message||"Unknown error"));}
  finally{button.disabled=false;button.textContent="Publish plan";}
 }
@@ -344,11 +340,6 @@ $("favoritesToggle").addEventListener("click",()=>{if(!currentUser){showToast("S
 $("newPlanButton").addEventListener("click",()=>openForm());
 $("cancelFormButton").addEventListener("click",closeForm);
 $("formPanel").addEventListener("click",event=>{if(event.target===$("formPanel"))closeForm();});
-$("myPlansGrid").addEventListener("click",event=>{
- const favorite=event.target.closest("button[data-created-favorite]");if(favorite){toggleCreatedPlanFavorite(favorite.dataset.createdFavorite);return;}
- const show=event.target.closest("button[data-created-show]");if(show){const p=plans.find(item=>String(item.id)===String(show.dataset.createdShow));if(p)showCreatedPlan(p);return;}
- const action=event.target.closest("button[data-action]");if(action){const p=plans.find(item=>String(item.id)===String(action.dataset.id));if(!p)return;if(action.dataset.action==="edit")openForm(p);if(action.dataset.action==="delete")deletePlan(p.id);}
-});
 
 if(localStorage.getItem("p2p-plan-theme")==="night")document.body.classList.add("night-mode");
 let planPageStarted=false;

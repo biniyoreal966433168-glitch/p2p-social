@@ -14,7 +14,7 @@
     overlay.id='p2pNetworkOffline';
     overlay.setAttribute('role','alert');
     overlay.setAttribute('aria-live','assertive');
-    overlay.innerHTML='<div class="p2p-network-card"><div class="p2p-network-brand"><img class="p2p-network-logo" src="./p2p-logo.svg" alt="P2P Social logo" width="76" height="76" fetchpriority="high"><span class="p2p-network-brand-copy"><strong>P2P <span>Social</span></strong><small>CONNECT • TRADE • SHARE</small></span></div><h2>Loading P2P Social…</h2><p>Connecting securely. Please wait.</p><div class="p2p-network-spin"></div><div class="p2p-network-small">Checking network connection…</div></div>';
+    overlay.innerHTML='<div class="p2p-network-card"><div class="p2p-network-brand"><img class="p2p-network-logo" src="./p2p-logo.svg" alt="P2P Social logo" width="76" height="76" fetchpriority="high"><span class="p2p-network-brand-copy"><strong>P2P <span>Social</span></strong><small>CONNECT • TRADE • SHARE</small></span></div><h2>Loading P2P Social…</h2><p></p><div class="p2p-network-spin"></div><div class="p2p-network-small">Checking network connection…</div></div>';
     document.body.appendChild(overlay);
     attachHiddenBypass();
     return overlay;
@@ -128,6 +128,6 @@
   window.addEventListener('offline',show);
   window.addEventListener('online',function(){check();});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});
-  function start(){if(navigator.onLine===false){show();}else{show('loading');}check();timer=setInterval(check,12000);}
+  function start(){if(navigator.onLine===false){show();}check();timer=setInterval(check,12000);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

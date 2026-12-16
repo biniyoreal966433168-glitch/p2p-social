@@ -12,7 +12,7 @@ body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-co
 #p2p-world-transition{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:0;background:radial-gradient(ellipse at 50% 48%,rgba(8,127,115,.18),transparent 58%),linear-gradient(145deg,#04151f,#082b35 55%,#061923);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:none;overflow:hidden}
 #p2p-world-transition.p2p-world-active{display:flex}
 #p2p-world-transition .world-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100vw;height:100vh;height:100dvh;max-width:none;padding:24px 16px;background:transparent;border:0;border-radius:0}
-#p2p-world-transition .world-title{position:absolute;top:max(24px,env(safe-area-inset-top));left:0;right:0;font-size:clamp(20px,4vw,30px);font-weight:750;margin:0;text-shadow:0 2px 18px #0009}
+#p2p-world-transition .world-logo{position:absolute;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:clamp(58px,15vw,82px);height:clamp(58px,15vw,82px);object-fit:contain;filter:drop-shadow(0 5px 18px rgba(31,220,190,.32));animation:p2pLogoArrival .8s cubic-bezier(.16,1,.3,1) both}\n#p2p-world-transition .world-title{position:absolute;top:max(88px,calc(env(safe-area-inset-top) + 78px));left:0;right:0;font-size:clamp(18px,4vw,26px);font-weight:750;letter-spacing:.025em;margin:0;text-shadow:0 2px 18px #0009}\n@keyframes p2pLogoArrival{from{opacity:0;transform:translate(-50%,-12px) scale(.82);filter:blur(8px)}to{opacity:1;transform:translate(-50%,0) scale(1);filter:drop-shadow(0 5px 18px rgba(31,220,190,.32))}}
 #p2p-world-transition .world-hint{display:none}
 #p2p-world-transition .world-canvas-wrap{width:min(94vw,82dvh);height:min(94vw,82dvh);max-width:900px;max-height:900px;margin:0 auto 18px;border-radius:50%;overflow:hidden;filter:drop-shadow(0 18px 60px rgba(35,220,205,.24))}
 #p2p-world-transition canvas{display:block;width:100%;height:100%}
@@ -29,7 +29,7 @@ function apply(mode){const night=mode==="night";document.body.classList.toggle("
 function ensureOverlay(){
  if(overlay)return overlay;
  overlay=document.createElement("div");overlay.id="p2p-world-transition";
- overlay.innerHTML='<div class="world-card"><div class="world-title">P2P Social</div><p class="world-hint"></p><div class="world-canvas-wrap"><canvas aria-label="Rotating globe using NASA Blue Marble satellite imagery"></canvas></div><div class="world-state">Loading NASA Earth imagery…</div><div class="world-bar"><span></span></div></div>';
+ overlay.innerHTML='<div class="world-card"><img class="world-logo" src="./p2p-logo.svg" alt="P2P Social logo"><div class="world-title">P2P Social</div><p class="world-hint"></p><div class="world-canvas-wrap"><canvas aria-label="Rotating globe using NASA Blue Marble satellite imagery"></canvas></div><div class="world-state">Loading NASA Earth imagery…</div><div class="world-bar"><span></span></div></div>';
  document.body.appendChild(overlay);canvas=overlay.querySelector("canvas");ctx=canvas.getContext("2d");stateLabel=overlay.querySelector(".world-state");bar=overlay.querySelector(".world-bar span");return overlay;
 }
 function loadEarthTexture(){

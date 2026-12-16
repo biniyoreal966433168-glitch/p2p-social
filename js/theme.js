@@ -90,7 +90,7 @@ function startHold(e){
  loadEarthTexture().then(()=>{if(!holdTimer&&!completed)return;stateLabel.textContent=modeAtStart==="night"?"Night → Day":"Day → Night";renderGlobe();animate()}).catch(err=>{console.error("NASA Earth image could not load",err);stateLabel.textContent="NASA Earth image unavailable. Check your connection and reload.";});
  holdTimer=setTimeout(()=>{
   completed=true;holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;
-  const next=modeAtStart==="night"?"day":"night";apply(next);stateLabel.textContent=next==="night"?"Night mode activated":"Day mode activated";
+  const next=modeAtStart==="night"?"day":"night";apply(next);stateLabel.textContent="Activated";
   if(bar)bar.style.width="100%";renderGlobe();
  },5000);
 }

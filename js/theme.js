@@ -16,7 +16,7 @@ body.p2p-world-holding>:not(#p2p-world-transition){visibility:hidden!important}
 #p2p-world-transition .world-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100vw;height:100vh;height:100dvh;max-width:none;padding:24px 16px;background:transparent;border:0;border-radius:0}
 #p2p-world-transition .world-title{position:absolute;top:max(24px,env(safe-area-inset-top));left:0;right:0;font-size:clamp(20px,4vw,30px);font-weight:750;margin:0;text-shadow:0 2px 18px #0009}
 #p2p-world-transition .world-hint{display:none}
-#p2p-world-transition .world-canvas-wrap{width:min(100vw,100dvh);height:min(100vw,100dvh);max-width:none;max-height:none;flex:0 0 auto;margin:0 auto 18px;border-radius:50%;overflow:hidden;filter:drop-shadow(0 18px 60px rgba(35,220,205,.24))}
+#p2p-world-transition .world-canvas-wrap{width:max(100vw,100dvh);height:max(100vw,100dvh);max-width:none;max-height:none;flex:0 0 auto;margin:0 auto 18px;border-radius:50%;overflow:hidden;filter:drop-shadow(0 18px 60px rgba(35,220,205,.24))}
 #p2p-world-transition canvas{display:block;width:100%;height:100%}
 #p2p-world-transition .world-state{position:absolute;bottom:max(54px,calc(env(safe-area-inset-bottom) + 38px));left:12px;right:12px;font-size:14px;font-weight:650;min-height:20px;color:#fff;text-shadow:0 2px 12px #000}
 #p2p-world-transition .world-bar{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 14px));left:50%;transform:translateX(-50%);height:4px;width:min(70vw,320px);overflow:hidden;background:#ffffff30;border-radius:9px;margin:0}

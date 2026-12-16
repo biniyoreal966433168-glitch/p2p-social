@@ -87,7 +87,7 @@ function startHold(e){
  activePointer=e.pointerId??"keyboard";try{if(e.pointerId!==undefined)button.setPointerCapture(e.pointerId)}catch{}
  modeAtStart=currentMode();startAt=performance.now();ensureOverlay().classList.add("p2p-world-active");
  stateLabel.textContent="Loading NASA satellite imagery…";if(bar)bar.style.width="0%";
- loadEarthTexture().then(()=>{if(!holdTimer&&!completed)return;stateLabel.textContent=modeAtStart==="night"?"Night → Day":"Day → Night";renderGlobe();animate()}).catch(err=>{console.error("NASA Earth image could not load",err);stateLabel.textContent="NASA Earth image unavailable. Check your connection and reload.";});
+ loadEarthTexture().then(()=>{if(!holdTimer&&!completed)return;stateLabel.textContent="";renderGlobe();animate()}).catch(err=>{console.error("NASA Earth image could not load",err);stateLabel.textContent="NASA Earth image unavailable. Check your connection and reload.";});
  holdTimer=setTimeout(()=>{
   completed=true;holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;
   const next=modeAtStart==="night"?"day":"night";apply(next);stateLabel.textContent="Activated";

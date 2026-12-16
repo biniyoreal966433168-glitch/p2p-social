@@ -17,6 +17,9 @@ body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-co
 #p2p-world-transition .world-canvas-wrap{width:min(94vw,82dvh);height:min(94vw,82dvh);max-width:900px;max-height:900px;margin:0 auto 18px;border-radius:50%;overflow:hidden;filter:drop-shadow(0 18px 60px rgba(35,220,205,.24))}
 #p2p-world-transition canvas{display:block;width:100%;height:100%}
 #p2p-world-transition .world-state{position:absolute;bottom:max(54px,calc(env(safe-area-inset-bottom) + 38px));left:12px;right:12px;font-size:14px;font-weight:650;min-height:20px;color:#fff;text-shadow:0 2px 12px #000}
+#p2p-world-transition .world-state.p2p-activated{font-size:clamp(34px,8vw,64px);font-weight:850;letter-spacing:.045em;line-height:1.05;color:#48f0b5;text-shadow:0 0 8px rgba(72,240,181,.9),0 0 24px rgba(34,211,164,.75),0 0 54px rgba(16,185,129,.55),0 3px 18px rgba(0,0,0,.8);animation:p2pActivationReveal .72s cubic-bezier(.16,1,.3,1) both,p2pActivationGlow 1.25s ease-in-out .35s infinite alternate}
+@keyframes p2pActivationReveal{0%{opacity:0;transform:translateY(18px) scale(.72);filter:blur(12px)}65%{opacity:1;transform:translateY(-3px) scale(1.08);filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes p2pActivationGlow{from{ text-shadow:0 0 8px rgba(72,240,181,.8),0 0 22px rgba(34,211,164,.6),0 3px 18px rgba(0,0,0,.8)}to{text-shadow:0 0 14px rgba(72,240,181,1),0 0 38px rgba(34,211,164,.95),0 0 68px rgba(16,185,129,.7),0 3px 18px rgba(0,0,0,.8)}}
 #p2p-world-transition .world-bar{position:absolute;bottom:max(28px,calc(env(safe-area-inset-bottom) + 14px));left:50%;transform:translateX(-50%);height:4px;width:min(70vw,320px);overflow:hidden;background:#ffffff30;border-radius:9px;margin:0}
 #p2p-world-transition .world-bar span{display:block;width:0;height:100%;background:#25c4ad;transition:width .08s linear}
 `;
@@ -86,18 +89,18 @@ function startHold(e){
  if(e.button!==undefined&&e.button!==0)return;if(holdTimer||completed)return;e.preventDefault();
  activePointer=e.pointerId??"keyboard";try{if(e.pointerId!==undefined)button.setPointerCapture(e.pointerId)}catch{}
  modeAtStart=currentMode();startAt=performance.now();ensureOverlay().classList.add("p2p-world-active");
- stateLabel.textContent="Loading NASA satellite imagery…";if(bar)bar.style.width="0%";
+ stateLabel.classList.remove("p2p-activated");stateLabel.textContent="Loading NASA satellite imagery…";if(bar)bar.style.width="0%";
  loadEarthTexture().then(()=>{if(!holdTimer&&!completed)return;stateLabel.textContent="";renderGlobe();animate()}).catch(err=>{console.error("NASA Earth image could not load",err);stateLabel.textContent="NASA Earth image unavailable. Check your connection and reload.";});
  holdTimer=setTimeout(()=>{
   completed=true;holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;
-  const next=modeAtStart==="night"?"day":"night";apply(next);stateLabel.textContent="Activated";
+  const next=modeAtStart==="night"?"day":"night";apply(next);stateLabel.textContent="Activated";stateLabel.classList.remove("p2p-activated");void stateLabel.offsetWidth;stateLabel.classList.add("p2p-activated");
   if(bar)bar.style.width="100%";renderGlobe();
  },5000);
 }
 function endHold(e){
  if(!holdTimer&&!completed)return;if(activePointer!==null&&e&&e.pointerId!==undefined&&activePointer!==e.pointerId)return;activePointer=null;
  if(holdTimer){clearTimeout(holdTimer);holdTimer=null;if(raf)cancelAnimationFrame(raf);raf=0;overlay?.classList.remove("p2p-world-active");}
- else if(completed){setTimeout(()=>{overlay?.classList.remove("p2p-world-active");if(stateLabel)stateLabel.textContent="Hold to change day and night";if(bar)bar.style.width="0%"},600)}
+ else if(completed){setTimeout(()=>{overlay?.classList.remove("p2p-world-active");if(stateLabel){stateLabel.textContent="";stateLabel.classList.remove("p2p-activated")}if(bar)bar.style.width="0%"},1700)}
  completed=false;startAt=0;
 }
 function init(){

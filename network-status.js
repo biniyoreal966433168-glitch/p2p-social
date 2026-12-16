@@ -14,7 +14,7 @@
     overlay.id='p2pNetworkOffline';
     overlay.setAttribute('role','alert');
     overlay.setAttribute('aria-live','assertive');
-    overlay.innerHTML='<div class="p2p-network-card"><div class="p2p-network-brand"><img class="p2p-network-logo" src="./p2p-logo.svg" alt="P2P Social logo" width="76" height="76" fetchpriority="high"><span class="p2p-network-brand-copy"><strong>P2P <span>Social</span></strong><small>CONNECT • TRADE • SHARE</small></span></div><h2>Loading P2P Social…</h2><p></p><div class="p2p-network-spin"></div><div class="p2p-network-small">Checking network connection…</div></div>';
+    overlay.innerHTML='<div class="p2p-network-card"><div class="p2p-network-brand"><img class="p2p-network-logo" src="./p2p-logo.svg" alt="P2P Social logo" width="76" height="76" fetchpriority="high"><span class="p2p-network-brand-copy"><strong>P2P <span>Social</span></strong><small>CONNECT • TRADE • SHARE</small></span></div><h2>No internet connection</h2><p></p><div class="p2p-network-spin"></div><div class="p2p-network-small">Reconnecting…</div></div>';
     document.body.appendChild(overlay);
     attachHiddenBypass();
     return overlay;
@@ -22,7 +22,7 @@
   function show(networkRestricted){
     var el=ensureOverlay();
     el.querySelector('h2').textContent=networkRestricted==='loading'?'Loading P2P Social…':networkRestricted===true?'5G connection required':'No internet connection';
-    el.querySelector('p').textContent=networkRestricted==='loading'?'Connecting securely. Please wait.':networkRestricted===true
+    el.querySelector('p').textContent=networkRestricted==='loading'?'':networkRestricted===true
       ?'P2P Social is available to regular users on a detected 5G mobile connection. Switch to 5G mobile data and turn off Wi-Fi.'
       :'P2P Social is offline. Check your internet connection. Your current page will return automatically when the connection is restored.';
     var spinner=el.querySelector('.p2p-network-spin');

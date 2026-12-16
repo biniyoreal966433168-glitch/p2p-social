@@ -1,4 +1,4 @@
-const CACHE_NAME = "p2p-social-v11";
+const CACHE_NAME = "p2p-social-v12";
 
 const FILES_TO_CACHE = [
   "./",

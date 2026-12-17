@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#087f73">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./p2p-logo.svg" type="image/svg+xml">
+<title>P2P Social Win</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+:root{color-scheme:light;--brand:#087f73;--deep:#064e46;--mint:#10a889;--ink:#172033;--muted:#718096;--line:#e6eeec}
+body{min-height:100vh;background:#f5f7fb;color:var(--ink);padding-bottom:28px}
+header{background:linear-gradient(135deg,#075e54,#087f73);color:#fff;padding:15px 16px 19px;border-radius:0 0 22px 22px}
+.head{max-width:980px;margin:auto;display:flex;align-items:center;gap:12px}
+.back{width:40px;height:40px;border:0;border-radius:13px;background:#ffffff20;color:#fff;font-size:24px;text-decoration:none;display:grid;place-items:center}
+.logo{width:39px;height:39px;object-fit:contain}
+.brand{font-size:19px;font-weight:800}.brand span{color:#b9fff1}
+.sub{font-size:11px;color:#d7fff6;margin-top:4px}
+main{max-width:980px;margin:0 auto;padding:16px}
+.hero{border-radius:22px;background:linear-gradient(135deg,#063e39,#087f73 60%,#10a889);color:white;padding:20px;position:relative;overflow:hidden;box-shadow:0 12px 30px #064e4625}
+.hero:after{content:"";position:absolute;width:240px;height:240px;border:1px solid #ffffff25;border-radius:50%;right:-95px;top:-145px;box-shadow:0 0 0 25px #ffffff0b,0 0 0 50px #ffffff08}
+.hero h1{font-size:25px;letter-spacing:-.5px}.hero p{font-size:13px;line-height:1.55;color:#d9fff6;margin-top:8px;max-width:620px}
+.pools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}
+.pool{background:#fff;border:1px solid var(--line);border-radius:15px;padding:13px;text-align:left;box-shadow:0 3px 12px #102a2010;cursor:pointer;color:var(--ink);min-width:0}
+.pool.active{border:2px solid var(--brand);background:#effaf7;padding:12px;box-shadow:0 0 0 3px #087f7312}
+.pool strong{display:block;font-size:19px;color:var(--brand)}.pool span{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.globe-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(250px,.75fr);gap:14px;align-items:stretch}
+.globe-card,.panel{background:#fff;border:1px solid var(--line);border-radius:19px;box-shadow:0 4px 15px #0000000d;overflow:hidden}
+.globe-head{display:flex;justify-content:space-between;align-items:center;padding:15px 16px 0;gap:8px}
+.globe-head h2,.panel h2{font-size:15px}.hint{font-size:10px;color:var(--muted)}
+.globe-wrap{height:330px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 55%,#dff8f0 0,#f7fbfa 45%,#fff 75%);overflow:hidden;touch-action:pan-y}
+#earthCanvas{width:100%;height:100%;display:block;cursor:grab}#earthCanvas:active{cursor:grabbing}
+.globe-overlay{position:absolute;left:12px;bottom:12px;background:#ffffffdc;border:1px solid #d9eee8;color:#35635c;border-radius:9px;padding:7px 9px;font-size:10px;pointer-events:none}
+.globe-actions{display:flex;gap:7px;padding:0 14px 14px}
+.small-btn{border:1px solid #dcebe7;background:#f2faf7;color:#087f73;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:700}
+.panel{padding:16px}
+.panel h2{margin-bottom:12px}
+.metric{padding:12px;border-radius:12px;background:#f5f8fa;margin-bottom:9px}
+.metric small{display:block;color:var(--muted);font-size:10px}.metric strong{display:block;margin-top:5px;font-size:18px;color:#087f73}
+.selection{margin-top:12px}.selection label{font-size:12px;font-weight:700;display:block;margin-bottom:7px}
+.selection input{width:100%;height:44px;border:1px solid #d8e4e1;border-radius:10px;padding:0 12px;font-size:16px;outline-color:var(--brand)}
+.selection button{width:100%;margin-top:9px;border:0;border-radius:10px;padding:12px;background:#087f73;color:#fff;font-size:13px;font-weight:800}
+.selection button:disabled{background:#a8b9b5;cursor:not-allowed}
+.notice{margin-top:11px;padding:11px 12px;border-radius:11px;background:#fff8e8;border:1px solid #f3e1b7;color:#78591c;font-size:11px;line-height:1.5}
+.data-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.data-box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px;min-height:130px}
+.data-box h3{font-size:13px;margin-bottom:10px}.empty{font-size:11px;color:var(--muted);line-height:1.5;padding:10px 0}
+.disclosure{margin:14px 0 0;padding:13px;border:1px solid #dcebe7;border-radius:13px;color:#526b66;font-size:11px;line-height:1.55;background:#f8fcfb}
+footer{text-align:center;color:#87938f;font-size:10px;padding:18px}
+body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.night-mode .globe-card,body.night-mode .panel,body.night-mode .data-box{background:#1b2930;color:#e5eeec;border-color:#31434a}body.night-mode .pool.active{background:#163a35;border-color:#10a889}body.night-mode .metric{background:#24353c}body.night-mode .globe-wrap{background:radial-gradient(ellipse at 50% 55%,#193d3a,#14242a 65%,#1b2930)}body.night-mode .globe-overlay{background:#1b2930e8;color:#c5e9df;border-color:#36554d}body.night-mode .disclosure{background:#1b302e;color:#c8ddd7;border-color:#34524b}
+@media(max-width:680px){main{padding:13px}.pools{grid-template-columns:repeat(2,minmax(0,1fr))}.globe-layout{grid-template-columns:1fr}.globe-wrap{height:290px}.data-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div class="head"><a class="back" href="./profile.html" aria-label="Back to profile">‹</a><img class="logo" src="./p2p-logo.svg" alt="P2P Social"><div><div class="brand">P2P <span>Social</span> Win</div><div class="sub">Prize pools · Interactive globe · Transparent draws</div></div></div></header>
+<main>
+<section class="hero"><h1>Global Prize Arena</h1><p>Choose a prize pool, explore the globe and select an entry number. Every confirmed entry must have an equal chance of winning.</p></section>
+<section class="pools" aria-label="Prize pools">
+<button class="pool active" data-capacity="10000"><strong>10,000</strong><span>Entry pool</span></button>
+<button class="pool" data-capacity="5000"><strong>5,000</strong><span>Entry pool</span></button>
+<button class="pool" data-capacity="2000"><strong>2,000</strong><span>Entry pool</span></button>
+<button class="pool" data-capacity="1000"><strong>1,000</strong><span>Entry pool</span></button>
+<button class="pool" data-capacity="500"><strong>500</strong><span>Entry pool</span></button>
+<button class="pool" data-capacity="100"><strong>100</strong><span>Entry pool</span></button>
+</section>
+<section class="globe-layout">
+<div class="globe-card">
+<div class="globe-head"><h2>Explore the Earth</h2><span class="hint">Drag to rotate · Pinch or wheel to zoom</span></div>
+<div class="globe-wrap"><canvas id="earthCanvas" aria-label="Interactive rotating Earth globe"></canvas><div class="globe-overlay" id="globeNumber">Selected entry: —</div></div>
+<div class="globe-actions"><button class="small-btn" id="spinButton" type="button">Pause rotation</button><button class="small-btn" id="zoomIn" type="button">Zoom in +</button><button class="small-btn" id="zoomOut" type="button">Zoom out −</button></div>
+</div>
+<aside class="panel">
+<h2 id="selectedPoolTitle">10,000-entry pool</h2>
+<div class="metric"><small>Selected entry number</small><strong id="selectedNumber">Not selected</strong></div>
+<div class="metric"><small>Prize / winning product</small><strong>To be announced</strong></div>
+<div class="metric"><small>Winner share</small><strong>90% of confirmed pool</strong></div>
+<div class="metric"><small>Platform fee</small><strong>10%</strong></div>
+<div class="selection"><label for="entryNumber">Choose an entry number</label><input id="entryNumber" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Enter a number"><button id="selectNumber" type="button">Select number</button></div>
+<div class="notice" id="paymentNotice">Entry payments are not enabled yet. No money will be requested or collected from this page.</div>
+</aside>
+</section>
+<section class="data-grid">
+<div class="data-box"><h3>Your confirmed entries</h3><div class="empty">No confirmed entries are available. This page is not connected to a live entry ledger yet.</div></div>
+<div class="data-box"><h3>Pool totals</h3><div class="empty" id="poolTotals">Confirmed entry count and total contributions will appear after the verified pool service is connected. No sample totals are displayed.</div></div>
+</section>
+<div class="disclosure"><strong>Fairness and payment notice:</strong> A real draw requires server-side entry validation, confirmed on-chain payments, independently verifiable secure randomness, automatic pool closing, payout/refund handling and a public result record. The globe is an interface animation only; it does not choose a winner. Payments and draws remain disabled until those systems are implemented and tested. The 10% platform fee and 90% winner share must be shown before any payment.</div>
+</main>
+<footer>P2P Social · Prize pool preview</footer>
+<script>
+(function(){
+"use strict";
+const canvas=document.getElementById("earthCanvas"),ctx=canvas.getContext("2d");
+let angle=0,zoom=1,dragging=false,lastX=0,lastY=0,tilt=0,paused=false,frame=0;
+const points=[
+[-168,65],[-150,60],[-135,52],[-125,42],[-117,32],[-105,25],[-98,18],[-82,9],[-78,20],[-65,45],[-55,52],[-62,60],[-85,70],[-110,72],[-135,68],
+[-81,12],[-74,-4],[-70,-18],[-66,-34],[-60,-53],[-48,-30],[-42,-10],[-50,3],[-60,8],
+[-10,72],[15,70],[35,60],[55,55],[75,60],[95,55],[115,48],[135,52],[155,60],[175,52],[160,42],[140,35],[125,20],[110,5],[95,5],[80,8],[65,22],[50,30],[35,35],[25,20],[10,5],[-5,10],[-15,30],[-10,45],[5,50],
+[-17,35],[5,37],[25,30],[35,12],[42,-5],[35,-20],[25,-34],[15,-35],[5,-25],[-5,-5],[-15,10],
+[112,-11],[130,-12],[145,-20],[153,-28],[135,-38],[115,-33],[112,-20],
+[47,-13],[50,-17],[45,-22]
+];
+function resize(){const dpr=Math.min(window.devicePixelRatio||1,2),r=canvas.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0)}
+function project(lon,lat,cx,cy,r){const lo=(lon*Math.PI/180)+angle,la=lat*Math.PI/180;const x=Math.cos(la)*Math.sin(lo),y=Math.sin(la)*Math.cos(tilt)-Math.cos(la)*Math.cos(lo)*Math.sin(tilt),z=Math.sin(la)*Math.sin(tilt)+Math.cos(la)*Math.cos(lo)*Math.cos(tilt);return{x:cx+r*x,y:cy-r*y,z}}
+function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);const r=Math.min(w,h)*.39*zoom,cx=w/2,cy=h/2;const glow=ctx.createRadialGradient(cx-r*.28,cy-r*.38,r*.08,cx,cy,r*1.2);glow.addColorStop(0,"#62d7bd");glow.addColorStop(.58,"#087f73");glow.addColorStop(1,"#063c50");ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=glow;ctx.shadowColor="#087f7350";ctx.shadowBlur=25;ctx.fill();ctx.shadowBlur=0;ctx.clip();
+ctx.strokeStyle="rgba(225,255,248,.22)";ctx.lineWidth=1;for(let lat=-60;lat<=60;lat+=30){ctx.beginPath();for(let lon=-180;lon<=180;lon+=3){const p=project(lon,lat,cx,cy,r);if(lon===-180)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.stroke()}for(let lon=-150;lon<=180;lon+=30){ctx.beginPath();for(let lat=-90;lat<=90;lat+=3){const p=project(lon,lat,cx,cy,r);if(lat===-90)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.stroke()}
+ctx.fillStyle="#85d8a5";for(let i=0;i<points.length;i++){const [lo,la]=points[i],p=project(lo,la,cx,cy,r);if(p.z>0){ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.5,r*.012),0,Math.PI*2);ctx.fill()}}
+const shade=ctx.createRadialGradient(cx-r*.45,cy-r*.5,r*.2,cx,cy,r*1.05);shade.addColorStop(0,"#ffffff18");shade.addColorStop(.72,"#001b2520");shade.addColorStop(1,"#00101caa");ctx.fillStyle=shade;ctx.fillRect(cx-r,cy-r,r*2,r*2);ctx.restore();if(!paused&&!dragging)angle+=.0024;frame=requestAnimationFrame(draw)}
+function setZoom(v){zoom=Math.max(.72,Math.min(1.65,v))}
+canvas.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointermove",e=>{if(!dragging)return;angle+=(e.clientX-lastX)*.008;tilt=Math.max(-.7,Math.min(.7,tilt+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY});
+canvas.addEventListener("pointerup",()=>dragging=false);canvas.addEventListener("pointercancel",()=>dragging=false);
+canvas.addEventListener("wheel",e=>{e.preventDefault();setZoom(zoom+(e.deltaY<0?.08:-.08))},{passive:false});
+document.getElementById("spinButton").addEventListener("click",()=>{paused=!paused;document.getElementById("spinButton").textContent=paused?"Resume rotation":"Pause rotation"});
+document.getElementById("zoomIn").addEventListener("click",()=>setZoom(zoom+.12));document.getElementById("zoomOut").addEventListener("click",()=>setZoom(zoom-.12));
+window.addEventListener("resize",resize);resize();draw();
+let capacity=10000;
+document.querySelectorAll(".pool").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll(".pool").forEach(p=>p.classList.remove("active"));button.classList.add("active");capacity=Number(button.dataset.capacity);document.getElementById("selectedPoolTitle").textContent=capacity.toLocaleString()+"-entry pool";const input=document.getElementById("entryNumber");input.max=String(capacity);if(Number(input.value)>capacity)input.value="";document.getElementById("selectedNumber").textContent="Not selected";document.getElementById("globeNumber").textContent="Selected entry: —"}));
+document.getElementById("selectNumber").addEventListener("click",()=>{const input=document.getElementById("entryNumber"),n=Number(input.value);if(!Number.isInteger(n)||n<1||n>capacity){input.setCustomValidity("Choose a whole number from 1 to "+capacity.toLocaleString()+".");input.reportValidity();return}input.setCustomValidity("");document.getElementById("selectedNumber").textContent=n.toLocaleString();document.getElementById("globeNumber").textContent="Selected entry: "+n.toLocaleString();});
+inputReset();function inputReset(){document.getElementById("entryNumber").addEventListener("input",e=>e.target.setCustomValidity(""))}
+if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
+})();
+</script>
+<script src="./js/theme.js" defer></script>
+<script src="./js/shared-navigation.js"></script>
+</body>
+</html>

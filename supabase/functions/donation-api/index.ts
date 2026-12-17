@@ -54,7 +54,7 @@ Deno.serve(async (req: Request) => {
         .select("id,campaign_id,donor_id,amount,currency,transaction_hash,status,created_at,reviewed_at")
         .in("campaign_id", ids).order("created_at", { ascending: false }).limit(isAdmin ? 500 : 1000);
       if (subError) throw subError;
-      const visibleSubmissions = isAdmin ? (submissions || []) : (submissions || []).filter((x: any) => x.status === "confirmed");
+      const visibleSubmissions = isAdmin ? (submissions || []) : (submissions || []).filter((x: any) => x.status === "confirmed").map((x: any) => ({ id: x.id, campaign_id: x.campaign_id, amount: x.amount, currency: x.currency, status: x.status, created_at: x.created_at }));
       return json({ campaigns, submissions: visibleSubmissions, is_admin: isAdmin });
     }
 

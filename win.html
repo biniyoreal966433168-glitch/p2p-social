@@ -114,20 +114,53 @@ document.querySelectorAll(".world-card").forEach(card=>{
  const dpr=Math.min(window.devicePixelRatio||1,2),size=640;
  canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
  function drawAllNumbers(){
-  const w=size,h=size,cx=w/2,cy=h/2,r=307;
+  const w=size,h=size,cx=w/2,cy=h/2,r=301;
   ctx.clearRect(0,0,w,h);
-  ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
-  const font=max>=10000?4.2:max>=5000?4.8:max>=2000?5.8:max>=500?7.5:10;
-  ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 "+font+"px Arial";
-  const goldenAngle=Math.PI*(3-Math.sqrt(5));
-  for(let n=1;n<=max;n++){
-   const i=n-1,rad=r*.965*Math.sqrt((i+.5)/max),angle=i*goldenAngle;
-   const x=cx+Math.cos(angle)*rad,y=cy+Math.sin(angle)*rad;
-   if(n===selected){ctx.fillStyle="#00ff79";ctx.shadowColor="#00ff79";ctx.shadowBlur=8}
-   else{ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=2}
-   ctx.fillText(String(n),x,y);
+  const digits=String(max).length;
+  const rowGapFactor=1.18;
+  function makeGrid(font){
+   const cellW=digits*font*.62+1.4;
+   const cellH=font*rowGapFactor+1.1;
+   const rows=[];
+   let slots=0;
+   for(let y=-r+cellH/2;y<=r-cellH/2;y+=cellH){
+    const halfWidth=Math.sqrt(Math.max(0,r*r-y*y));
+    const count=Math.max(0,Math.floor((halfWidth*2)/cellW));
+    if(count){
+     rows.push({y,count,cellW});
+     slots+=count;
+    }
+   }
+   return {rows,slots,cellW,cellH};
   }
-  ctx.restore();
+  let low=.8,high=14,gridLayout=makeGrid(low);
+  for(let i=0;i<22;i++){
+   const mid=(low+high)/2,trial=makeGrid(mid);
+   if(trial.slots>=max){low=mid;gridLayout=trial}else high=mid;
+  }
+  const font=Math.min(14,low);
+  gridLayout=makeGrid(font);
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.font="700 "+font+"px monospace";
+  ctx.shadowBlur=0;
+  let n=1;
+  for(const row of gridLayout.rows){
+   if(n>max)break;
+   const used=Math.min(row.count,max-n+1);
+   const totalWidth=(used-1)*row.cellW;
+   const firstX=cx-totalWidth/2;
+   for(let col=0;col<used;col++,n++){
+    const x=firstX+col*row.cellW,y=cy+row.y;
+    if(n===selected){
+     ctx.fillStyle="#00ff79";ctx.shadowColor="#00ff79";ctx.shadowBlur=Math.max(2,font);
+    }else{
+     ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=1;
+    }
+    ctx.fillText(String(n),x,y);
+   }
+  }
+  ctx.shadowBlur=0;
  }
  drawAllNumbers();
  toggle.addEventListener("click",()=>{

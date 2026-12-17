@@ -57,6 +57,8 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 .world-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.world-card{padding:13px}.world-title h2{font-size:14px}.world-price{font-size:18px;font-weight:900;color:#087f73;margin-top:5px}.world-stage{height:250px;background:radial-gradient(ellipse at center,#e6faf5 0,#f6fbfa 58%,#fff 100%)}.earth-orbit{width:190px;height:190px;position:relative;display:grid;place-items:center;filter:drop-shadow(0 12px 15px #0b554b35);transition:transform .25s ease;z-index:1}.earth-number-canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;pointer-events:none;animation:earth-spin 18s linear infinite}.world-test-result{margin-top:9px;padding:10px;border:1px solid #dcebe7;border-radius:10px;background:#f7fbfa;font-size:11px;line-height:1.7;display:none}.world-test-result strong{color:#087f73}.test-spin{background:#fff8e8!important;border-color:#f1dfb6!important;color:#78591c!important}.world-test-result .rank-one{color:#087f73;font-weight:900}.world-test-result .rank-two{color:#3e78a5;font-weight:900}.world-test-result .rank-three{color:#9b6b25;font-weight:900}body.night-mode .world-test-result{background:#1b302e;color:#d3e6df;border-color:#34524b}.earth-sphere{position:absolute;inset:0;border-radius:50%;overflow:hidden;background-image:url('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');background-size:auto 100%;background-position:0 center;box-shadow:inset -22px -9px 27px #001b2c9c,inset 8px 4px 16px #ffffff48,0 0 0 5px #46c8b51b;animation:earth-spin 18s linear infinite}.earth-sphere:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(105deg,#ffffff35 0%,transparent 36%,#00121d78 100%)}.earth-numbers{position:absolute;inset:0;border-radius:50%;animation:earth-spin 18s linear infinite;pointer-events:none}.earth-numbers span{position:absolute;transform:translate(-50%,-50%);font-size:10px;font-weight:900;color:#fff;text-shadow:0 1px 4px #001b25,0 0 7px #001b25;background:#063d36a8;border:1px solid #a6fff0a6;border-radius:5px;padding:3px 4px;white-space:nowrap}.earth-glow{position:absolute;inset:-8px;border:1px solid #5ed6c3a6;border-radius:50%;box-shadow:0 0 22px #10a88942;pointer-events:none}.world-stage .world-label{z-index:2}.world-card .picked{display:flex;justify-content:space-between;gap:8px}.world-card .picked strong{font-size:13px}.world-card .world-number{font-size:14px}body.night-mode .world-stage{background:radial-gradient(ellipse at center,#183e3a,#14242a 70%)}body.night-mode .world-price{color:#61d9c0}
 @keyframes earth-spin{from{background-position:0 center;transform:rotate(0deg)}to{background-position:200% center;transform:rotate(360deg)}}
 @media(max-width:680px){.world-grid{grid-template-columns:1fr}.world-stage{height:255px}.earth-orbit{width:190px;height:190px}}
+
+.world-prizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0 4px}.world-prizes>div{min-width:0;padding:9px 6px;border-radius:9px;background:#f1f8f6;text-align:center}.world-prizes small{display:block;font-size:9px;color:#61756f;font-weight:700}.world-prizes strong{display:block;font-size:14px;color:#087f73;margin-top:5px;overflow-wrap:anywhere}.world-prizes p{grid-column:1/-1;color:#718096;font-size:9px;line-height:1.4}body.night-mode .world-prizes>div{background:#24353c}body.night-mode .world-prizes small,body.night-mode .world-prizes p{color:#b8cbc5}body.night-mode .world-prizes strong{color:#61d9c0}
 </style>
 </head>
 <body>
@@ -92,9 +94,14 @@ ranges.forEach(capacity=>{
   card.className="world-card";card.dataset.capacity=String(capacity);card.dataset.price=String(price);
   card.innerHTML='<div class="world-title"><div><h2>$'+price+' · '+fmt(capacity)+' numbers</h2><p>Independent prize world · 1–'+fmt(capacity)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">WORLD '+worldIndex+'</span></div>'+
    '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth showing all numbers from 1 to '+capacity+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="All entry numbers from 1 to '+capacity+'"></canvas><div class="earth-glow"></div></div><div class="world-label">ALL NUMBERS 1–'+fmt(capacity)+'</div></div>'+
+   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(capacity)+' entries are filled.</p></div>'+
    '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
    '<div class="number-row"><label>Choose your number (1–'+fmt(capacity)+')</label><input class="world-number" type="number" min="1" max="'+capacity+'" step="1" inputmode="numeric" placeholder="1 – '+fmt(capacity)+'"><button class="world-select" type="button">Select</button></div>'+
    '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
+  const gross=price*capacity;
+  card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
+  card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
+  card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
   grid.appendChild(card);
  });
 });
@@ -151,7 +158,53 @@ document.querySelectorAll(".world-card").forEach(card=>{
    orbit.style.transform="scale("+zoom+")";
    const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
    const a=[...winners];
-   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · '+fmt(a[0])+' · 80% prize share</span><br><span class="rank-two">#2 · '+fmt(a[1])+' · 15% prize share</span><br><span class="rank-three">#3 · '+fmt(a[2])+' · 5% prize share</span>';
+   const gross=Number(card.dataset.price)*max;
+   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(a[0])+' · 
+   test.disabled=false;test.textContent="Test spin again";
+   spinning=wasSpinning;
+   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
+   raf=null;
+  }
+  raf=requestAnimationFrame(animate);
+ });
+});
+if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
+})();
+</script>
+<script src="./js/theme.js" defer></script>
+<script src="./js/shared-navigation.js"></script>
+</body>
+</html>+fmt(gross*.80)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(a[1])+' · 
+   test.disabled=false;test.textContent="Test spin again";
+   spinning=wasSpinning;
+   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
+   raf=null;
+  }
+  raf=requestAnimationFrame(animate);
+ });
+});
+if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
+})();
+</script>
+<script src="./js/theme.js" defer></script>
+<script src="./js/shared-navigation.js"></script>
+</body>
+</html>+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(a[2])+' · 
+   test.disabled=false;test.textContent="Test spin again";
+   spinning=wasSpinning;
+   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
+   raf=null;
+  }
+  raf=requestAnimationFrame(animate);
+ });
+});
+if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
+})();
+</script>
+<script src="./js/theme.js" defer></script>
+<script src="./js/shared-navigation.js"></script>
+</body>
+</html>+fmt(gross*.05)+' (5%)</span><br><small>Illustrative amounts assuming all '+fmt(max)+' entries are paid.</small>';
    test.disabled=false;test.textContent="Test spin again";
    spinning=wasSpinning;
    if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}

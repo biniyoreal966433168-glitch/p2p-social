@@ -14,6 +14,53 @@ body{background:transparent!important}
 .statusline .tag.bad{background:rgba(139,35,35,.58);border-color:rgba(255,160,160,.45);color:#fff0f0}
 #adminUpdatedAt{display:inline-flex;align-items:center;border:1px solid rgba(190,231,255,.3);border-radius:20px;padding:6px 9px;background:rgba(2,16,32,.62);color:#d9edff;font-size:10px;font-weight:700}
 @media(max-width:650px){.top{padding:9px 10px}.wrap>.head{align-items:flex-start;padding:10px;gap:9px}.statusline{justify-content:flex-start;width:100%}.statusline .tag,#adminUpdatedAt{font-size:9px;padding:5px 7px}}
+</style>
+<style>
+/* Desktop command view: show the full Earth with every dashboard control arranged around it. */
+@media(min-width:761px){
+ body{background:transparent!important}
+ .wrap{width:100%;max-width:none;padding:8px clamp(10px,1.5vw,24px) 22px}
+ .audit-world-stage{
+  width:100%!important;min-height:calc(100svh - 112px)!important;height:auto!important;
+  grid-template-columns:minmax(165px, min(18vw,230px)) minmax(280px,1fr) minmax(165px,min(18vw,230px))!important;
+  grid-template-rows:auto minmax(370px,1fr) auto auto!important;
+  column-gap:clamp(10px,1.5vw,24px)!important;row-gap:10px!important;
+  padding:12px clamp(10px,1.5vw,22px)!important;overflow:visible!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;
+ }
+ .audit-world-heading{grid-column:1/4!important;grid-row:1!important;align-self:start}
+ .audit-module-rail{grid-row:2!important;grid-template-columns:1fr!important;align-content:center!important;gap:6px!important}
+ .audit-module-rail-left{grid-column:1!important}
+ .audit-module-rail-right{grid-column:3!important}
+ .audit-module-rail button{min-height:32px!important;padding:6px 9px!important;font-size:10px!important}
+ .audit-earth-orb{display:none!important}
+ .audit-balance-grid{grid-column:1!important;grid-row:3!important;align-self:stretch!important}
+ .audit-ops{grid-column:3!important;grid-row:3!important;align-self:stretch!important}
+ .audit-world-actions{grid-column:2!important;grid-row:3!important;align-self:center!important;justify-content:center!important;z-index:6!important}
+ .audit-show-all{grid-column:2!important;grid-row:4!important;justify-self:center!important;align-self:center!important}
+ #adminEarthGlobe{z-index:0!important}
+ .top,.wrap,.foot{position:relative;z-index:2}
+}
+@media(max-width:760px){
+ .wrap{max-width:none;width:100%}
+ .audit-world-stage{width:100%!important}
+}
+/* All admin records remain legible as translucent panels over the Earth background. */
+.section .panel,.section .stat,.section .module{
+ background:rgba(3,22,40,.78)!important;color:#f1f8ff!important;
+ border-color:rgba(177,220,255,.30)!important;
+ box-shadow:0 10px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.08)!important;
+ backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
+}
+.section .panel h2,.section .module b,.section .stat b{color:#fff!important}
+.section .muted,.section th{color:#c6dced!important}
+.section td{color:#edf7ff;border-bottom-color:rgba(190,220,245,.13)!important}
+.section input,.section select,.section textarea{background:rgba(1,15,29,.78)!important;color:#f5fbff!important;border-color:rgba(190,220,245,.28)!important}
+.section .tablewrap{border-radius:8px}
+.section .empty{color:#d4e6f4!important}
+.audit-modal-close,.module-modal-close{position:relative;z-index:10;flex:0 0 36px;display:grid;place-items:center;line-height:1;cursor:pointer;pointer-events:auto}
+.audit-modal,.module-modal{pointer-events:auto}
+.audit-modal-card,.module-modal-card{position:relative;z-index:1}
 </style></head><body><header class="top"><div class="brand"><img src="./p2p-logo.svg" alt=""><span>P2P SOCIAL · ADMIN</span></div><div class="actions"><button class="btn" id="refresh">Refresh</button><button class="btn" id="logout">Sign out</button></div></header><main class="wrap"><div class="head"><div><h1>Admin Control Center</h1><div class="muted">Users · Security · P2P · Wallets · Bicycle mainnet</div></div><div class="statusline"><span class="tag" id="dbtag">Database: checking</span><span class="tag" id="btag">Bicycle: checking</span><span class="tag" id="syncTag">Sync: —</span><span id="adminUpdatedAt">Updated —</span></div></div><div id="notice" class="notice"></div><div class="grid" id="adminQuickCounts" style="display:none"><div class="stat"><small>Users</small><b id="usersCount">—</b></div><div class="stat"><small>Active now</small><b id="activeCount">—</b></div><div class="stat"><small>Open disputes</small><b id="disputesCount">—</b></div><div class="stat"><small>Pending withdrawals</small><b id="pendingCount">—</b></div></div><section class="section" id="users"><div class="panel"><div class="panelhead"><h2>User management · freeze / unfreeze</h2><input class="search" id="search" placeholder="Search first name, last name or Gmail"></div><div class="tablewrap"><table><thead><tr><th>First and last name</th><th>Gmail</th><th>Email</th><th>MFA</th><th>Identity verification</th><th>Joined</th><th>Last login</th><th>Status</th><th>Control</th></tr></thead><tbody id="userRows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody></table></div></div></section><section class="section" id="assetlocks">
 <div class="panel">
  <div class="panelhead"><div><h2>Asset access controls · TON / USDT</h2><div class="muted">Independent controls. Locked assets are visibly marked for users. These controls do not move or freeze blockchain funds.</div></div><button class="btn" id="refreshAssetLocks" type="button">Refresh</button></div>
@@ -797,6 +844,22 @@ $("sweep").onclick=async()=>{const address=$("sweepUser").value.trim(),currency=
  if(!el)return;
  const update=()=>{const d=new Date();el.textContent="Updated "+d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});};
  update();setInterval(update,1000);
+})();
+</script>
+
+<script>
+/* One delegated close path for every admin dialog, including future modal close buttons. */
+(function(){
+ function closeAll(){
+  document.querySelectorAll(".audit-modal.open,.module-modal.open").forEach(function(modal){modal.classList.remove("open");});
+ }
+ document.addEventListener("click",function(event){
+  const close=event.target.closest("[data-close-audit-modal],#closeControlModules,.module-modal-close,.audit-modal-close");
+  if(close){event.preventDefault();closeAll();return;}
+  const backdrop=event.target.closest(".audit-modal.open,.module-modal.open");
+  if(backdrop&&event.target===backdrop)closeAll();
+ });
+ document.addEventListener("keydown",function(event){if(event.key==="Escape")closeAll();});
 })();
 </script>
 </body></html>

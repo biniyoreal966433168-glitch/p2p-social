@@ -80,7 +80,7 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 <script>
 (function(){
 "use strict";
-const prices=[5,10,30,50,100],ranges=[100,500,2000,5000,10000];
+const prices=[5,10,30,50,100],ranges=[{start:1,end:100,pool:100},{start:1,end:500,pool:500},{start:1,end:2000,pool:2000},{start:1,end:5000,pool:5000},{start:1,end:5000,pool:10000},{start:5001,end:10000,pool:10000}];
 const grid=document.getElementById("worldGrid");
 function fmt(n){return n.toLocaleString("en-US")}
 function randomInt(max){
@@ -89,19 +89,21 @@ function randomInt(max){
  return Math.floor(Math.random()*max)+1;
 }
 let worldIndex=0;
-ranges.forEach(capacity=>{
+ranges.forEach(range=>{
+ const capacity=range.end-range.start+1,startNumber=range.start,endNumber=range.end,poolCapacity=range.pool;
  prices.forEach(price=>{
   worldIndex++;
   const card=document.createElement("article");
-  card.className="world-card";card.dataset.capacity=String(capacity);card.dataset.price=String(price);
-  card.innerHTML='<div class="world-title"><div><h2>$'+price+' · '+fmt(capacity)+' numbers</h2><p>Independent prize world · 1–'+fmt(capacity)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">WORLD '+worldIndex+'</span></div>'+
-   '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth showing all numbers from 1 to '+capacity+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="All entry numbers from 1 to '+capacity+'"></canvas><div class="earth-glow"></div></div><div class="world-label">ALL NUMBERS 1–'+fmt(capacity)+'</div></div>'+
-   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(capacity)+' entries are filled.</p></div>'+
+  card.className="world-card";
+  card.dataset.capacity=String(capacity);card.dataset.start=String(startNumber);card.dataset.end=String(endNumber);card.dataset.pool=String(poolCapacity);card.dataset.price=String(price);
+  card.innerHTML='<div class="world-title"><div><h2>$'+price+' · '+fmt(poolCapacity)+'-number pool</h2><p>Earth range · '+fmt(startNumber)+'–'+fmt(endNumber)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">WORLD '+worldIndex+'</span></div>'+
+   '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth numbers '+startNumber+' to '+endNumber+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="Numbers '+startNumber+' to '+endNumber+'"></canvas><div class="earth-glow"></div></div><div class="world-label">NUMBERS '+fmt(startNumber)+'–'+fmt(endNumber)+'</div></div>'+
+   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(poolCapacity)+' entries are filled.</p></div>'+
    '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
    '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button" aria-label="Move left">← Left</button><button class="small-btn pan-up" type="button" aria-label="Move up">↑ Up</button><button class="small-btn pan-down" type="button" aria-label="Move down">↓ Down</button><button class="small-btn pan-right" type="button" aria-label="Move right">Right →</button></div>'+
-   '<div class="number-row"><label>Choose your number (1–'+fmt(capacity)+')</label><input class="world-number" type="number" min="1" max="'+capacity+'" step="1" inputmode="numeric" placeholder="1 – '+fmt(capacity)+'"><button class="world-select" type="button">Select</button></div>'+
+   '<div class="number-row"><label>Choose your number ('+fmt(startNumber)+'–'+fmt(endNumber)+')</label><input class="world-number" type="number" min="'+startNumber+'" max="'+endNumber+'" step="1" inputmode="numeric" placeholder="'+fmt(startNumber)+' – '+fmt(endNumber)+'"><button class="world-select" type="button">Select</button></div>'+
    '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
-  const gross=price*capacity;
+  const gross=price*poolCapacity;
   card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
   card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
   card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
@@ -109,7 +111,7 @@ ranges.forEach(capacity=>{
  });
 });
 document.querySelectorAll(".world-card").forEach(card=>{
- const max=Number(card.dataset.capacity),input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number");
+ const max=Number(card.dataset.capacity),startNumber=Number(card.dataset.start),endNumber=Number(card.dataset.end),poolCapacity=Number(card.dataset.pool),input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number");
  const sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit");
  const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
  const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
@@ -160,7 +162,7 @@ document.querySelectorAll(".world-card").forEach(card=>{
     }else{
      ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=1;
     }
-    ctx.fillText(String(n),x,y);
+    ctx.fillText(String(startNumber+n-1),x,y);
    }
   }
   ctx.shadowBlur=0;
@@ -173,8 +175,8 @@ document.querySelectorAll(".world-card").forEach(card=>{
   toggle.textContent=spinning?"Pause spin":"Resume spin";
  });
  function applyView(){orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"}
- zoomIn.addEventListener("click",()=>{zoom=Math.min(50,+(zoom+(zoom<5?.5:zoom<15?1:2)).toFixed(2));applyView()});
- zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:zoom<=15?1:2)).toFixed(2));applyView()});
+ zoomIn.addEventListener("click",()=>{zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
+ zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
  card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
  card.querySelector(".pan-left").addEventListener("click",()=>{panX-=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".pan-right").addEventListener("click",()=>{panX+=Math.max(18,zoom*1.5);applyView()});
@@ -182,7 +184,7 @@ document.querySelectorAll(".world-card").forEach(card=>{
  card.querySelector(".pan-down").addEventListener("click",()=>{panY+=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".world-select").addEventListener("click",()=>{
   const n=Number(input.value);
-  if(!Number.isInteger(n)||n<1||n>max){input.setCustomValidity("Enter a whole number from 1 to "+fmt(max)+".");input.reportValidity();return}
+  if(!Number.isInteger(n)||n<startNumber||n>endNumber){input.setCustomValidity("Enter a whole number from "+fmt(startNumber)+" to "+fmt(endNumber)+".");input.reportValidity();return}
   input.setCustomValidity("");selected=n;picked.textContent=fmt(n);drawAllNumbers();
  });
  input.addEventListener("input",()=>input.setCustomValidity(""));
@@ -198,8 +200,8 @@ document.querySelectorAll(".world-card").forEach(card=>{
    if(p<1){raf=requestAnimationFrame(animate);return}
    applyView();
    const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
-   const a=[...winners];
-   const gross=Number(card.dataset.price)*max;
+   const a=[...winners].map(n=>n+startNumber-1);
+   const gross=Number(card.dataset.price)*poolCapacity;
    result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(a[0])+' · $'+fmt(gross*.80)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(a[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(a[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Illustrative amounts assuming all '+fmt(max)+' entries are paid.</small>'; 
    test.disabled=false;test.textContent="Test spin again";
    spinning=wasSpinning;

@@ -58,6 +58,7 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 @keyframes earth-spin{from{background-position:0 center;transform:rotate(0deg)}to{background-position:200% center;transform:rotate(360deg)}}
 @media(max-width:680px){.world-grid{grid-template-columns:1fr}.world-stage{height:255px}.earth-orbit{width:190px;height:190px}}
 
+.pan-controls{margin-top:-4px}.pan-controls .small-btn{font-weight:800;min-width:0;padding:8px 4px}.world-controls .small-btn{white-space:nowrap}.earth-number-canvas{z-index:2}.earth-sphere{z-index:1}.earth-glow{z-index:3}.world-stage{isolation:isolate}.earth-orbit{transform-origin:center center;will-change:transform}.world-label{z-index:4}body.night-mode .pan-controls .small-btn{background:#243b3a;color:#8cebd7;border-color:#41665e}@media(max-width:380px){.pan-controls .small-btn{font-size:9px;padding:8px 2px}}
 .world-prizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0 4px}.world-prizes>div{min-width:0;padding:9px 6px;border-radius:9px;background:#f1f8f6;text-align:center}.world-prizes small{display:block;font-size:9px;color:#61756f;font-weight:700}.world-prizes strong{display:block;font-size:14px;color:#087f73;margin-top:5px;overflow-wrap:anywhere}.world-prizes p{grid-column:1/-1;color:#718096;font-size:9px;line-height:1.4}body.night-mode .world-prizes>div{background:#24353c}body.night-mode .world-prizes small,body.night-mode .world-prizes p{color:#b8cbc5}body.night-mode .world-prizes strong{color:#61d9c0}
 </style>
 </head>
@@ -95,7 +96,8 @@ ranges.forEach(capacity=>{
   card.innerHTML='<div class="world-title"><div><h2>$'+price+' · '+fmt(capacity)+' numbers</h2><p>Independent prize world · 1–'+fmt(capacity)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">WORLD '+worldIndex+'</span></div>'+
    '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth showing all numbers from 1 to '+capacity+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="All entry numbers from 1 to '+capacity+'"></canvas><div class="earth-glow"></div></div><div class="world-label">ALL NUMBERS 1–'+fmt(capacity)+'</div></div>'+
    '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(capacity)+' entries are filled.</p></div>'+
-   '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
+   '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
+   '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button" aria-label="Move left">← Left</button><button class="small-btn pan-up" type="button" aria-label="Move up">↑ Up</button><button class="small-btn pan-down" type="button" aria-label="Move down">↓ Down</button><button class="small-btn pan-right" type="button" aria-label="Move right">Right →</button></div>'+
    '<div class="number-row"><label>Choose your number (1–'+fmt(capacity)+')</label><input class="world-number" type="number" min="1" max="'+capacity+'" step="1" inputmode="numeric" placeholder="1 – '+fmt(capacity)+'"><button class="world-select" type="button">Select</button></div>'+
    '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
   const gross=price*capacity;
@@ -110,7 +112,7 @@ document.querySelectorAll(".world-card").forEach(card=>{
  const sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit");
  const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
  const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
- let spinning=true,zoom=1,selected=null,raf=null;
+ let spinning=true,zoom=1,panX=0,panY=0,selected=null,raf=null;
  const dpr=Math.min(window.devicePixelRatio||1,2),size=640;
  canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
  function drawAllNumbers(){
@@ -169,9 +171,14 @@ document.querySelectorAll(".world-card").forEach(card=>{
   numbers.style.animationPlayState=spinning?"running":"paused";
   toggle.textContent=spinning?"Pause spin":"Resume spin";
  });
- function applyZoom(){orbit.style.transform="scale("+zoom+")"}
- zoomIn.addEventListener("click",()=>{zoom=Math.min(4,+(zoom+.2).toFixed(2));applyZoom()});
- zoomOut.addEventListener("click",()=>{zoom=Math.max(.7,+(zoom-.2).toFixed(2));applyZoom()});
+ function applyView(){orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"}
+ zoomIn.addEventListener("click",()=>{zoom=Math.min(8,+(zoom+.25).toFixed(2));applyView()});
+ zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-.25).toFixed(2));applyView()});
+ card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
+ card.querySelector(".pan-left").addEventListener("click",()=>{panX-=24;applyView()});
+ card.querySelector(".pan-right").addEventListener("click",()=>{panX+=24;applyView()});
+ card.querySelector(".pan-up").addEventListener("click",()=>{panY-=24;applyView()});
+ card.querySelector(".pan-down").addEventListener("click",()=>{panY+=24;applyView()});
  card.querySelector(".world-select").addEventListener("click",()=>{
   const n=Number(input.value);
   if(!Number.isInteger(n)||n<1||n>max){input.setCustomValidity("Enter a whole number from 1 to "+fmt(max)+".");input.reportValidity();return}
@@ -186,9 +193,9 @@ document.querySelectorAll(".world-card").forEach(card=>{
   const start=performance.now(),duration=2600;
   function animate(now){
    const p=Math.min(1,(now-start)/duration);
-   orbit.style.transform="scale("+zoom+") rotate("+((1-p)*720+((now-start)*.12))+"deg)";
+   orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+((1-p)*720+((now-start)*.12))+"deg)";
    if(p<1){raf=requestAnimationFrame(animate);return}
-   orbit.style.transform="scale("+zoom+")";
+   applyView();
    const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
    const a=[...winners];
    const gross=Number(card.dataset.price)*max;

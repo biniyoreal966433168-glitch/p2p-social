@@ -967,7 +967,7 @@ $("sweep").onclick=async()=>{const address=$("sweepUser").value.trim(),currency=
     .backgroundColor("rgba(0,0,0,0)")
     .globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
     .showAtmosphere(true).atmosphereColor("#42c9ff").atmosphereAltitude(.16);
-   const controls=globe.controls();controls.autoRotate=true;controls.autoRotateSpeed=.42;controls.enableRotate=true;controls.enableZoom=true;controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;
+   const controls=globe.controls();controls.autoRotate=false;controls.autoRotateSpeed=.42;controls.enableRotate=true;controls.enableZoom=true;controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;
    globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));globe.renderer().setClearColor(0x000000,0);
    globe.pointOfView({lat:15,lng:12,altitude:2.65});
    const syncTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
@@ -1137,4 +1137,87 @@ body{touch-action:pan-y!important}
 }
 </style>
 
+
+<style>
+/* Full-screen Earth dashboard; globe rotation is controlled by the user's drag gesture. */
+html,body{width:100%;min-height:100%;margin:0;overflow-x:hidden!important}
+body{min-height:100dvh!important;overflow-y:auto!important}
+#adminEarthGlobe{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:0!important;pointer-events:auto!important}
+.audit-world-stage{position:relative!important;width:100%!important;height:100dvh!important;min-height:100dvh!important;max-height:none!important;overflow:hidden!important;isolation:isolate}
+.audit-world-stage:after{pointer-events:none!important}
+.audit-world-stage>*{position:relative;z-index:2}
+.audit-world-stage .audit-world-actions,.audit-world-stage .audit-module-rail,
+.audit-world-stage .audit-balance-grid,.audit-world-stage .audit-ops,
+.audit-world-stage .audit-show-all{z-index:3!important}
+.audit-show-all{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+
+/* Module chooser: fixed overlay with its own scroll area and a permanently reachable Close button. */
+#controlModulesModal.module-modal{
+ position:fixed!important;inset:0!important;z-index:10000!important;
+ display:none!important;align-items:flex-start!important;justify-content:center!important;
+ padding: max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))!important;
+ overflow:hidden!important;background:rgba(1,10,22,.78)!important;
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ touch-action:pan-y!important;
+}
+#controlModulesModal.module-modal.open{display:flex!important}
+#controlModulesModal .module-modal-card{
+ position:relative!important;width:min(900px,100%)!important;
+ height:auto!important;max-height:calc(100dvh - max(20px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)))!important;
+ min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+ -webkit-overflow-scrolling:touch!important;overscroll-behavior:contain!important;
+ touch-action:pan-y!important;display:flex!important;flex-direction:column!important;
+ padding:14px!important;margin:0 auto!important;
+}
+#controlModulesModal .module-modal-head{
+ position:sticky!important;top:-14px!important;z-index:20!important;
+ flex:0 0 auto!important;display:flex!important;align-items:center!important;
+ justify-content:space-between!important;gap:12px!important;
+ margin:-14px -14px 12px!important;padding:14px!important;
+ background:rgba(245,252,251,.97)!important;
+ border-bottom:1px solid rgba(8,127,115,.16)!important;
+}
+body.night-mode #controlModulesModal .module-modal-head{background:rgba(8,25,38,.98)!important}
+#controlModulesModal .module-modal-close{
+ position:sticky!important;top:8px!important;z-index:30!important;
+ display:grid!important;place-items:center!important;
+ flex:0 0 46px!important;width:46px!important;height:46px!important;
+ min-width:46px!important;min-height:46px!important;
+ border-radius:12px!important;font-size:25px!important;
+ pointer-events:auto!important;cursor:pointer!important;
+}
+#controlModulesModal .module-modal-grid{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ gap:10px!important;flex:0 0 auto!important;padding-bottom:6px!important;
+}
+#controlModulesModal .module-modal-grid button{
+ min-width:0!important;min-height:58px!important;white-space:normal!important;
+ overflow-wrap:anywhere!important;touch-action:manipulation!important;
+}
+@media(max-width:760px){
+ #controlModulesModal.module-modal{padding: max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))!important}
+ #controlModulesModal .module-modal-card{
+  max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)))!important;
+  border-radius:16px!important;padding:12px!important;
+ }
+ #controlModulesModal .module-modal-head{top:-12px!important;margin:-12px -12px 10px!important;padding:12px!important}
+ #controlModulesModal .module-modal-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ #controlModulesModal .module-modal-grid button{min-height:54px!important;padding:10px!important;font-size:12px!important}
+}
+@media(max-width:360px){
+ #controlModulesModal .module-modal-grid{grid-template-columns:1fr!important}
+}
+</style>
+<script>
+/* Make the module chooser reliably closable by button, backdrop, or Escape. */
+(function(){
+ const modal=document.getElementById("controlModulesModal");
+ if(!modal)return;
+ const close=()=>modal.classList.remove("open");
+ const closeButton=document.getElementById("closeControlModules");
+ if(closeButton)closeButton.addEventListener("click",function(event){event.preventDefault();event.stopPropagation();close();});
+ modal.addEventListener("click",function(event){if(event.target===modal)close();});
+ document.addEventListener("keydown",function(event){if(event.key==="Escape"&&modal.classList.contains("open"))close();});
+})();
+</script>
 </body></html>

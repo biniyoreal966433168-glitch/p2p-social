@@ -63,6 +63,9 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 .world-prizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0 4px}.world-prizes>div{min-width:0;padding:9px 6px;border-radius:9px;background:#f1f8f6;text-align:center}.world-prizes small{display:block;font-size:9px;color:#61756f;font-weight:700}.world-prizes strong{display:block;font-size:14px;color:#087f73;margin-top:5px;overflow-wrap:anywhere}.world-prizes p{grid-column:1/-1;color:#718096;font-size:9px;line-height:1.4}body.night-mode .world-prizes>div{background:#24353c}body.night-mode .world-prizes small,body.night-mode .world-prizes p{color:#b8cbc5}body.night-mode .world-prizes strong{color:#61d9c0}
 
 .tenk-section{grid-column:1/-1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 4px 15px #0000000d}.tenk-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.tenk-heading h2{font-size:16px;color:var(--ink)}.tenk-heading p{font-size:11px;color:var(--muted);margin-top:5px}.tenk-earths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tenk-earths .world-card{padding:10px;box-shadow:none;border-color:#dcebe7}.tenk-earths .world-stage{height:225px}.tenk-earths .earth-orbit{width:180px;height:180px}.tenk-earths .world-controls{flex-wrap:wrap}.tenk-earths .world-controls .small-btn{flex:1 1 auto}@media(max-width:680px){.tenk-section{padding:10px}.tenk-earths{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tenk-earths .world-card{padding:7px}.tenk-earths .world-stage{height:170px}.tenk-earths .earth-orbit{width:132px;height:132px}.tenk-earths .world-title{align-items:flex-start}.tenk-earths .world-title h2{font-size:12px}.tenk-earths .world-title p{font-size:9px}.tenk-earths .world-price{font-size:14px}.tenk-earths .world-tag{font-size:8px;padding:4px}.tenk-earths .world-controls .small-btn{font-size:9px;padding:6px 3px}.tenk-earths .number-row{grid-template-columns:1fr}.tenk-earths .world-select{width:100%}.tenk-earths .world-prizes{gap:3px}.tenk-earths .world-prizes>div{padding:6px 3px}.tenk-earths .world-prizes strong{font-size:11px}}body.night-mode .tenk-section{background:#1b2930;border-color:#31434a}body.night-mode .tenk-heading h2{color:#e5eeec}
+
+/* Keep each 10k pool in one section with two side-by-side Earths. */
+.tenk-section{grid-column:1/-1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 4px 15px #0000000d}.tenk-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.tenk-heading h2{font-size:16px;color:var(--ink)}.tenk-heading p{font-size:11px;color:var(--muted);margin-top:5px}.tenk-earths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tenk-earths .world-card{padding:10px;box-shadow:none;border-color:#dcebe7}.tenk-earths .world-stage{height:225px}.tenk-earths .earth-orbit{width:180px;height:180px}.tenk-earths .world-controls{flex-wrap:wrap}.tenk-earths .world-controls .small-btn{flex:1 1 auto}@media(max-width:680px){.tenk-section{padding:9px}.tenk-earths{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tenk-earths .world-card{padding:6px}.tenk-earths .world-stage{height:165px}.tenk-earths .earth-orbit{width:125px;height:125px}.tenk-earths .world-title h2{font-size:11px}.tenk-earths .world-title p{font-size:9px}.tenk-earths .world-price{font-size:13px}.tenk-earths .world-tag{font-size:7px;padding:4px}.tenk-earths .world-controls .small-btn{font-size:8px;padding:6px 2px}.tenk-earths .number-row{grid-template-columns:1fr}.tenk-earths .world-select{width:100%}.tenk-earths .world-prizes{gap:3px}.tenk-earths .world-prizes>div{padding:5px 2px}.tenk-earths .world-prizes strong{font-size:10px}}body.night-mode .tenk-section{background:#1b2930;border-color:#31434a}body.night-mode .tenk-heading h2{color:#e5eeec}
 </style>
 </head>
 <body>
@@ -121,7 +124,7 @@ ranges.forEach(range=>{
   card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
   card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
   card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
-  grid.appendChild(card);
+  if(tenKSection)tenKSection.querySelector(".tenk-earths").appendChild(card);else grid.appendChild(card);
  });
 });
 document.querySelectorAll(".world-card").forEach(card=>{
@@ -130,6 +133,8 @@ document.querySelectorAll(".world-card").forEach(card=>{
  const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
  const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
  let spinning=true,zoom=1,panX=0,panY=0,selected=null,raf=null;
+ const pair=card.closest(".tenk-section");
+ const pairState=pair?(pair._viewState||(pair._viewState={zoom:1,panX:0,panY:0})):null;
  const dpr=1,size=1280;
  canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
  function drawAllNumbers(){
@@ -188,14 +193,19 @@ document.querySelectorAll(".world-card").forEach(card=>{
   numbers.style.animationPlayState=spinning?"running":"paused";
   toggle.textContent=spinning?"Pause spin":"Resume spin";
  });
- function applyView(){orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"}
- zoomIn.addEventListener("click",()=>{zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
- zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
+ function applyView(){
+  if(pairState){
+   pairState.zoom=zoom;pairState.panX=panX;pairState.panY=panY;
+   pair.querySelectorAll(".earth-orbit").forEach(el=>{el.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"});
+  }else orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")";
+ }
+ zoomIn.addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
+ zoomOut.addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
  card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
- card.querySelector(".pan-left").addEventListener("click",()=>{panX-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-right").addEventListener("click",()=>{panX+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-up").addEventListener("click",()=>{panY-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-down").addEventListener("click",()=>{panY+=Math.max(18,zoom*1.5);applyView()});
+ card.querySelector(".pan-left").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panX-=Math.max(18,zoom*1.5);applyView()});
+ card.querySelector(".pan-right").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panX+=Math.max(18,zoom*1.5);applyView()});
+ card.querySelector(".pan-up").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panY-=Math.max(18,zoom*1.5);applyView()});
+ card.querySelector(".pan-down").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panY+=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".world-select").addEventListener("click",()=>{
   const n=Number(input.value);
   if(!Number.isInteger(n)||n<startNumber||n>endNumber){input.setCustomValidity("Enter a whole number from "+fmt(startNumber)+" to "+fmt(endNumber)+".");input.reportValidity();return}

@@ -71,7 +71,7 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 <body>
 <header><div class="head"><a class="back" href="./profile.html" aria-label="Back to profile">‹</a><img class="logo" src="./p2p-logo.svg" alt="P2P Social"><div><div class="brand">P2P <span>Social</span> Win</div><div class="sub">Prize pools · Interactive globe · Transparent draws</div></div></div></header>
 <main>
-<section class="hero"><h1>Global Prize Arena</h1><p>Choose an entry price and one of 25 independent spinning Earth worlds. Each world has its own numbered range and entry selection.</p></section>
+<section class="hero"><h1>Global Prize Arena</h1><p>Choose an entry price and explore its numbered pool. The 10,000-number pool uses two Earth views with one shared test-spin result.</p></section>
 <section class="world-grid" id="worldGrid" aria-label="25 independent spinning 3D Earth prize worlds"></section>
 <div class="notice" style="margin-top:14px">Each world is a separate pool. Select a number within that pool's range. A selected number is only a local preview until verified payment, entry validation and draw services are connected.</div>
 <aside class="panel" style="margin-top:14px"><h2>Top 3 prize distribution</h2><div class="metric"><small>#1 place</small><strong>80% of prize pool</strong></div><div class="metric"><small>#2 place</small><strong>15% of prize pool</strong></div><div class="metric"><small>#3 place</small><strong>5% of prize pool</strong></div><p style="font-size:11px;color:var(--muted);line-height:1.5">The percentages describe prize allocation, not each number’s chance of winning.</p></aside>
@@ -85,652 +85,113 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 <script>
 (function(){
 "use strict";
-const prices=[5,10,30,50,100],ranges=[{start:1,end:100,pool:100},{start:1,end:500,pool:500},{start:1,end:2000,pool:2000},{start:1,end:5000,pool:5000},{start:1,end:5000,pool:10000},{start:5001,end:10000,pool:10000}];
-const grid=document.getElementById("worldGrid");
-const tenKSections=new Map();
-function fmt(n){return n.toLocaleString("en-US")}
+const prices=[5,10,30,50,100];
+const ranges=[{start:1,end:100,pool:100},{start:1,end:500,pool:500},{start:1,end:2000,pool:2000},{start:1,end:5000,pool:5000},{start:1,end:5000,pool:10000},{start:5001,end:10000,pool:10000}];
+const grid=document.getElementById("worldGrid"),tenKSections=new Map();
+const fmt=n=>Number(n).toLocaleString("en-US");
 function randomInt(max){
- const a=new Uint32Array(1);
- if(window.crypto&&crypto.getRandomValues){crypto.getRandomValues(a);return (a[0]%max)+1}
+ const limit=Math.floor(4294967296/max)*max;
+ if(window.crypto&&crypto.getRandomValues){const a=new Uint32Array(1);do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%max+1}
  return Math.floor(Math.random()*max)+1;
 }
 let worldIndex=0;
-ranges.forEach(range=>{
- const capacity=range.end-range.start+1,startNumber=range.start,endNumber=range.end,poolCapacity=range.pool;
- prices.forEach(price=>{
-  worldIndex++;
-  const card=document.createElement("article");
-  card.className="world-card";
-  let tenKSection=null;
-  if(poolCapacity===10000){
-   tenKSection=tenKSections.get(price);
-   if(!tenKSection){
-    tenKSection=document.createElement("section");
-    tenKSection.className="tenk-section";
-    tenKSection.innerHTML="<div class=\"tenk-heading\"><div><h2>$"+price+" · 10,000-number section</h2><p>One complete pool · Numbers 1–10,000 · Two synchronized Earth views</p></div><span class=\"world-tag\">10K POOL</span></div><div class=\"tenk-earths\"></div>";
-    tenKSections.set(price,tenKSection);
-    grid.appendChild(tenKSection);
-   }
+ranges.forEach(range=>prices.forEach(price=>{
+ worldIndex++;
+ const tenK=range.pool===10000,capacity=range.end-range.start+1;
+ let section=null;
+ if(tenK){
+  section=tenKSections.get(price);
+  if(!section){
+   section=document.createElement("section");section.className="tenk-section";
+   section.innerHTML='<div class="tenk-heading"><div><h2>$'+price+' · 10,000-number pool</h2><p>One pool · Earth 1: 1–5,000 · Earth 2: 5,001–10,000</p></div><span class="world-tag">10K POOL</span></div><div class="tenk-earths"></div>';
+   tenKSections.set(price,section);grid.appendChild(section);
   }
-  card.dataset.capacity=String(capacity);card.dataset.start=String(startNumber);card.dataset.end=String(endNumber);card.dataset.pool=String(poolCapacity);card.dataset.price=String(price);
-  card.innerHTML='<div class="world-title"><div><h2>$'+price+' · '+(poolCapacity===10000?'Earth '+(startNumber===1?'1':'2'):fmt(poolCapacity)+'-number pool')+'</h2><p>Earth range · '+fmt(startNumber)+'–'+fmt(endNumber)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">'+(poolCapacity===10000?'EARTH '+(startNumber===1?'1':'2'):'WORLD '+worldIndex)+'</span></div>'+
-   '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth numbers '+startNumber+' to '+endNumber+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="Numbers '+startNumber+' to '+endNumber+'"></canvas><div class="earth-glow"></div></div><div class="world-label">NUMBERS '+fmt(startNumber)+'–'+fmt(endNumber)+'</div></div>'+
-   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(poolCapacity)+' entries are filled.</p></div>'+
-   '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
-   '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button" aria-label="Move left">← Left</button><button class="small-btn pan-up" type="button" aria-label="Move up">↑ Up</button><button class="small-btn pan-down" type="button" aria-label="Move down">↓ Down</button><button class="small-btn pan-right" type="button" aria-label="Move right">Right →</button></div>'+
-   '<div class="number-row"><label>Choose your number ('+fmt(startNumber)+'–'+fmt(endNumber)+')</label><input class="world-number" type="number" min="'+startNumber+'" max="'+endNumber+'" step="1" inputmode="numeric" placeholder="'+fmt(startNumber)+' – '+fmt(endNumber)+'"><button class="world-select" type="button">Select</button></div>'+
-   '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
-  const gross=price*poolCapacity;
-  card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
-  card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
-  card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
-  if(tenKSection)tenKSection.querySelector(".tenk-earths").appendChild(card);else grid.appendChild(card);
- });
-});
+ }
+ const card=document.createElement("article");card.className="world-card";
+ Object.assign(card.dataset,{capacity,start:range.start,end:range.end,pool:range.pool,price});
+ const earthTitle=tenK?"Earth "+(range.start===1?"1":"2"):fmt(range.pool)+"-number pool";
+ card.innerHTML=
+ '<div class="world-title"><div><h2>$'+price+' · '+earthTitle+'</h2><p>Earth range · '+fmt(range.start)+'–'+fmt(range.end)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">'+(tenK?"EARTH "+(range.start===1?"1":"2"):"WORLD "+worldIndex)+'</span></div>'+
+ '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Earth showing numbers '+range.start+' to '+range.end+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="Numbers '+range.start+' to '+range.end+'"></canvas><div class="earth-glow"></div></div><div class="world-label">NUMBERS '+fmt(range.start)+'–'+fmt(range.end)+'</div></div>'+
+ '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(range.pool)+' entries are filled.</p></div>'+
+ '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
+ '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button">← Left</button><button class="small-btn pan-up" type="button">↑ Up</button><button class="small-btn pan-down" type="button">↓ Down</button><button class="small-btn pan-right" type="button">Right →</button></div>'+
+ '<div class="number-row"><label>Choose your number ('+(tenK?"1–10,000":fmt(range.start)+"–"+fmt(range.end))+')</label><input class="world-number" type="number" min="'+(tenK?1:range.start)+'" max="'+(tenK?10000:range.end)+'" step="1" inputmode="numeric" placeholder="'+(tenK?"1 – 10,000":fmt(range.start)+" – "+fmt(range.end))+'"><button class="world-select" type="button">Select</button></div>'+
+ '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
+ const gross=price*range.pool;
+ card.querySelector(".payout-one").textContent="$"+fmt(gross*.8);
+ card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
+ card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
+ if(section)section.querySelector(".tenk-earths").appendChild(card);else grid.appendChild(card);
+}));
 document.querySelectorAll(".world-card").forEach(card=>{
- const max=Number(card.dataset.capacity),startNumber=Number(card.dataset.start),endNumber=Number(card.dataset.end),poolCapacity=Number(card.dataset.pool),input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number");
- const sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit");
- const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
- const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
- let spinning=true,zoom=1,panX=0,panY=0,selected=null,raf=null;
- const pair=card.closest(".tenk-section");
- const pairState=pair?(pair._viewState||(pair._viewState={zoom:1,panX:0,panY:0})):null;
- const dpr=1,size=1280;
- canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
- function drawAllNumbers(){
-  const w=size,h=size,cx=w/2,cy=h/2,r=602;
-  ctx.clearRect(0,0,w,h);
-  const digits=String(max).length;
-  const rowGapFactor=1.18;
-  function makeGrid(font){
-   const cellW=digits*font*.62+2.8;
-   const cellH=font*rowGapFactor+2.2;
-   const rows=[];
-   let slots=0;
-   for(let y=-r+cellH/2;y<=r-cellH/2;y+=cellH){
-    const halfWidth=Math.sqrt(Math.max(0,r*r-y*y));
-    const count=Math.max(0,Math.floor((halfWidth*2)/cellW));
-    if(count){
-     rows.push({y,count,cellW});
-     slots+=count;
-    }
-   }
-   return {rows,slots,cellW,cellH};
+ const start=+card.dataset.start,end=+card.dataset.end,max=+card.dataset.capacity,pool=+card.dataset.pool,tenK=pool===10000,pair=card.closest(".tenk-section");
+ const input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number"),sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit"),toggle=card.querySelector(".spin-toggle"),test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),ctx=numbers.getContext("2d");
+ let zoom=1,panX=0,panY=0,selected=null,spinning=true,raf=null;
+ const size=1280;numbers.width=size;numbers.height=size;
+ function drawNumbers(){
+  const cx=size/2,cy=size/2,r=602,digits=String(max).length;
+  ctx.clearRect(0,0,size,size);
+  function makeLayout(font){
+   const cellW=digits*font*.62+2.8,cellH=font*1.18+2.2,rows=[];let slots=0;
+   for(let y=-r+cellH/2;y<=r-cellH/2;y+=cellH){const count=Math.max(0,Math.floor(Math.sqrt(Math.max(0,r*r-y*y))*2/cellW));if(count){rows.push({y,count});slots+=count}}
+   return{rows,slots,cellW};
   }
-  let low=1.6,high=28,gridLayout=makeGrid(low);
-  for(let i=0;i<22;i++){
-   const mid=(low+high)/2,trial=makeGrid(mid);
-   if(trial.slots>=max){low=mid;gridLayout=trial}else high=mid;
-  }
-  const font=Math.min(28,low);
-  gridLayout=makeGrid(font);
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.font="700 "+font+"px monospace";
-  ctx.shadowBlur=0;
-  let n=1;
-  for(const row of gridLayout.rows){
-   if(n>max)break;
-   const used=Math.min(row.count,max-n+1);
-   const totalWidth=(used-1)*row.cellW;
-   const firstX=cx-totalWidth/2;
-   for(let col=0;col<used;col++,n++){
-    const x=firstX+col*row.cellW,y=cy+row.y;
-    if(n===selected){
-     ctx.fillStyle="#00ff79";ctx.shadowColor="#00ff79";ctx.shadowBlur=Math.max(2,font);
-    }else{
-     ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=1;
-    }
-    ctx.fillText(String(startNumber+n-1),x,y);
-   }
-  }
+  let low=1.6,high=28,layout=makeLayout(low);
+  for(let i=0;i<22;i++){const mid=(low+high)/2,trial=makeLayout(mid);if(trial.slots>=max){low=mid;layout=trial}else high=mid}
+  const font=Math.min(28,low);layout=makeLayout(font);ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 "+font+"px monospace";
+  let index=0;
+  for(const row of layout.rows){if(index>=max)break;const count=Math.min(row.count,max-index),firstX=cx-(count-1)*layout.cellW/2;for(let col=0;col<count;col++,index++){const value=start+index;ctx.fillStyle=value===selected?"#00ff79":"#f5fff9";ctx.shadowColor=value===selected?"#00ff79":"#001d19";ctx.shadowBlur=value===selected?Math.max(2,font):1;ctx.fillText(String(value),firstX+col*layout.cellW,cy+row.y)}}
   ctx.shadowBlur=0;
  }
- drawAllNumbers();
- toggle.addEventListener("click",()=>{
-  spinning=!spinning;
-  sphere.style.animationPlayState=spinning?"running":"paused";
-  numbers.style.animationPlayState=spinning?"running":"paused";
-  toggle.textContent=spinning?"Pause spin":"Resume spin";
- });
- function applyView(){
-  if(pairState){
-   pairState.zoom=zoom;pairState.panX=panX;pairState.panY=panY;
-   pair.querySelectorAll(".earth-orbit").forEach(el=>{el.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"});
-  }else orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")";
- }
- zoomIn.addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
- zoomOut.addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
- card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
- card.querySelector(".pan-left").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panX-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-right").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panX+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-up").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panY-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-down").addEventListener("click",()=>{if(pairState){zoom=pairState.zoom;panX=pairState.panX;panY=pairState.panY}panY+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".world-select").addEventListener("click",()=>{
-  const n=Number(input.value);
-  if(!Number.isInteger(n)||n<startNumber||n>endNumber){input.setCustomValidity("Enter a whole number from "+fmt(startNumber)+" to "+fmt(endNumber)+".");input.reportValidity();return}
-  input.setCustomValidity("");selected=n;picked.textContent=fmt(n);drawAllNumbers();
- });
- input.addEventListener("input",()=>input.setCustomValidity(""));
- test.addEventListener("click",()=>{
-  if(raf)cancelAnimationFrame(raf);
-  const wasSpinning=spinning;spinning=false;
-  sphere.style.animationPlayState="paused";numbers.style.animationPlayState="paused";
-  test.disabled=true;test.textContent="Testing…";result.style.display="block";result.textContent="Test spin running — preview only.";
-  const start=performance.now(),duration=2600;
-  function animate(now){
-   const p=Math.min(1,(now-start)/duration);
-   orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+((1-p)*720+((now-start)*.12))+"deg)";
-   if(p<1){raf=requestAnimationFrame(animate);return}
-   applyView();
-   const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
-   const a=[...winners].map(n=>n+startNumber-1);
-   const gross=Number(card.dataset.price)*poolCapacity;
-   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(a[0])+' · $'+fmt(gross*.80)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(a[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(a[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Illustrative amounts assuming all '+fmt(max)+' entries are paid.</small>'; 
-   test.disabled=false;test.textContent="Test spin again";
-   spinning=wasSpinning;
-   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
-   raf=null;
-  }
-  raf=requestAnimationFrame(animate);
- });
-});
-if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
-})();
-</script>
-<script src="./js/theme.js" defer></script>
-<script src="./js/shared-navigation.js"></script>
-</body>
-</html>
-+price+' · '+(poolCapacity===10000?'Earth '+(startNumber===1?'1':'2'):fmt(poolCapacity)+'-number pool')+'</h2><p>Earth range · '+fmt(startNumber)+'–'+fmt(endNumber)+'</p><div class="world-price">
-   '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth numbers '+startNumber+' to '+endNumber+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="Numbers '+startNumber+' to '+endNumber+'"></canvas><div class="earth-glow"></div></div><div class="world-label">NUMBERS '+fmt(startNumber)+'–'+fmt(endNumber)+'</div></div>'+
-   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(poolCapacity)+' entries are filled.</p></div>'+
-   '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
-   '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button" aria-label="Move left">← Left</button><button class="small-btn pan-up" type="button" aria-label="Move up">↑ Up</button><button class="small-btn pan-down" type="button" aria-label="Move down">↓ Down</button><button class="small-btn pan-right" type="button" aria-label="Move right">Right →</button></div>'+
-   '<div class="number-row"><label>Choose your number ('+fmt(startNumber)+'–'+fmt(endNumber)+')</label><input class="world-number" type="number" min="'+startNumber+'" max="'+endNumber+'" step="1" inputmode="numeric" placeholder="'+fmt(startNumber)+' – '+fmt(endNumber)+'"><button class="world-select" type="button">Select</button></div>'+
-   '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
-  const gross=price*poolCapacity;
-  card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
-  card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
-  card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
-  grid.appendChild(card);
- });
-});
-document.querySelectorAll(".world-card").forEach(card=>{
- const max=Number(card.dataset.capacity),startNumber=Number(card.dataset.start),endNumber=Number(card.dataset.end),poolCapacity=Number(card.dataset.pool),input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number");
- const sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit");
- const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
- const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
- let spinning=true,zoom=1,panX=0,panY=0,selected=null,raf=null;
- const dpr=1,size=1280;
- canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
- function drawAllNumbers(){
-  const w=size,h=size,cx=w/2,cy=h/2,r=602;
-  ctx.clearRect(0,0,w,h);
-  const digits=String(max).length;
-  const rowGapFactor=1.18;
-  function makeGrid(font){
-   const cellW=digits*font*.62+2.8;
-   const cellH=font*rowGapFactor+2.2;
-   const rows=[];
-   let slots=0;
-   for(let y=-r+cellH/2;y<=r-cellH/2;y+=cellH){
-    const halfWidth=Math.sqrt(Math.max(0,r*r-y*y));
-    const count=Math.max(0,Math.floor((halfWidth*2)/cellW));
-    if(count){
-     rows.push({y,count,cellW});
-     slots+=count;
-    }
-   }
-   return {rows,slots,cellW,cellH};
-  }
-  let low=1.6,high=28,gridLayout=makeGrid(low);
-  for(let i=0;i<22;i++){
-   const mid=(low+high)/2,trial=makeGrid(mid);
-   if(trial.slots>=max){low=mid;gridLayout=trial}else high=mid;
-  }
-  const font=Math.min(28,low);
-  gridLayout=makeGrid(font);
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.font="700 "+font+"px monospace";
-  ctx.shadowBlur=0;
-  let n=1;
-  for(const row of gridLayout.rows){
-   if(n>max)break;
-   const used=Math.min(row.count,max-n+1);
-   const totalWidth=(used-1)*row.cellW;
-   const firstX=cx-totalWidth/2;
-   for(let col=0;col<used;col++,n++){
-    const x=firstX+col*row.cellW,y=cy+row.y;
-    if(n===selected){
-     ctx.fillStyle="#00ff79";ctx.shadowColor="#00ff79";ctx.shadowBlur=Math.max(2,font);
-    }else{
-     ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=1;
-    }
-    ctx.fillText(String(startNumber+n-1),x,y);
-   }
-  }
-  ctx.shadowBlur=0;
- }
- drawAllNumbers();
- toggle.addEventListener("click",()=>{
-  spinning=!spinning;
-  sphere.style.animationPlayState=spinning?"running":"paused";
-  numbers.style.animationPlayState=spinning?"running":"paused";
-  toggle.textContent=spinning?"Pause spin":"Resume spin";
- });
+ card._draw=()=>{if(tenK)selected=card._selectedNumber??null;drawNumbers()};
+ card._draw();
+ toggle.addEventListener("click",()=>{spinning=!spinning;sphere.style.animationPlayState=spinning?"running":"paused";numbers.style.animationPlayState=spinning?"running":"paused";toggle.textContent=spinning?"Pause spin":"Resume spin"});
  function applyView(){orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"}
- zoomIn.addEventListener("click",()=>{zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
- zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
+ card.querySelector(".zoom-in").addEventListener("click",()=>{zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
+ card.querySelector(".zoom-out").addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
  card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
  card.querySelector(".pan-left").addEventListener("click",()=>{panX-=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".pan-right").addEventListener("click",()=>{panX+=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".pan-up").addEventListener("click",()=>{panY-=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".pan-down").addEventListener("click",()=>{panY+=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".world-select").addEventListener("click",()=>{
-  const n=Number(input.value);
-  if(!Number.isInteger(n)||n<startNumber||n>endNumber){input.setCustomValidity("Enter a whole number from "+fmt(startNumber)+" to "+fmt(endNumber)+".");input.reportValidity();return}
-  input.setCustomValidity("");selected=n;picked.textContent=fmt(n);drawAllNumbers();
+  const n=Number(input.value),min=tenK?1:start,limit=tenK?10000:end;
+  if(!Number.isInteger(n)||n<min||n>limit){input.setCustomValidity("Enter a whole number from "+fmt(min)+" to "+fmt(limit)+".");input.reportValidity();return}
+  input.setCustomValidity("");
+  if(tenK){pair._selectedNumber=n;pair.querySelectorAll(".world-card").forEach(other=>{other._selectedNumber=n>=+other.dataset.start&&n<=+other.dataset.end?n:null;other.querySelector(".picked-number").textContent=fmt(n);other._draw()})}
+  else{selected=n;picked.textContent=fmt(n);card._draw()}
  });
  input.addEventListener("input",()=>input.setCustomValidity(""));
  test.addEventListener("click",()=>{
+  if(tenK){
+   if(pair._testBusy)return;
+   pair._testBusy=true;
+   const cards=[...pair.querySelectorAll(".world-card")],wasSpinning=cards.map(c=>c.querySelector(".spin-toggle").textContent==="Pause spin"),started=performance.now(),duration=2600;
+   cards.forEach(c=>{c.querySelector(".test-spin").disabled=true;c.querySelector(".test-spin").textContent="Testing…";c.querySelector(".world-test-result").style.display="block";c.querySelector(".world-test-result").textContent="Shared 10,000-number test spin running…";c.querySelector(".earth-sphere").style.animationPlayState="paused";c.querySelector(".earth-number-canvas").style.animationPlayState="paused"});
+   function animate(now){
+    const progress=Math.min(1,(now-started)/duration);
+    cards.forEach(c=>c.querySelector(".earth-orbit").style.transform="rotate("+((1-progress)*720+(now-started)*.12)+"deg)");
+    if(progress<1){raf=requestAnimationFrame(animate);return}
+    const winners=new Set();while(winners.size<3)winners.add(randomInt(10000));
+    const resultNumbers=[...winners],gross=+card.dataset.price*10000;
+    const shared='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(resultNumbers[0])+' · $'+fmt(gross*.8)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(resultNumbers[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(resultNumbers[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Same three results on both Earths · Preview only · Numbers 1–10,000.</small>';
+    cards.forEach((c,i)=>{c.querySelector(".earth-orbit").style.transform="";c.querySelector(".world-test-result").innerHTML=shared;const button=c.querySelector(".test-spin");button.disabled=false;button.textContent="Test spin again";if(wasSpinning[i]){c.querySelector(".earth-sphere").style.animationPlayState="running";c.querySelector(".earth-number-canvas").style.animationPlayState="running"}});
+    pair._testBusy=false;raf=null;
+   }
+   raf=requestAnimationFrame(animate);return;
+  }
   if(raf)cancelAnimationFrame(raf);
-  const wasSpinning=spinning;spinning=false;
-  sphere.style.animationPlayState="paused";numbers.style.animationPlayState="paused";
-  test.disabled=true;test.textContent="Testing…";result.style.display="block";result.textContent="Test spin running — preview only.";
-  const start=performance.now(),duration=2600;
+  const wasSpinning=spinning;spinning=false;sphere.style.animationPlayState="paused";numbers.style.animationPlayState="paused";test.disabled=true;test.textContent="Testing…";result.style.display="block";result.textContent="Test spin running — preview only.";
+  const started=performance.now(),duration=2600;
   function animate(now){
-   const p=Math.min(1,(now-start)/duration);
-   orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+((1-p)*720+((now-start)*.12))+"deg)";
-   if(p<1){raf=requestAnimationFrame(animate);return}
-   applyView();
-   const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
-   const a=[...winners].map(n=>n+startNumber-1);
-   const gross=Number(card.dataset.price)*poolCapacity;
-   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(a[0])+' · $'+fmt(gross*.80)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(a[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(a[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Illustrative amounts assuming all '+fmt(max)+' entries are paid.</small>'; 
-   test.disabled=false;test.textContent="Test spin again";
-   spinning=wasSpinning;
-   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
-   raf=null;
-  }
-  raf=requestAnimationFrame(animate);
- });
-});
-if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
-})();
-</script>
-<script src="./js/theme.js" defer></script>
-<script src="./js/shared-navigation.js"></script>
-</body>
-</html>
-+price+' · 10,000-number section</h2><p>One complete pool · Numbers 1–10,000 · Two synchronized Earth views</p></div><span class="world-tag">10K POOL</span></div><div class="tenk-earths"></div>';
-    tenKSections.set(price,tenKSection);
-    grid.appendChild(tenKSection);
-   }
-  }
-  card.dataset.capacity=String(capacity);card.dataset.start=String(startNumber);card.dataset.end=String(endNumber);card.dataset.pool=String(poolCapacity);card.dataset.price=String(price);
-  card.innerHTML='<div class="world-title"><div><h2>$'+price+' · '+fmt(poolCapacity)+'-number pool</h2><p>Earth range · '+fmt(startNumber)+'–'+fmt(endNumber)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">WORLD '+worldIndex+'</span></div>'+
-   '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth numbers '+startNumber+' to '+endNumber+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="Numbers '+startNumber+' to '+endNumber+'"></canvas><div class="earth-glow"></div></div><div class="world-label">NUMBERS '+fmt(startNumber)+'–'+fmt(endNumber)+'</div></div>'+
-   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(poolCapacity)+' entries are filled.</p></div>'+
-   '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
-   '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button" aria-label="Move left">← Left</button><button class="small-btn pan-up" type="button" aria-label="Move up">↑ Up</button><button class="small-btn pan-down" type="button" aria-label="Move down">↓ Down</button><button class="small-btn pan-right" type="button" aria-label="Move right">Right →</button></div>'+
-   '<div class="number-row"><label>Choose your number ('+fmt(startNumber)+'–'+fmt(endNumber)+')</label><input class="world-number" type="number" min="'+startNumber+'" max="'+endNumber+'" step="1" inputmode="numeric" placeholder="'+fmt(startNumber)+' – '+fmt(endNumber)+'"><button class="world-select" type="button">Select</button></div>'+
-   '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
-  const gross=price*poolCapacity;
-  card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
-  card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
-  card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
-  grid.appendChild(card);
- });
-});
-document.querySelectorAll(".world-card").forEach(card=>{
- const max=Number(card.dataset.capacity),startNumber=Number(card.dataset.start),endNumber=Number(card.dataset.end),poolCapacity=Number(card.dataset.pool),input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number");
- const sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit");
- const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
- const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
- let spinning=true,zoom=1,panX=0,panY=0,selected=null,raf=null;
- const dpr=1,size=1280;
- canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
- function drawAllNumbers(){
-  const w=size,h=size,cx=w/2,cy=h/2,r=602;
-  ctx.clearRect(0,0,w,h);
-  const digits=String(max).length;
-  const rowGapFactor=1.18;
-  function makeGrid(font){
-   const cellW=digits*font*.62+2.8;
-   const cellH=font*rowGapFactor+2.2;
-   const rows=[];
-   let slots=0;
-   for(let y=-r+cellH/2;y<=r-cellH/2;y+=cellH){
-    const halfWidth=Math.sqrt(Math.max(0,r*r-y*y));
-    const count=Math.max(0,Math.floor((halfWidth*2)/cellW));
-    if(count){
-     rows.push({y,count,cellW});
-     slots+=count;
-    }
-   }
-   return {rows,slots,cellW,cellH};
-  }
-  let low=1.6,high=28,gridLayout=makeGrid(low);
-  for(let i=0;i<22;i++){
-   const mid=(low+high)/2,trial=makeGrid(mid);
-   if(trial.slots>=max){low=mid;gridLayout=trial}else high=mid;
-  }
-  const font=Math.min(28,low);
-  gridLayout=makeGrid(font);
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.font="700 "+font+"px monospace";
-  ctx.shadowBlur=0;
-  let n=1;
-  for(const row of gridLayout.rows){
-   if(n>max)break;
-   const used=Math.min(row.count,max-n+1);
-   const totalWidth=(used-1)*row.cellW;
-   const firstX=cx-totalWidth/2;
-   for(let col=0;col<used;col++,n++){
-    const x=firstX+col*row.cellW,y=cy+row.y;
-    if(n===selected){
-     ctx.fillStyle="#00ff79";ctx.shadowColor="#00ff79";ctx.shadowBlur=Math.max(2,font);
-    }else{
-     ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=1;
-    }
-    ctx.fillText(String(startNumber+n-1),x,y);
-   }
-  }
-  ctx.shadowBlur=0;
- }
- drawAllNumbers();
- toggle.addEventListener("click",()=>{
-  spinning=!spinning;
-  sphere.style.animationPlayState=spinning?"running":"paused";
-  numbers.style.animationPlayState=spinning?"running":"paused";
-  toggle.textContent=spinning?"Pause spin":"Resume spin";
- });
- function applyView(){orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"}
- zoomIn.addEventListener("click",()=>{zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
- zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
- card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
- card.querySelector(".pan-left").addEventListener("click",()=>{panX-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-right").addEventListener("click",()=>{panX+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-up").addEventListener("click",()=>{panY-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-down").addEventListener("click",()=>{panY+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".world-select").addEventListener("click",()=>{
-  const n=Number(input.value);
-  if(!Number.isInteger(n)||n<startNumber||n>endNumber){input.setCustomValidity("Enter a whole number from "+fmt(startNumber)+" to "+fmt(endNumber)+".");input.reportValidity();return}
-  input.setCustomValidity("");selected=n;picked.textContent=fmt(n);drawAllNumbers();
- });
- input.addEventListener("input",()=>input.setCustomValidity(""));
- test.addEventListener("click",()=>{
-  if(raf)cancelAnimationFrame(raf);
-  const wasSpinning=spinning;spinning=false;
-  sphere.style.animationPlayState="paused";numbers.style.animationPlayState="paused";
-  test.disabled=true;test.textContent="Testing…";result.style.display="block";result.textContent="Test spin running — preview only.";
-  const start=performance.now(),duration=2600;
-  function animate(now){
-   const p=Math.min(1,(now-start)/duration);
-   orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+((1-p)*720+((now-start)*.12))+"deg)";
-   if(p<1){raf=requestAnimationFrame(animate);return}
-   applyView();
-   const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
-   const a=[...winners].map(n=>n+startNumber-1);
-   const gross=Number(card.dataset.price)*poolCapacity;
-   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(a[0])+' · $'+fmt(gross*.80)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(a[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(a[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Illustrative amounts assuming all '+fmt(max)+' entries are paid.</small>'; 
-   test.disabled=false;test.textContent="Test spin again";
-   spinning=wasSpinning;
-   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
-   raf=null;
-  }
-  raf=requestAnimationFrame(animate);
- });
-});
-if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
-})();
-</script>
-<script src="./js/theme.js" defer></script>
-<script src="./js/shared-navigation.js"></script>
-</body>
-</html>
-+price+' entry price</div></div><span class="world-tag">'+(poolCapacity===10000?'EARTH '+(startNumber===1?'1':'2'):'WORLD '+worldIndex)+'</span></div>'+
-   '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth numbers '+startNumber+' to '+endNumber+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="Numbers '+startNumber+' to '+endNumber+'"></canvas><div class="earth-glow"></div></div><div class="world-label">NUMBERS '+fmt(startNumber)+'–'+fmt(endNumber)+'</div></div>'+
-   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(poolCapacity)+' entries are filled.</p></div>'+
-   '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
-   '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button" aria-label="Move left">← Left</button><button class="small-btn pan-up" type="button" aria-label="Move up">↑ Up</button><button class="small-btn pan-down" type="button" aria-label="Move down">↓ Down</button><button class="small-btn pan-right" type="button" aria-label="Move right">Right →</button></div>'+
-   '<div class="number-row"><label>Choose your number ('+fmt(startNumber)+'–'+fmt(endNumber)+')</label><input class="world-number" type="number" min="'+startNumber+'" max="'+endNumber+'" step="1" inputmode="numeric" placeholder="'+fmt(startNumber)+' – '+fmt(endNumber)+'"><button class="world-select" type="button">Select</button></div>'+
-   '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
-  const gross=price*poolCapacity;
-  card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
-  card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
-  card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
-  grid.appendChild(card);
- });
-});
-document.querySelectorAll(".world-card").forEach(card=>{
- const max=Number(card.dataset.capacity),startNumber=Number(card.dataset.start),endNumber=Number(card.dataset.end),poolCapacity=Number(card.dataset.pool),input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number");
- const sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit");
- const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
- const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
- let spinning=true,zoom=1,panX=0,panY=0,selected=null,raf=null;
- const dpr=1,size=1280;
- canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
- function drawAllNumbers(){
-  const w=size,h=size,cx=w/2,cy=h/2,r=602;
-  ctx.clearRect(0,0,w,h);
-  const digits=String(max).length;
-  const rowGapFactor=1.18;
-  function makeGrid(font){
-   const cellW=digits*font*.62+2.8;
-   const cellH=font*rowGapFactor+2.2;
-   const rows=[];
-   let slots=0;
-   for(let y=-r+cellH/2;y<=r-cellH/2;y+=cellH){
-    const halfWidth=Math.sqrt(Math.max(0,r*r-y*y));
-    const count=Math.max(0,Math.floor((halfWidth*2)/cellW));
-    if(count){
-     rows.push({y,count,cellW});
-     slots+=count;
-    }
-   }
-   return {rows,slots,cellW,cellH};
-  }
-  let low=1.6,high=28,gridLayout=makeGrid(low);
-  for(let i=0;i<22;i++){
-   const mid=(low+high)/2,trial=makeGrid(mid);
-   if(trial.slots>=max){low=mid;gridLayout=trial}else high=mid;
-  }
-  const font=Math.min(28,low);
-  gridLayout=makeGrid(font);
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.font="700 "+font+"px monospace";
-  ctx.shadowBlur=0;
-  let n=1;
-  for(const row of gridLayout.rows){
-   if(n>max)break;
-   const used=Math.min(row.count,max-n+1);
-   const totalWidth=(used-1)*row.cellW;
-   const firstX=cx-totalWidth/2;
-   for(let col=0;col<used;col++,n++){
-    const x=firstX+col*row.cellW,y=cy+row.y;
-    if(n===selected){
-     ctx.fillStyle="#00ff79";ctx.shadowColor="#00ff79";ctx.shadowBlur=Math.max(2,font);
-    }else{
-     ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=1;
-    }
-    ctx.fillText(String(startNumber+n-1),x,y);
-   }
-  }
-  ctx.shadowBlur=0;
- }
- drawAllNumbers();
- toggle.addEventListener("click",()=>{
-  spinning=!spinning;
-  sphere.style.animationPlayState=spinning?"running":"paused";
-  numbers.style.animationPlayState=spinning?"running":"paused";
-  toggle.textContent=spinning?"Pause spin":"Resume spin";
- });
- function applyView(){orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"}
- zoomIn.addEventListener("click",()=>{zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
- zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
- card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
- card.querySelector(".pan-left").addEventListener("click",()=>{panX-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-right").addEventListener("click",()=>{panX+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-up").addEventListener("click",()=>{panY-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-down").addEventListener("click",()=>{panY+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".world-select").addEventListener("click",()=>{
-  const n=Number(input.value);
-  if(!Number.isInteger(n)||n<startNumber||n>endNumber){input.setCustomValidity("Enter a whole number from "+fmt(startNumber)+" to "+fmt(endNumber)+".");input.reportValidity();return}
-  input.setCustomValidity("");selected=n;picked.textContent=fmt(n);drawAllNumbers();
- });
- input.addEventListener("input",()=>input.setCustomValidity(""));
- test.addEventListener("click",()=>{
-  if(raf)cancelAnimationFrame(raf);
-  const wasSpinning=spinning;spinning=false;
-  sphere.style.animationPlayState="paused";numbers.style.animationPlayState="paused";
-  test.disabled=true;test.textContent="Testing…";result.style.display="block";result.textContent="Test spin running — preview only.";
-  const start=performance.now(),duration=2600;
-  function animate(now){
-   const p=Math.min(1,(now-start)/duration);
-   orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+((1-p)*720+((now-start)*.12))+"deg)";
-   if(p<1){raf=requestAnimationFrame(animate);return}
-   applyView();
-   const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
-   const a=[...winners].map(n=>n+startNumber-1);
-   const gross=Number(card.dataset.price)*poolCapacity;
-   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(a[0])+' · $'+fmt(gross*.80)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(a[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(a[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Illustrative amounts assuming all '+fmt(max)+' entries are paid.</small>'; 
-   test.disabled=false;test.textContent="Test spin again";
-   spinning=wasSpinning;
-   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
-   raf=null;
-  }
-  raf=requestAnimationFrame(animate);
- });
-});
-if(localStorage.getItem("p2p-plan-theme")==="night"||localStorage.getItem("p2p-theme")==="night")document.body.classList.add("night-mode");
-})();
-</script>
-<script src="./js/theme.js" defer></script>
-<script src="./js/shared-navigation.js"></script>
-</body>
-</html>
-+price+' · 10,000-number section</h2><p>One complete pool · Numbers 1–10,000 · Two synchronized Earth views</p></div><span class="world-tag">10K POOL</span></div><div class="tenk-earths"></div>';
-    tenKSections.set(price,tenKSection);
-    grid.appendChild(tenKSection);
-   }
-  }
-  card.dataset.capacity=String(capacity);card.dataset.start=String(startNumber);card.dataset.end=String(endNumber);card.dataset.pool=String(poolCapacity);card.dataset.price=String(price);
-  card.innerHTML='<div class="world-title"><div><h2>$'+price+' · '+fmt(poolCapacity)+'-number pool</h2><p>Earth range · '+fmt(startNumber)+'–'+fmt(endNumber)+'</p><div class="world-price">$'+price+' entry price</div></div><span class="world-tag">WORLD '+worldIndex+'</span></div>'+
-   '<div class="world-stage"><div class="earth-orbit" role="img" aria-label="Spinning Earth numbers '+startNumber+' to '+endNumber+'"><div class="earth-sphere"></div><canvas class="earth-number-canvas" aria-label="Numbers '+startNumber+' to '+endNumber+'"></canvas><div class="earth-glow"></div></div><div class="world-label">NUMBERS '+fmt(startNumber)+'–'+fmt(endNumber)+'</div></div>'+
-   '<div class="world-prizes"><div><small>#1 · 80%</small><strong class="payout-one"></strong></div><div><small>#2 · 15%</small><strong class="payout-two"></strong></div><div><small>#3 · 5%</small><strong class="payout-three"></strong></div><p>Estimated payouts if all '+fmt(poolCapacity)+' entries are filled.</p></div>'+
-   '<div class="world-controls"><button class="small-btn spin-toggle" type="button">Pause spin</button><button class="small-btn zoom-in" type="button">Zoom +</button><button class="small-btn zoom-out" type="button">Zoom −</button><button class="small-btn zoom-reset" type="button">Reset</button><button class="small-btn test-spin" type="button">Test spin</button></div>'+
-   '<div class="world-controls pan-controls" aria-label="Move Earth view"><button class="small-btn pan-left" type="button" aria-label="Move left">← Left</button><button class="small-btn pan-up" type="button" aria-label="Move up">↑ Up</button><button class="small-btn pan-down" type="button" aria-label="Move down">↓ Down</button><button class="small-btn pan-right" type="button" aria-label="Move right">Right →</button></div>'+
-   '<div class="number-row"><label>Choose your number ('+fmt(startNumber)+'–'+fmt(endNumber)+')</label><input class="world-number" type="number" min="'+startNumber+'" max="'+endNumber+'" step="1" inputmode="numeric" placeholder="'+fmt(startNumber)+' – '+fmt(endNumber)+'"><button class="world-select" type="button">Select</button></div>'+
-   '<div class="picked">Selected number: <strong class="picked-number">None</strong></div><div class="world-test-result" aria-live="polite"></div>';
-  const gross=price*poolCapacity;
-  card.querySelector(".payout-one").textContent="$"+fmt(gross*.80);
-  card.querySelector(".payout-two").textContent="$"+fmt(gross*.15);
-  card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
-  grid.appendChild(card);
- });
-});
-document.querySelectorAll(".world-card").forEach(card=>{
- const max=Number(card.dataset.capacity),startNumber=Number(card.dataset.start),endNumber=Number(card.dataset.end),poolCapacity=Number(card.dataset.pool),input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number");
- const sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit");
- const toggle=card.querySelector(".spin-toggle"),zoomIn=card.querySelector(".zoom-in"),zoomOut=card.querySelector(".zoom-out");
- const test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),canvas=numbers,ctx=canvas.getContext("2d");
- let spinning=true,zoom=1,panX=0,panY=0,selected=null,raf=null;
- const dpr=1,size=1280;
- canvas.width=size*dpr;canvas.height=size*dpr;ctx.scale(dpr,dpr);
- function drawAllNumbers(){
-  const w=size,h=size,cx=w/2,cy=h/2,r=602;
-  ctx.clearRect(0,0,w,h);
-  const digits=String(max).length;
-  const rowGapFactor=1.18;
-  function makeGrid(font){
-   const cellW=digits*font*.62+2.8;
-   const cellH=font*rowGapFactor+2.2;
-   const rows=[];
-   let slots=0;
-   for(let y=-r+cellH/2;y<=r-cellH/2;y+=cellH){
-    const halfWidth=Math.sqrt(Math.max(0,r*r-y*y));
-    const count=Math.max(0,Math.floor((halfWidth*2)/cellW));
-    if(count){
-     rows.push({y,count,cellW});
-     slots+=count;
-    }
-   }
-   return {rows,slots,cellW,cellH};
-  }
-  let low=1.6,high=28,gridLayout=makeGrid(low);
-  for(let i=0;i<22;i++){
-   const mid=(low+high)/2,trial=makeGrid(mid);
-   if(trial.slots>=max){low=mid;gridLayout=trial}else high=mid;
-  }
-  const font=Math.min(28,low);
-  gridLayout=makeGrid(font);
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.font="700 "+font+"px monospace";
-  ctx.shadowBlur=0;
-  let n=1;
-  for(const row of gridLayout.rows){
-   if(n>max)break;
-   const used=Math.min(row.count,max-n+1);
-   const totalWidth=(used-1)*row.cellW;
-   const firstX=cx-totalWidth/2;
-   for(let col=0;col<used;col++,n++){
-    const x=firstX+col*row.cellW,y=cy+row.y;
-    if(n===selected){
-     ctx.fillStyle="#00ff79";ctx.shadowColor="#00ff79";ctx.shadowBlur=Math.max(2,font);
-    }else{
-     ctx.fillStyle="#f5fff9";ctx.shadowColor="#001d19";ctx.shadowBlur=1;
-    }
-    ctx.fillText(String(startNumber+n-1),x,y);
-   }
-  }
-  ctx.shadowBlur=0;
- }
- drawAllNumbers();
- toggle.addEventListener("click",()=>{
-  spinning=!spinning;
-  sphere.style.animationPlayState=spinning?"running":"paused";
-  numbers.style.animationPlayState=spinning?"running":"paused";
-  toggle.textContent=spinning?"Pause spin":"Resume spin";
- });
- function applyView(){orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")"}
- zoomIn.addEventListener("click",()=>{zoom=Math.min(8,+(zoom+(zoom<5?.5:1)).toFixed(2));applyView()});
- zoomOut.addEventListener("click",()=>{zoom=Math.max(.5,+(zoom-(zoom<=5?.5:1)).toFixed(2));applyView()});
- card.querySelector(".zoom-reset").addEventListener("click",()=>{zoom=1;panX=0;panY=0;applyView()});
- card.querySelector(".pan-left").addEventListener("click",()=>{panX-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-right").addEventListener("click",()=>{panX+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-up").addEventListener("click",()=>{panY-=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".pan-down").addEventListener("click",()=>{panY+=Math.max(18,zoom*1.5);applyView()});
- card.querySelector(".world-select").addEventListener("click",()=>{
-  const n=Number(input.value);
-  if(!Number.isInteger(n)||n<startNumber||n>endNumber){input.setCustomValidity("Enter a whole number from "+fmt(startNumber)+" to "+fmt(endNumber)+".");input.reportValidity();return}
-  input.setCustomValidity("");selected=n;picked.textContent=fmt(n);drawAllNumbers();
- });
- input.addEventListener("input",()=>input.setCustomValidity(""));
- test.addEventListener("click",()=>{
-  if(raf)cancelAnimationFrame(raf);
-  const wasSpinning=spinning;spinning=false;
-  sphere.style.animationPlayState="paused";numbers.style.animationPlayState="paused";
-  test.disabled=true;test.textContent="Testing…";result.style.display="block";result.textContent="Test spin running — preview only.";
-  const start=performance.now(),duration=2600;
-  function animate(now){
-   const p=Math.min(1,(now-start)/duration);
-   orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+((1-p)*720+((now-start)*.12))+"deg)";
-   if(p<1){raf=requestAnimationFrame(animate);return}
-   applyView();
-   const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
-   const a=[...winners].map(n=>n+startNumber-1);
-   const gross=Number(card.dataset.price)*poolCapacity;
-   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(a[0])+' · $'+fmt(gross*.80)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(a[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(a[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Illustrative amounts assuming all '+fmt(max)+' entries are paid.</small>'; 
-   test.disabled=false;test.textContent="Test spin again";
-   spinning=wasSpinning;
-   if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}
-   raf=null;
+   const progress=Math.min(1,(now-started)/duration);
+   orbit.style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+") rotate("+((1-progress)*720+(now-started)*.12)+"deg)";
+   if(progress<1){raf=requestAnimationFrame(animate);return}
+   applyView();const winners=new Set();while(winners.size<3)winners.add(randomInt(max));
+   const nums=[...winners].map(n=>n+start-1),gross=+card.dataset.price*pool;
+   result.innerHTML='<strong>TEST RESULT · NOT A REAL DRAW</strong><br><span class="rank-one">#1 · Number '+fmt(nums[0])+' · $'+fmt(gross*.8)+' (80%)</span><br><span class="rank-two">#2 · Number '+fmt(nums[1])+' · $'+fmt(gross*.15)+' (15%)</span><br><span class="rank-three">#3 · Number '+fmt(nums[2])+' · $'+fmt(gross*.05)+' (5%)</span><br><small>Illustrative preview only; assumes all '+fmt(max)+' entries are paid.</small>';
+   test.disabled=false;test.textContent="Test spin again";spinning=wasSpinning;if(spinning){sphere.style.animationPlayState="running";numbers.style.animationPlayState="running"}raf=null;
   }
   raf=requestAnimationFrame(animate);
  });

@@ -1220,4 +1220,55 @@ body.night-mode #controlModulesModal .module-modal-head{background:rgba(8,25,38,
  document.addEventListener("keydown",function(event){if(event.key==="Escape"&&modal.classList.contains("open"))close();});
 })();
 </script>
+
+<style>
+/* Remove the redundant module launcher; keep the dashboard's direct system navigation. */
+#openControlModules,.audit-show-all,#controlModulesModal{display:none!important;visibility:hidden!important;pointer-events:none!important}
+/* Every admin action dialog must have a visible, touch-friendly Exit control. */
+.audit-modal .audit-modal-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;position:sticky!important;top:0!important;z-index:100!important}
+.audit-modal .admin-dialog-exit{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ min-width:76px!important;min-height:44px!important;padding:8px 14px!important;
+ border:1px solid rgba(8,127,115,.35)!important;border-radius:10px!important;
+ background:#087f73!important;color:#fff!important;font-size:13px!important;
+ font-weight:700!important;line-height:1!important;cursor:pointer!important;
+ visibility:visible!important;opacity:1!important;pointer-events:auto!important;
+ flex:0 0 auto!important;position:relative!important;z-index:101!important;
+}
+body.night-mode .audit-modal .admin-dialog-exit{background:#087f73!important;color:#fff!important}
+</style>
+<script>
+/* Add a reliable Exit button to every admin dialog, including dialogs added later. */
+(function(){
+ function ensureExitButtons(){
+  document.querySelectorAll(".audit-modal").forEach(function(modal){
+   var head=modal.querySelector(".audit-modal-head");
+   if(!head)return;
+   var button=head.querySelector(".admin-dialog-exit");
+   if(!button){
+    button=document.createElement("button");
+    button.type="button";
+    button.className="admin-dialog-exit";
+    button.textContent="Exit";
+    button.setAttribute("aria-label","Exit this admin dialog");
+    head.appendChild(button);
+   }
+   button.style.display="inline-flex";
+  });
+ }
+ function closeDialog(button){
+  var modal=button.closest(".audit-modal");
+  if(modal)modal.classList.remove("open");
+ }
+ ensureExitButtons();
+ document.addEventListener("click",function(event){
+  var button=event.target.closest(".admin-dialog-exit");
+  if(button){event.preventDefault();event.stopPropagation();closeDialog(button);}
+ });
+ if(window.MutationObserver){
+  new MutationObserver(ensureExitButtons).observe(document.body,{childList:true,subtree:true});
+ }
+})();
+</script>
+
 </body></html>

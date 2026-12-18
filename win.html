@@ -70,6 +70,16 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 .tenk-earths .world-card:nth-child(2) .test-spin,
 .tenk-earths .world-card:nth-child(2) .world-select{display:none}
 .tenk-earths .world-card:nth-child(2) .number-row{grid-template-columns:1fr}
+/* Center one shared 10K selection area beneath both Earths. */
+.tenk-shared-selection{max-width:520px;margin:14px auto 2px;padding:13px 16px;border:1px solid #dcebe7;border-radius:13px;background:#f8fcfb}
+.tenk-shared-selection .number-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.tenk-shared-selection .number-row label{font-size:12px}
+.tenk-shared-selection .world-number{height:44px}
+.tenk-shared-selection .world-select{min-width:100px;height:44px}
+.tenk-shared-selection .picked{margin-top:9px}
+body.night-mode .tenk-shared-selection{background:#1b302e;border-color:#34524b}
+body.night-mode .tenk-shared-selection .picked{background:#24353c;color:#c5d5d0}
+@media(max-width:680px){.tenk-shared-selection{margin:10px 2px 2px;padding:10px}.tenk-shared-selection .number-row{grid-template-columns:minmax(0,1fr) auto}.tenk-shared-selection .world-select{min-width:76px}}
 </style>
 </head>
 <body>
@@ -128,6 +138,18 @@ ranges.forEach(range=>prices.forEach(price=>{
  card.querySelector(".payout-three").textContent="$"+fmt(gross*.05);
  if(section)section.querySelector(".tenk-earths").appendChild(card);else grid.appendChild(card);
 }));
+/* Move the 10K number picker out of Earth 1 into one centered shared area. */
+document.querySelectorAll(".tenk-section").forEach(section=>{
+ const cards=section.querySelectorAll(".world-card");
+ if(cards.length!==2)return;
+ const first=cards[0],second=cards[1];
+ const shared=document.createElement("div");
+ shared.className="tenk-shared-selection";
+ shared.append(first.querySelector(".number-row"),first.querySelector(".picked"));
+ section.appendChild(shared);
+ second.querySelector(".number-row")?.remove();
+ second.querySelector(".picked")?.remove();
+});
 document.querySelectorAll(".world-card").forEach(card=>{
  const start=+card.dataset.start,end=+card.dataset.end,max=+card.dataset.capacity,pool=+card.dataset.pool,tenK=pool===10000,pair=card.closest(".tenk-section");
  const input=card.querySelector(".world-number"),picked=card.querySelector(".picked-number"),sphere=card.querySelector(".earth-sphere"),numbers=card.querySelector(".earth-number-canvas"),orbit=card.querySelector(".earth-orbit"),toggle=card.querySelector(".spin-toggle"),test=card.querySelector(".test-spin"),result=card.querySelector(".world-test-result"),ctx=numbers.getContext("2d");

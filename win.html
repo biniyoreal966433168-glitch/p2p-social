@@ -66,6 +66,10 @@ body.night-mode{background:#101a20;color:#e5eeec}body.night-mode .pool,body.nigh
 
 /* Keep each 10k pool in one section with two side-by-side Earths. */
 .tenk-section{grid-column:1/-1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 4px 15px #0000000d}.tenk-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.tenk-heading h2{font-size:16px;color:var(--ink)}.tenk-heading p{font-size:11px;color:var(--muted);margin-top:5px}.tenk-earths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tenk-earths .world-card{padding:10px;box-shadow:none;border-color:#dcebe7}.tenk-earths .world-stage{height:225px}.tenk-earths .earth-orbit{width:180px;height:180px}.tenk-earths .world-controls{flex-wrap:wrap}.tenk-earths .world-controls .small-btn{flex:1 1 auto}@media(max-width:680px){.tenk-section{padding:9px}.tenk-earths{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tenk-earths .world-card{padding:6px}.tenk-earths .world-stage{height:165px}.tenk-earths .earth-orbit{width:125px;height:125px}.tenk-earths .world-title h2{font-size:11px}.tenk-earths .world-title p{font-size:9px}.tenk-earths .world-price{font-size:13px}.tenk-earths .world-tag{font-size:7px;padding:4px}.tenk-earths .world-controls .small-btn{font-size:8px;padding:6px 2px}.tenk-earths .number-row{grid-template-columns:1fr}.tenk-earths .world-select{width:100%}.tenk-earths .world-prizes{gap:3px}.tenk-earths .world-prizes>div{padding:5px 2px}.tenk-earths .world-prizes strong{font-size:10px}}body.night-mode .tenk-section{background:#1b2930;border-color:#31434a}body.night-mode .tenk-heading h2{color:#e5eeec}
+/* One shared Test spin and Select control for each paired 10K pool. */
+.tenk-earths .world-card:nth-child(2) .test-spin,
+.tenk-earths .world-card:nth-child(2) .world-select{display:none}
+.tenk-earths .world-card:nth-child(2) .number-row{grid-template-columns:1fr}
 </style>
 </head>
 <body>
@@ -156,9 +160,10 @@ document.querySelectorAll(".world-card").forEach(card=>{
  card.querySelector(".pan-up").addEventListener("click",()=>{panY-=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".pan-down").addEventListener("click",()=>{panY+=Math.max(18,zoom*1.5);applyView()});
  card.querySelector(".world-select").addEventListener("click",()=>{
-  const n=Number(input.value),min=tenK?1:start,limit=tenK?10000:end;
-  if(!Number.isInteger(n)||n<min||n>limit){input.setCustomValidity("Enter a whole number from "+fmt(min)+" to "+fmt(limit)+".");input.reportValidity();return}
-  input.setCustomValidity("");
+  const activeInput=tenK?[...pair.querySelectorAll(".world-number")].reverse().find(field=>field.value.trim()!=="")||input:input;
+  const n=Number(activeInput.value),min=tenK?1:start,limit=tenK?10000:end;
+  if(!Number.isInteger(n)||n<min||n>limit){activeInput.setCustomValidity("Enter a whole number from "+fmt(min)+" to "+fmt(limit)+".");activeInput.reportValidity();return}
+  activeInput.setCustomValidity("");
   if(tenK){pair._selectedNumber=n;pair.querySelectorAll(".world-card").forEach(other=>{other._selectedNumber=n>=+other.dataset.start&&n<=+other.dataset.end?n:null;other.querySelector(".picked-number").textContent=fmt(n);other._draw()})}
   else{selected=n;picked.textContent=fmt(n);card._draw()}
  });

@@ -1324,4 +1324,88 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
 }
 </style>
 
+
+<style id="p2p-admin-window-controls">
+/* P2P Social module window controls */
+.admin-window-bar{position:sticky;top:0;z-index:80;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:9px 11px;border:1px solid rgba(8,127,115,.28);border-radius:13px;background:linear-gradient(110deg,rgba(5,48,53,.94),rgba(8,127,115,.88));color:#f4fffd;box-shadow:0 8px 24px rgba(0,25,30,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.admin-window-title{min-width:0;font-size:12px;font-weight:850;letter-spacing:.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-window-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.admin-window-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:38px;min-height:36px;padding:7px 10px;border:1px solid rgba(255,255,255,.25);border-radius:9px;background:rgba(255,255,255,.12);color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+.admin-window-actions button:hover{background:rgba(255,255,255,.23);border-color:rgba(255,255,255,.55)}
+.admin-window-actions .admin-window-exit{background:#fff;color:#075e54;border-color:#fff}
+.section.admin-window-fullscreen{position:fixed!important;inset:0!important;z-index:4200!important;display:block!important;overflow:auto!important;width:100%!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:max(10px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))!important;background:linear-gradient(145deg,rgba(3,24,38,.98),rgba(4,62,62,.97))!important;overscroll-behavior:contain!important}
+.section.admin-window-fullscreen>.panel,.section.admin-window-fullscreen>.grid{max-width:1500px;margin-left:auto;margin-right:auto}
+.section.admin-window-fullscreen .admin-window-bar{top:0}
+.section.admin-window-minimized{display:none!important}
+#adminMinimizedDock{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:4300;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:none}
+#adminMinimizedDock button{pointer-events:auto;max-width:min(90vw,320px);display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(5,70,65,.96);color:#fff;font-size:12px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.3);backdrop-filter:blur(14px);cursor:pointer}
+#adminMinimizedDock button:before{content:"";width:7px;height:7px;border-radius:50%;background:#63e6c3;box-shadow:0 0 10px #63e6c3}
+body.night-mode .admin-window-bar{background:linear-gradient(110deg,rgba(4,25,39,.98),rgba(5,91,82,.96));border-color:rgba(135,230,215,.32)}
+@media(max-width:560px){.admin-window-bar{padding:8px;margin-bottom:9px}.admin-window-title{font-size:11px}.admin-window-actions{gap:4px}.admin-window-actions button{min-width:34px;min-height:34px;padding:6px 8px;font-size:10px}.section.admin-window-fullscreen{padding-left:8px!important;padding-right:8px!important}}
+</style>
+
+
+<div id="adminMinimizedDock" aria-label="Minimized admin modules"></div>
+<script id="p2p-admin-window-behavior">
+(function(){
+ const dock=document.getElementById("adminMinimizedDock");
+ if(!dock)return;
+ const names={
+  users:"Users",assetlocks:"Asset Locks",transfers:"Transfers",blockchain:"Blockchain",
+  addresscontrol:"Address Control",withdrawalcontrol:"Withdrawal control",withdrawals:"Withdrawal status",
+  transferstatus:"Transfer status",p2preleasestatus:"P2P release status",activity:"Investigation",
+  sweeppreview:"USDT sweep preview",trades:"Trades & reports",modules:"10 controls",sqlstatus:"SQL status",
+  audit:"Audit",tonleaderboard:"TON leaderboard",usdtleaderboard:"USDT leaderboard"
+ };
+ function titleFor(section){return names[section.id]||section.querySelector("h2")?.textContent?.trim()||"Admin module"}
+ function removeDockItem(id){const item=dock.querySelector('[data-restore="'+id+'"]');if(item)item.remove()}
+ function restore(section){
+  section.classList.remove("admin-window-minimized","admin-window-fullscreen");
+  section.classList.add("active");
+  removeDockItem(section.id);
+  window.scrollTo({top:0,behavior:"smooth"});
+ }
+ function minimize(section){
+  section.classList.remove("admin-window-fullscreen");
+  section.classList.add("admin-window-minimized");
+  section.classList.remove("active");
+  if(!dock.querySelector('[data-restore="'+section.id+'"]')){
+   const b=document.createElement("button");b.type="button";b.dataset.restore=section.id;
+   b.textContent="Restore · "+titleFor(section);b.addEventListener("click",()=>restore(section));dock.appendChild(b);
+  }
+ }
+ function exit(section){
+  section.classList.remove("admin-window-fullscreen","admin-window-minimized","active");
+  removeDockItem(section.id);
+  document.querySelectorAll("[data-tab].active").forEach(b=>b.classList.remove("active"));
+  window.scrollTo({top:0,behavior:"smooth"});
+ }
+ document.querySelectorAll("main.wrap .section").forEach(section=>{
+  if(section.dataset.windowControlsReady==="1")return;
+  section.dataset.windowControlsReady="1";
+  const bar=document.createElement("div");bar.className="admin-window-bar";
+  const title=document.createElement("div");title.className="admin-window-title";title.textContent="P2P SOCIAL  /  "+titleFor(section);
+  const actions=document.createElement("div");actions.className="admin-window-actions";
+  const min=document.createElement("button");min.type="button";min.textContent="— Minimize";min.setAttribute("aria-label","Minimize "+titleFor(section));min.addEventListener("click",()=>minimize(section));
+  const full=document.createElement("button");full.type="button";full.textContent="⛶ Full screen";full.setAttribute("aria-label","Toggle full screen for "+titleFor(section));full.addEventListener("click",()=>{
+   const active=section.classList.toggle("admin-window-fullscreen");
+   full.textContent=active?"↙ Restore":"⛶ Full screen";
+  });
+  const close=document.createElement("button");close.type="button";close.className="admin-window-exit";close.textContent="× Exit";close.setAttribute("aria-label","Exit "+titleFor(section));close.addEventListener("click",()=>exit(section));
+  actions.append(min,full,close);bar.append(title,actions);section.insertBefore(bar,section.firstChild);
+ });
+ document.addEventListener("keydown",event=>{
+  if(event.key!=="Escape")return;
+  const fullscreen=document.querySelector(".section.admin-window-fullscreen");
+  if(fullscreen){fullscreen.classList.remove("admin-window-fullscreen");const b=fullscreen.querySelector(".admin-window-actions button:nth-child(2)");if(b)b.textContent="⛶ Full screen"}
+ });
+ document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelectorAll(".section.admin-window-fullscreen").forEach(s=>s.classList.remove("admin-window-fullscreen"));
+  document.querySelectorAll(".section.admin-window-minimized").forEach(s=>s.classList.remove("admin-window-minimized"));
+  dock.replaceChildren();
+  document.querySelectorAll(".section").forEach(s=>{const b=s.querySelector(".admin-window-actions button:nth-child(2)");if(b)b.textContent="⛶ Full screen"});
+ }));
+})();
+</script>
+
 </body></html>

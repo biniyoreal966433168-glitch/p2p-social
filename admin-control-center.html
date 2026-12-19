@@ -1416,12 +1416,11 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
   const section=document.getElementById(id);if(!section||!section.classList.contains("section"))return;
   let record=windows.get(id);
   if(!record)record=makeWindow(section);
+  if(!record.overlay.classList.contains("open") && document.querySelectorAll(".admin-module-window.open").length>=10){
+   window.alert("You can open up to 10 admin screens at once. Close or minimize a screen first.");return;
+  }
   restore(record);
-  const square=record.overlay.querySelector(".admin-module-window-actions button:nth-child(2)");
-  const full=record.overlay.querySelector(".admin-module-window-actions button:nth-child(3)");
-  record.overlay.classList.remove("square");
-  if(square)square.textContent="□ Square screen";
-  if(full)full.textContent="⛶ Full screen";
+  record.overlay.style.zIndex=String(6200+document.querySelectorAll(".admin-module-window.open").length);
  }
  document.addEventListener("click",event=>{
   const tab=event.target.closest("[data-tab]");
@@ -1504,3 +1503,91 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
 </script>
 
 </body></html>
+
+<style id="p2p-admin-multi-square-windows">
+/* Independent, movable square admin windows; multiple windows can stay open together. */
+.admin-module-window{
+ position:fixed!important;inset:0!important;display:none!important;
+ align-items:initial!important;justify-content:initial!important;
+ padding:0!important;background:transparent!important;backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;pointer-events:none!important;overflow:visible!important;
+}
+.admin-module-window.open{display:block!important}
+.admin-module-window-card{
+ position:absolute!important;left:calc(50% - min(390px,46vw));top:9vh;
+ width:min(780px,92vw)!important;height:min(760px,82dvh)!important;
+ max-height:88dvh!important;pointer-events:auto!important;resize:both;
+ min-width:min(320px,92vw);min-height:260px;
+}
+.admin-module-window.square .admin-module-window-card{
+ width:min(780px,92vw)!important;height:min(760px,82dvh)!important;
+ max-height:88dvh!important;border-radius:18px!important;
+}
+.admin-module-window.fullscreen .admin-module-window-card{
+ left:0!important;top:0!important;width:100vw!important;height:100dvh!important;
+ max-height:100dvh!important;border-radius:0!important;
+}
+.admin-module-window-head{cursor:grab!important;touch-action:none!important;user-select:none!important}
+.admin-module-window-head:active{cursor:grabbing!important}
+.admin-module-window-actions{flex-wrap:wrap!important;justify-content:flex-end!important}
+.admin-module-window-actions button{white-space:nowrap!important}
+.admin-module-window-body{height:calc(100% - 58px)!important}
+@media(max-width:600px){
+ .admin-module-window-card{left:4vw!important;top:7vh;width:92vw!important;height:84dvh!important;max-height:88dvh!important;resize:none!important}
+ .admin-module-window-actions button{font-size:9px!important;padding:5px 6px!important}
+}
+</style>
+<script id="p2p-admin-multi-square-window-behavior">
+(function(){
+ const dock=document.getElementById("adminModuleRestoreDock");
+ if(!dock)return;
+ const installed=new WeakSet();
+ function enhance(overlay){
+  if(installed.has(overlay))return;installed.add(overlay);
+  const card=overlay.querySelector(".admin-module-window-card");
+  const head=overlay.querySelector(".admin-module-window-head");
+  const actions=overlay.querySelector(".admin-module-window-actions");
+  if(!card||!head||!actions)return;
+  const left=document.createElement("button");left.type="button";left.textContent="← Left";left.title="Move window left";
+  const right=document.createElement("button");right.type="button";right.textContent="Right →";right.title="Move window right";
+  actions.insertBefore(right,actions.firstChild);actions.insertBefore(left,actions.firstChild);
+  function moveTo(side){
+   overlay.classList.remove("fullscreen");
+   const w=card.getBoundingClientRect().width;
+   const h=card.getBoundingClientRect().height;
+   const gap=12;
+   card.style.left=(side==="left"?gap:Math.max(gap,window.innerWidth-w-gap))+"px";
+   card.style.top=Math.max(gap,Math.min(parseFloat(card.style.top)||window.innerHeight*.08,window.innerHeight-h-gap))+"px";
+   card.style.right="auto";
+   overlay.style.zIndex=String(6300+Date.now()%500);
+  }
+  left.addEventListener("click",()=>moveTo("left"));
+  right.addEventListener("click",()=>moveTo("right"));
+  let drag=null;
+  head.addEventListener("pointerdown",e=>{
+   if(e.target.closest("button"))return;
+   if(overlay.classList.contains("fullscreen"))return;
+   const r=card.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};
+   head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener("pointermove",e=>{
+   if(!drag)return;
+   const maxX=Math.max(0,window.innerWidth-card.offsetWidth);
+   const maxY=Math.max(0,window.innerHeight-100);
+   card.style.left=Math.max(0,Math.min(maxX,e.clientX-drag.x))+"px";
+   card.style.top=Math.max(0,Math.min(maxY,e.clientY-drag.y))+"px";
+  });
+  const stop=()=>{drag=null;};
+  head.addEventListener("pointerup",stop);head.addEventListener("pointercancel",stop);
+  overlay.addEventListener("pointerdown",()=>{overlay.style.zIndex=String(6400+Date.now()%500);});
+ }
+ document.querySelectorAll(".admin-module-window").forEach(enhance);
+ new MutationObserver(records=>{
+  records.forEach(r=>r.addedNodes.forEach(n=>{
+   if(n.nodeType!==1)return;
+   if(n.matches&&n.matches(".admin-module-window"))enhance(n);
+   n.querySelectorAll&&n.querySelectorAll(".admin-module-window").forEach(enhance);
+  }));
+ }).observe(document.body,{childList:true,subtree:true});
+})();
+</script>

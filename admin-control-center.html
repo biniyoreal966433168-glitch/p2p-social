@@ -1331,6 +1331,8 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
 .admin-module-window.open{display:flex}
 .admin-module-window.minimized{display:none}
 .admin-module-window-card{display:flex;flex-direction:column;width:min(1120px,96vw);height:min(88dvh,900px);max-height:calc(100dvh - 28px);overflow:hidden;border:1px solid rgba(178,231,222,.34);border-radius:19px;background:linear-gradient(145deg,rgba(6,31,43,.98),rgba(4,65,65,.97));box-shadow:0 28px 100px rgba(0,0,0,.48)}
+.admin-module-window.square .admin-module-window-card{width:min(780px,92vw);height:min(760px,84dvh);max-height:calc(100dvh - 28px);border-radius:18px}
+.admin-module-window.fullscreen .admin-module-window-card{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border:0}
 .admin-module-window.fullscreen{padding:0}
 .admin-module-window.fullscreen .admin-module-window-card{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border:0}
 .admin-module-window-head{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;padding:11px 14px;background:linear-gradient(110deg,#064e46,#087f73);border-bottom:1px solid rgba(255,255,255,.22);color:#fff}
@@ -1368,15 +1370,17 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
   const name=document.createElement("div");name.className="admin-module-window-name";name.textContent=names[section.id]||"Admin module";
   const actions=document.createElement("div");actions.className="admin-module-window-actions";
   const minimize=document.createElement("button");minimize.type="button";minimize.textContent="— Minimize";
+  const square=document.createElement("button");square.type="button";square.textContent="□ Square screen";
   const full=document.createElement("button");full.type="button";full.textContent="⛶ Full screen";
   const exit=document.createElement("button");exit.type="button";exit.className="window-exit";exit.textContent="× Exit";
   const body=document.createElement("div");body.className="admin-module-window-body";
-  actions.append(minimize,full,exit);head.append(name,actions);card.append(head,body);overlay.append(card);document.body.append(overlay);
+  actions.append(minimize,square,full,exit);head.append(name,actions);card.append(head,body);overlay.append(card);document.body.append(overlay);
   const record={section,overlay,body,originalParent:section.parentNode,originalNext:section.nextSibling,dockButton:null};
   windows.set(section.id,record);
   body.appendChild(section);
   minimize.addEventListener("click",()=>minimizeWindow(record));
-  full.addEventListener("click",()=>{const on=overlay.classList.toggle("fullscreen");full.textContent=on?"↙ Window":"⛶ Full screen"});
+  square.addEventListener("click",()=>{const on=overlay.classList.toggle("square");overlay.classList.remove("fullscreen");full.textContent="⛶ Full screen";square.textContent=on?"▣ Normal size":"□ Square screen"});
+  full.addEventListener("click",()=>{const on=overlay.classList.toggle("fullscreen");overlay.classList.remove("square");square.textContent="□ Square screen";full.textContent=on?"↙ Window":"⛶ Full screen"});
   exit.addEventListener("click",()=>exitWindow(record));
   overlay.addEventListener("click",event=>{if(event.target===overlay)exitWindow(record)});
   return record;
@@ -1392,6 +1396,7 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
   record.overlay.classList.remove("open","fullscreen");
   record.overlay.classList.add("minimized");
   if(!record.dockButton){
+   if(dock.children.length>=10){window.alert("You can minimize up to 10 admin windows. Restore one before minimizing another.");return;}
    const b=document.createElement("button");b.type="button";b.textContent="Restore · "+(names[record.section.id]||"Admin module");
    b.addEventListener("click",()=>restore(record));dock.appendChild(b);record.dockButton=b;
   }
@@ -1412,7 +1417,10 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
   let record=windows.get(id);
   if(!record)record=makeWindow(section);
   restore(record);
-  const full=record.overlay.querySelector(".admin-module-window-actions button:nth-child(2)");
+  const square=record.overlay.querySelector(".admin-module-window-actions button:nth-child(2)");
+  const full=record.overlay.querySelector(".admin-module-window-actions button:nth-child(3)");
+  record.overlay.classList.remove("square");
+  if(square)square.textContent="□ Square screen";
   if(full)full.textContent="⛶ Full screen";
  }
  document.addEventListener("click",event=>{
@@ -1434,6 +1442,64 @@ header.top .actions .btn{display:inline-flex!important;align-items:center!import
   const record=[...windows.values()].find(r=>r.overlay.classList.contains("open"));
   if(record){event.preventDefault();exitWindow(record)}
  });
+})();
+</script>
+
+
+<style id="p2p-admin-professional-window-controls">
+.audit-modal{z-index:7000!important}
+.audit-modal.window-square{align-items:center!important}
+.audit-modal.window-square .audit-modal-card{width:min(780px,92vw)!important;height:min(760px,84dvh)!important;max-height:calc(100dvh - 28px)!important;overflow:auto!important;border-radius:18px!important}
+.audit-modal.window-fullscreen{padding:0!important}
+.audit-modal.window-fullscreen .audit-modal-card{width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
+.audit-modal .admin-window-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-left:auto}
+.audit-modal .admin-window-actions button,.audit-dashboard-actions button{min-height:34px;padding:6px 9px;border:1px solid rgba(255,255,255,.34);border-radius:9px;background:rgba(255,255,255,.14);color:#fff;font-size:10px;font-weight:800;cursor:pointer}
+.audit-modal .audit-modal-head{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important}
+.audit-modal .audit-modal-head h2{min-width:0;flex:1}
+.audit-modal .admin-window-actions .admin-window-exit{background:#fff;color:#075e54}
+.audit-modal .admin-modal-content-spacer{display:none}
+.audit-dashboard-actions{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;position:absolute;top:8px;right:8px;z-index:12}
+.audit-dashboard-actions button{background:rgba(2,22,36,.82);backdrop-filter:blur(10px)}
+.audit-world-stage.dashboard-square{position:fixed!important;z-index:6500!important;inset:4vh 4vw!important;width:92vw!important;height:92dvh!important;min-height:0!important;max-height:92dvh!important;border:1px solid rgba(190,231,255,.38)!important;border-radius:20px!important;box-shadow:0 25px 90px rgba(0,0,0,.55)!important}
+.audit-world-stage.dashboard-fullscreen{position:fixed!important;z-index:6500!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:0!important;border-radius:0!important}
+.audit-world-stage.dashboard-minimized{display:none!important}
+@media(max-width:600px){.audit-modal .admin-window-actions{gap:3px}.audit-modal .admin-window-actions button{padding:5px 6px;font-size:9px}.audit-dashboard-actions{top:5px;right:5px;gap:3px}.audit-dashboard-actions button{font-size:8px;padding:5px 6px}}
+</style>
+<script id="p2p-admin-professional-window-behavior">
+(function(){
+ const dock=document.getElementById("adminModuleRestoreDock");
+ const stage=document.querySelector(".audit-world-stage");
+ if(!dock)return;
+ function canMinimize(){if(dock.children.length>=10){alert("You can minimize up to 10 windows. Restore one before minimizing another.");return false;}return true;}
+ function addDock(label,restore){
+  const b=document.createElement("button");b.type="button";b.textContent="Restore · "+label;b.addEventListener("click",()=>{b.remove();restore();});dock.appendChild(b);return b;
+ }
+ document.querySelectorAll("#sweepMainModal,#withdrawMainModal").forEach(modal=>{
+  const head=modal.querySelector(".audit-modal-head");if(!head||head.querySelector(".admin-window-actions"))return;
+  const actions=document.createElement("div");actions.className="admin-window-actions";
+  const min=document.createElement("button");min.type="button";min.textContent="— Minimize";
+  const square=document.createElement("button");square.type="button";square.textContent="□ Square screen";
+  const full=document.createElement("button");full.type="button";full.textContent="⛶ Full screen";
+  const exit=document.createElement("button");exit.type="button";exit.className="admin-window-exit";exit.textContent="× Exit";
+  actions.append(min,square,full,exit);head.appendChild(actions);
+  const label=modal.id==="sweepMainModal"?"Sweep to main":"Withdraw from main";
+  min.addEventListener("click",()=>{if(!modal.classList.contains("open")||!canMinimize())return;modal.classList.remove("open","window-square","window-fullscreen");if(!modal._restoreButton)modal._restoreButton=addDock(label,()=>{modal.classList.add("open");modal._restoreButton=null;});});
+  square.addEventListener("click",()=>{modal.classList.toggle("window-square");modal.classList.remove("window-fullscreen");square.textContent=modal.classList.contains("window-square")?"▣ Normal size":"□ Square screen";full.textContent="⛶ Full screen";});
+  full.addEventListener("click",()=>{modal.classList.toggle("window-fullscreen");modal.classList.remove("window-square");full.textContent=modal.classList.contains("window-fullscreen")?"↙ Window":"⛶ Full screen";square.textContent="□ Square screen";});
+  exit.addEventListener("click",()=>{modal.classList.remove("open","window-square","window-fullscreen");if(modal._restoreButton){modal._restoreButton.remove();modal._restoreButton=null;}});
+ });
+ if(stage&&!stage.querySelector(".audit-dashboard-actions")){
+  const actions=document.createElement("div");actions.className="audit-dashboard-actions";actions.setAttribute("aria-label","Main dashboard window controls");
+  const min=document.createElement("button");min.type="button";min.textContent="— Minimize";
+  const square=document.createElement("button");square.type="button";square.textContent="□ Square screen";
+  const full=document.createElement("button");full.type="button";full.textContent="⛶ Full screen";
+  const exit=document.createElement("button");exit.type="button";exit.textContent="× Exit";
+  actions.append(min,square,full,exit);stage.appendChild(actions);
+  min.addEventListener("click",()=>{if(!canMinimize())return;stage.classList.remove("dashboard-square","dashboard-fullscreen");stage.classList.add("dashboard-minimized");addDock("Main dashboard",()=>{stage.classList.remove("dashboard-minimized");});});
+  square.addEventListener("click",()=>{stage.classList.toggle("dashboard-square");stage.classList.remove("dashboard-fullscreen");square.textContent=stage.classList.contains("dashboard-square")?"▣ Normal size":"□ Square screen";full.textContent="⛶ Full screen";});
+  full.addEventListener("click",()=>{stage.classList.toggle("dashboard-fullscreen");stage.classList.remove("dashboard-square");full.textContent=stage.classList.contains("dashboard-fullscreen")?"↙ Window":"⛶ Full screen";square.textContent="□ Square screen";});
+  exit.addEventListener("click",()=>{location.href="./profile.html";});
+ }
 })();
 </script>
 

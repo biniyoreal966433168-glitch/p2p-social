@@ -90,6 +90,36 @@ header .brand .text{min-width:0}
 header .brand .text h1{margin:0;color:#fff;font-size:15px;line-height:1.1;font-weight:800;white-space:nowrap}
 header .brand .text h1 span{color:#087f73}
 header .brand .text p{margin:3px 0 0;color:#d9fff7;font-size:7px;line-height:1.1;letter-spacing:.55px;white-space:nowrap}
+
+/* Rank, statistics and compact modal actions */
+.stats{width:min(260px,62vw)!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:3px!important}
+.stat-action{appearance:none;-webkit-appearance:none;text-align:left;cursor:pointer;color:inherit;font-family:inherit;min-width:0}
+.stat-action:active,.buy-point-btn:active{transform:scale(.97)}
+.stat-action:focus-visible,.leaderboard-open:focus-visible,.buy-point-btn:focus-visible{outline:2px solid #8df1dc;outline-offset:2px}
+.stat small{font-size:6px!important;overflow-wrap:anywhere}
+.stat strong{font-size:12px!important}
+.controls{display:flex;align-items:center;flex-wrap:wrap}
+.controls .tap-btn{flex:1 1 112px}
+.buy-point-btn{min-height:30px;padding:6px 8px;border:1px solid rgba(141,241,220,.5);border-radius:8px;background:rgba(8,127,115,.82);color:#fff;font-size:9px;font-weight:800;cursor:pointer}
+.leaderboard-open{display:flex;width:100%;align-items:center;justify-content:space-between;gap:4px;padding:0;margin:0 0 4px;border:0;background:transparent;color:#fff;text-align:left;font:800 10px inherit;cursor:pointer}
+.leaderboard-open span{font-size:8px;color:#a8e9dc;white-space:nowrap}
+.game-modal[hidden]{display:none!important}
+.game-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px}
+.game-modal-backdrop{position:absolute;inset:0;background:rgba(0,8,18,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.game-modal-card{position:relative;width:min(420px,94vw);max-height:min(78vh,650px);overflow:auto;padding:18px;border:1px solid rgba(190,231,255,.28);border-radius:17px;background:rgba(3,20,36,.94);box-shadow:0 18px 60px rgba(0,0,0,.45);color:#f1f8ff}
+.game-modal-card h2{margin:0 32px 13px 0;font-size:16px;color:#fff}
+.game-modal-close{position:absolute;right:10px;top:8px;width:30px;height:30px;border:1px solid rgba(190,231,255,.25);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-size:22px;cursor:pointer}
+.modal-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modal-stat{padding:11px;border:1px solid rgba(190,231,255,.16);border-radius:11px;background:rgba(255,255,255,.055)}
+.modal-stat small{display:block;color:#a9c4d7;font-size:10px}
+.modal-stat strong{display:block;margin-top:5px;color:#8df1dc;font-size:20px}
+.modal-leader-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid rgba(190,231,255,.14);font-size:12px}
+.modal-leader-row:last-child{border-bottom:0}
+.modal-leader-row .rank{min-width:28px;display:inline-block}
+.modal-note{font-size:12px;line-height:1.5;color:#c6d8e7}
+.modal-action{margin-top:12px;padding:9px 12px;border:1px solid rgba(141,241,220,.4);border-radius:9px;background:#087f73;color:white;font-weight:700;cursor:pointer}
+@media(max-width:620px){.stats{width:min(230px,59vw)!important}.stat{padding:5px 3px!important}.stat small{font-size:5.5px!important}.stat strong{font-size:11px!important}.game-modal-card{padding:15px}.buy-point-btn{flex:0 0 auto}}
+
 </style>
 </head>
 <body>
@@ -112,16 +142,18 @@ header .brand .text p{margin:3px 0 0;color:#d9fff7;font-size:7px;line-height:1.1
  <div class="hero"><h1>P2P Social Game</h1><p>100 taps = 1 point. Claim a place on Earth.</p></div>
 </header>
 <main>
- <div class="stats">
-  <div class="stat"><small>AVAILABLE POINTS</small><strong id="availablePoints">—</strong></div>
-  <div class="stat"><small>TOTAL POINTS EARNED</small><strong id="totalPoints">—</strong></div>
-  <div class="stat"><small>TOTAL EARTH TAPS</small><strong id="totalTaps">—</strong></div>
+ <div class="stats" aria-label="Game statistics">
+  <button class="stat stat-action" id="statsModalButton" type="button"><small>AVAILABLE POINTS</small><strong id="availablePoints">—</strong></button>
+  <button class="stat stat-action" id="statsModalButton2" type="button"><small>TOTAL POINTS EARNED</small><strong id="totalPoints">—</strong></button>
+  <button class="stat stat-action" id="statsModalButton3" type="button"><small>TOTAL EARTH TAPS</small><strong id="totalTaps">—</strong></button>
+  <button class="stat stat-action" id="statsModalButton4" type="button"><small>RANK</small><strong id="playerRank">—</strong></button>
  </div>
  <section class="game-card">
   <div class="map-head"><strong>Earth map</strong><small id="mapCount">0 claimed locations</small></div>
   <div class="map-tip">Tap Earth to earn points · Tap a dot to view a claim.</div>
   <div class="controls">
    <button class="tap-btn" id="tapButton" type="button">Tap Earth · +1 tap</button>
+   <button class="buy-point-btn" id="buyPointButton" type="button">Buy point</button>
    <button class="place-btn" id="retryButton" type="button" hidden>Submit 100 taps</button>
   </div>
   <div class="tap-progress">
@@ -137,18 +169,26 @@ header .brand .text p{margin:3px 0 0;color:#d9fff7;font-size:7px;line-height:1.1
   <div id="gameStatus" class="status" role="status" aria-live="polite">Connecting to P2P Social Game…</div>
  </section>
  <div class="columns">
-  <section class="panel"><h2>Earth leaderboard</h2><div id="leaderboard"><div class="muted">Loading players…</div></div></section>
+  <section class="panel"><button class="leaderboard-open" id="leaderboardModalButton" type="button">Earth leaderboard <span>View all ›</span></button><div id="leaderboard"><div class="muted">Loading players…</div></div></section>
   
  </div>
  <div class="notice" style="margin-top:6px;padding:6px 8px;font-size:9px;line-height:1.25">100 taps = 1 point · Higher claim points take the location · Game points are separate from wallet balance.</div>
 </main>
+<div class="game-modal" id="gameModal" hidden>
+ <div class="game-modal-backdrop" data-modal-close="true"></div>
+ <section class="game-modal-card" role="dialog" aria-modal="true" aria-labelledby="gameModalTitle">
+  <button class="game-modal-close" id="gameModalClose" type="button" aria-label="Close">×</button>
+  <h2 id="gameModalTitle">Game details</h2>
+  <div id="gameModalContent"></div>
+ </section>
+</div>
 <footer>P2P Social · Earth Game</footer>
 <script>
 const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null;
+let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[];
 let refreshTimer=null;
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const setStatus=(message,type="")=>{$("gameStatus").textContent=message;$("gameStatus").className="status"+(type?" "+type:"")};
@@ -166,6 +206,7 @@ function updateStats(){
  $("availablePoints").textContent=player?Number(player.available_points||0).toLocaleString():"0";
  $("totalPoints").textContent=player?Number(player.total_points||0).toLocaleString():"0";
  $("totalTaps").textContent=player?Number(player.total_taps||0).toLocaleString():"0";
+ $("playerRank").textContent=playerRank?("#"+playerRank):"—";
 }
 function drawGlobe(){
  if(globe)return;
@@ -204,7 +245,8 @@ function renderClaimsOnGlobe(){
 }
 function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
 function renderLeaderboard(rows){
- $("leaderboard").innerHTML=rows.length?rows.map((r,i)=>'<div class="row-item"><span><b class="rank">#'+(i+1)+'</b> '+escapeHtml(r.username)+'</span><strong>'+Number(r.total_points).toLocaleString()+' pts</strong></div>').join(''):'<div class="muted">No players yet. Be the first.</div>';
+ leaderboardRows=rows||[];
+ $("leaderboard").innerHTML=leaderboardRows.length?leaderboardRows.slice(0,3).map((r,i)=>'<div class="row-item"><span><b class="rank">#'+(i+1)+'</b> '+escapeHtml(r.username)+'</span><strong>'+Number(r.total_points).toLocaleString()+' pts</strong></div>').join(''):'<div class="muted">No players yet. Be the first.</div>';
 }
 function selectLocation(lat,lng,claim){
  const key=cellKey(lat,lng);
@@ -260,7 +302,13 @@ async function refreshGameData(){
  if(claimsRes.error)throw claimsRes.error;
  if(leadersRes.error)throw leadersRes.error;
  player=playerRes.data;claims=claimsRes.data||[];
- updateStats();renderLeaderboard(leadersRes.data||[]);renderGlobeData();
+ leaderboardRows=leadersRes.data||[];
+ if(player){
+  const {count:playersAhead,error:rankError}=await db.from("p2p_game_players").select("user_id",{count:"exact",head:true}).gt("total_points",Number(player.total_points||0));
+  if(rankError)throw rankError;
+  playerRank=(playersAhead||0)+1;
+ }else{playerRank=null;}
+ updateStats();renderLeaderboard(leaderboardRows);renderGlobeData();
  if(selected){const match=claims.find(c=>c.cell_key===selected.cell_key);if(match)selected.claim=match;}
 }
 function renderGlobeData(){if(globe){globe.pointsData(claims).labelsData(claims);$("mapCount").textContent=claims.length+" claimed locations";}renderClaimsList();}
@@ -292,6 +340,37 @@ async function init(){
   .subscribe();
  refreshTimer=setInterval(()=>refreshGameData().catch(e=>console.warn("Earth game refresh:",e)),20000);
 }
+function openGameModal(title,html){
+ $("gameModalTitle").textContent=title;
+ $("gameModalContent").innerHTML=html;
+ $("gameModal").hidden=false;
+ $("gameModalClose").focus();
+}
+function closeGameModal(){$("gameModal").hidden=true;}
+function openStatsModal(){
+ openGameModal("Your Earth game stats",'<div class="modal-stat-grid">'+
+  '<div class="modal-stat"><small>AVAILABLE POINTS</small><strong>'+escapeHtml($("availablePoints").textContent)+'</strong></div>'+
+  '<div class="modal-stat"><small>TOTAL POINTS EARNED</small><strong>'+escapeHtml($("totalPoints").textContent)+'</strong></div>'+
+  '<div class="modal-stat"><small>TOTAL EARTH TAPS</small><strong>'+escapeHtml($("totalTaps").textContent)+'</strong></div>'+
+  '<div class="modal-stat"><small>GLOBAL RANK</small><strong>'+escapeHtml($("playerRank").textContent)+'</strong></div></div>');
+}
+function openLeaderboardModal(){
+ const html=leaderboardRows.length?leaderboardRows.map((r,i)=>'<div class="modal-leader-row"><span><b class="rank">#'+(i+1)+'</b> '+escapeHtml(r.username)+'</span><strong>'+Number(r.total_points||0).toLocaleString()+' pts</strong></div>').join(''):'<p class="modal-note">No leaderboard players yet.</p>';
+ openGameModal("Earth leaderboard",html);
+}
+function openBuyPointModal(){
+ openGameModal("Buy Earth points",'<p class="modal-note">Point purchases are not enabled yet. No payment will be taken.</p><p class="modal-note">You can earn 1 Earth point for every 100 taps. Earned points are added to your available balance and can be placed on the Earth map.</p><button class="modal-action" type="button" id="buyPointGotIt">Got it</button>');
+ $("buyPointGotIt").addEventListener("click",closeGameModal);
+}
+$("statsModalButton").addEventListener("click",openStatsModal);
+$("statsModalButton2").addEventListener("click",openStatsModal);
+$("statsModalButton3").addEventListener("click",openStatsModal);
+$("statsModalButton4").addEventListener("click",openStatsModal);
+$("leaderboardModalButton").addEventListener("click",openLeaderboardModal);
+$("buyPointButton").addEventListener("click",openBuyPointModal);
+$("gameModalClose").addEventListener("click",closeGameModal);
+$("gameModal").addEventListener("click",e=>{if(e.target.dataset.modalClose==="true")closeGameModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&& !$("gameModal").hidden)closeGameModal();});
 $("tapButton").addEventListener("click",addTap);
 $("retryButton").addEventListener("click",submitTapBatch);
 $("placeButton").addEventListener("click",placePoints);

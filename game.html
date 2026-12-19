@@ -94,8 +94,9 @@ function updateStats(){
  $("totalTaps").textContent=player?Number(player.total_taps||0).toLocaleString():"0";
 }
 function drawGlobe(){
- if(typeof Globe!=="function"){$("globeViz").innerHTML='<div class="status error">Earth map could not load. Check your connection and reload.</div>';return;}
- const width=window.innerWidth;
+ if(globe)return;
+ if(typeof Globe!=="function"){$("globeViz").innerHTML='<div class="status error">Earth map library could not load. Check your connection and reload.</div>';return;}
+ const width=Math.max(1,document.getElementById("globeViz").clientWidth||window.innerWidth);
  globe=Globe()(document.getElementById("globeViz"))
   .width(width).height(window.innerHeight)
   .backgroundColor("rgba(0,0,0,0)")
@@ -203,13 +204,22 @@ async function init(){
  if(!profile||!(profile.username||profile.display_name)){setStatus("Set your P2P Social username before playing.","error");$("tapButton").disabled=true;return;}
  try{pendingTaps=Math.max(0,Number(localStorage.getItem("p2p-earth-pending-"+session.user.id)||0));}catch(e){}
  renderProgress();$("tapButton").disabled=false;
- await refreshGameData();drawGlobe();
- setStatus("Welcome, @"+(profile.username||profile.display_name)+". Tap Earth 100 times to earn your first point.","good");
+ // Render the Earth independently of game-table queries. A temporary Supabase
+ // or leaderboard failure must never prevent the map itself from appearing.
+ drawGlobe();
+ setStatus("Earth loaded. Connecting your game data…");
+ try{
+  await refreshGameData();
+  setStatus("Welcome, @"+(profile.username||profile.display_name)+". Tap Earth 100 times to earn your first point.","good");
+ }catch(dataError){
+  console.error("Earth game data:",dataError);
+  setStatus("Earth is ready, but game data could not load: "+(dataError.message||"connection error"),"error");
+ }
  db.channel("p2p-earth-game-live")
   .on("postgres_changes",{event:"*",schema:"public",table:"p2p_game_earth_claims"},()=>refreshGameData().catch(e=>setStatus(e.message,"error")))
   .on("postgres_changes",{event:"*",schema:"public",table:"p2p_game_players"},()=>refreshGameData().catch(e=>setStatus(e.message,"error")))
   .subscribe();
- refreshTimer=setInterval(()=>refreshGameData().catch(()=>{}),20000);
+ refreshTimer=setInterval(()=>refreshGameData().catch(e=>console.warn("Earth game refresh:",e)),20000);
 }
 $("tapButton").addEventListener("click",addTap);
 $("retryButton").addEventListener("click",submitTapBatch);

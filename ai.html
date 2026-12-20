@@ -108,18 +108,30 @@ header,.chat-shell,.hud-panel,.composer,.small-btn,.suggestion,.teach-panel,.tea
  .teach-panel{max-height:240px;padding:7px}
 }
 
+
+/* Minimal Q&A interface; teaching tools live inside the menu */
+#aiStage,.intro{display:none!important}
+main{padding-top:70px}
+.chat-shell{max-width:820px}
+.top-actions{position:relative;align-items:center}
+.ai-menu{position:absolute;right:0;top:calc(100% + 7px);z-index:20;min-width:175px;padding:5px;border:1px solid rgba(100,244,255,.48);border-radius:10px;background:rgba(2,20,34,.96);box-shadow:0 8px 28px #0009;backdrop-filter:blur(18px)}
+.ai-menu[hidden],#teachPanel[hidden]{display:none!important}
+.ai-menu button{width:100%;text-align:left;border:0;border-radius:7px;padding:10px;background:transparent;color:#caffff;font-size:10px;cursor:pointer}
+.ai-menu button:hover{background:#0c667466}
+#teachPanel{flex:0 0 auto}
+.composer-wrap{padding-top:9px}
+@media(max-width:600px){main{padding-top:60px}.chat-shell{max-width:none}.ai-menu{min-width:155px}}
+
 </style>
 </head>
 <body>
 <div id="globeWrap"><div id="globeViz"></div></div>
 <header><div class="head-left"><button class="back" type="button" onclick="location.href='profile.html'" aria-label="Back to profile">‹</button><div class="brand"><img src="./p2p-logo.svg" alt="P2P Social"><div><strong>P2P <span>Social AI</span></strong><small>CONNECT • LEARN • BUILD</small></div></div></div><div class="head-status" id="connectionState">Connecting…</div></header>
 <main>
- <section id="aiStage" aria-label="P2P Social AI holographic Earth interface"><div class="hud-panel hud-left"><strong>NEURAL NETWORK</strong>LANGUAGE ENGINE<div class="meter"><i></i></div>CONTEXT: ACTIVE<br>KNOWLEDGE: SYNCED</div><div class="hud-panel hud-right"><strong>EARTH SYSTEM</strong>GLOBAL CONNECTION<div class="meter"><i style="width:91%"></i></div>TON • USDT • P2P<br>LIVE INTERFACE</div><div class="ai-core"><div class="ai-beam"></div><div class="ai-chip"><span>AI</span></div><div class="ai-ring"></div><div class="ai-ring r2"></div></div><div class="hud-panel hud-low-left"><strong>RESPONSE LOGIC</strong>UNDERSTAND → REASON</div><div class="hud-panel hud-low-right"><strong>LEARNING BASE</strong>SQL KNOWLEDGE STORE</div></section>
- <div class="intro"><h1>P2P SOCIAL AI</h1><p>Intelligence connected to one world.</p></div>
  <section class="chat-shell" aria-label="P2P Social AI chat">
-  <div class="chat-top"><div><div class="chat-title">AI Assistant</div><div class="chat-subtitle">SQL-powered AI · P2P Social knowledge</div></div><div class="top-actions"><button class="small-btn" id="newChat" type="button">＋ New chat</button></div></div>
-  <div class="messages" id="messages" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>How can I help you?</h2><p>I can explain P2P Social, TON, USDT, Bicycle, trading, wallets, business plans, and general topics. I will be clear when I do not know something.</p><div class="suggestions"><button class="suggestion" data-prompt="Explain how P2P Social works.">How does P2P Social work?</button><button class="suggestion" data-prompt="Explain TON wallets and wallet contract versions.">Explain TON wallets</button><button class="suggestion" data-prompt="Help me plan a new feature for P2P Social.">Plan a new feature</button></div></div></div>
-  <div class="composer-wrap"><div class="coming"><span>Image and video understanding</span><strong>Coming soon</strong></div><form class="composer" id="chatForm"><button class="attach" type="button" disabled title="Image and video support is coming soon">＋</button><textarea id="prompt" rows="1" maxlength="6000" placeholder="Message P2P Social AI…" autocomplete="off"></textarea><button class="send" id="send" type="submit" aria-label="Send message">↑</button></form><div class="status" id="status">Sign in to start chatting.</div></div>
+  <div class="chat-top"><div><div class="chat-title">AI Assistant</div><div class="chat-subtitle">SQL-powered AI · P2P Social knowledge</div></div><div class="top-actions"><button class="small-btn" id="menuBtn" type="button" aria-expanded="false">Menu ▾</button><button class="small-btn" id="newChat" type="button">＋ New chat</button><div class="ai-menu" id="aiMenu" hidden><button type="button" id="teachMenuItem" hidden>AI Teaching Center</button></div></div></div>
+  <div class="messages" id="messages" aria-live="polite"><div class="welcome" id="welcome"><h2>Ask P2P Social AI</h2><p>Type a question below to get an answer.</p></div></div>
+  <div class="composer-wrap"><form class="composer" id="chatForm"><textarea id="prompt" rows="1" maxlength="6000" placeholder="Ask a question…" autocomplete="off"></textarea><button class="send" id="send" type="submit" aria-label="Send message">↑</button></form><div class="status" id="status">Sign in to start chatting.</div></div>
  </section>
 </main>
 <div class="earth-zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button></div>
@@ -190,7 +202,7 @@ function createTeachPanel(){
  if(!isAdmin)return;
  const panel=document.createElement("section");panel.className="teach-panel";
  panel.innerHTML='<div class="teach-head"><strong>AI TEACHING CENTER</strong><span>ADMIN · SQL KNOWLEDGE</span></div><p class="teach-help">Create reusable knowledge and response rules. Each saved lesson is supplied to the AI when it answers users.</p><form id="teachForm"><label>Word / topic<input id="knowledgeTitle" maxlength="120" placeholder="Example: Available Balance" required></label><label>Meaning / facts<textarea id="knowledgeMeaning" maxlength="5000" rows="2" placeholder="What does this word or topic mean? Add verified facts." required></textarea></label><label>Trigger words / example questions<textarea id="knowledgeTriggers" maxlength="2500" rows="2" placeholder="available balance, spendable funds, how much can I withdraw?"></textarea></label><label>Expected response<textarea id="knowledgeResponse" maxlength="5000" rows="3" placeholder="Write the answer the AI should give when this topic is asked." required></textarea></label><label>Response logic / conditions<textarea id="knowledgeLogic" maxlength="5000" rows="3" placeholder="Example: Explain available vs locked balance. Never claim a live amount unless retrieved from the wallet database. Give steps in order."></textarea></label><button type="submit">＋ Save teaching rule</button></form><div id="knowledgeStatus" class="teach-status"></div><div class="knowledge-list" id="knowledgeList"></div>';
- document.querySelector(".chat-shell").append(panel);
+ panel.id="teachPanel";panel.hidden=true;document.querySelector(".chat-shell").append(panel);
  const style=document.createElement("style");style.textContent=`.teach-panel{padding:13px;border-top:1px solid #50eaff44;background:linear-gradient(145deg,#031c2ddd,#04101fef);max-height:340px;overflow:auto}.teach-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#9efff7;letter-spacing:.7px}.teach-head span,.teach-status,.teach-help,.knowledge-empty{font-size:9px;color:#b7d7e7}.teach-help{line-height:1.5;margin:7px 0 10px}.teach-panel form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.teach-panel label{display:grid;gap:4px;font-size:9px;color:#bdeeff}.teach-panel label:nth-child(4),.teach-panel label:nth-child(5){grid-column:1/-1}.teach-panel input,.teach-panel textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #4cbed066;background:#041426;color:white;font:11px Arial;resize:vertical}.teach-panel input:focus,.teach-panel textarea:focus{outline:1px solid #3bfff0}.teach-panel form button{grid-column:1/-1;border:1px solid #5effef88;border-radius:8px;background:linear-gradient(90deg,#087f73,#008cba);color:white;padding:10px;font-size:10px;font-weight:800}.teach-status{padding-top:7px}.knowledge-list{display:grid;gap:6px;margin-top:8px}.knowledge-item{display:flex;justify-content:space-between;gap:8px;padding:8px;border:1px solid #4cbed044;border-radius:8px;font-size:10px}.knowledge-item p{margin-top:3px;color:#c6dced;font-size:9px;white-space:pre-wrap}.knowledge-item button{border:0;border-radius:7px;background:#743c46;color:white;padding:7px 9px;font-size:9px;align-self:center}@media(max-width:600px){.teach-panel form{grid-template-columns:1fr}.teach-panel label:nth-child(4),.teach-panel label:nth-child(5){grid-column:auto}}`;
  document.head.append(style);
  panel.querySelector("#teachForm").addEventListener("submit",async e=>{
@@ -216,13 +228,16 @@ async function init(){
  const {data:profile,error:profileError}=await sb.from("profiles").select("is_admin,role").eq("id",session.user.id).maybeSingle();
  if(profileError)console.warn("AI profile role:",profileError);
  isAdmin=!!(profile?.is_admin||profile?.role==="admin"||profile?.role==="super_admin");
- if(isAdmin)createTeachPanel();
- status("Ready. Ask your first question.","good");
+ if(isAdmin){createTeachPanel();$("teachMenuItem").hidden=false;}
+ status("Ready. Ask your question.","good");
 }
 $("chatForm").addEventListener("submit",e=>{e.preventDefault();sendMessage($("prompt").value);});
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("chatForm").requestSubmit();}});
+$("menuBtn").addEventListener("click",()=>{const open=$("aiMenu").hidden;$("aiMenu").hidden=!open;$("menuBtn").setAttribute("aria-expanded",String(open));});
+$("teachMenuItem").addEventListener("click",()=>{const panel=$("teachPanel");if(!panel)return;panel.hidden=!panel.hidden;$("aiMenu").hidden=true;$("menuBtn").setAttribute("aria-expanded","false");if(!panel.hidden)panel.scrollIntoView({behavior:"smooth",block:"nearest"});});
+document.addEventListener("click",e=>{if(!$("aiMenu").hidden&&!e.target.closest(".top-actions")){$("aiMenu").hidden=true;$("menuBtn").setAttribute("aria-expanded","false");}});
 $("newChat").addEventListener("click",()=>{conversationId=null;$("messages").innerHTML='<div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>New conversation</h2><p>What would you like to explore?</p></div>';status("Started a new conversation.","good");});
-document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>sendMessage(b.dataset.prompt)));
+
 sb.auth.onAuthStateChange((event,newSession)=>{session=newSession;if(event==="SIGNED_OUT")location.href="index.html";});
 init().catch(e=>{console.error("P2P Social AI init:",e);$("connectionState").textContent="Connection issue";status(e.message||"Could not initialize AI.","error");});
 </script>

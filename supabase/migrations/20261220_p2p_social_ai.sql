@@ -33,3 +33,6 @@ create index if not exists p2p_ai_knowledge_created_idx
   on public.p2p_ai_knowledge(created_at desc);
 alter table public.p2p_ai_knowledge enable row level security;
 -- No client policies: only the authenticated Edge Function's service-role client can read or write knowledge.
+
+GRANT ALL ON TABLE public.p2p_ai_conversations TO service_role;
+GRANT ALL ON TABLE public.p2p_ai_knowledge TO service_role;

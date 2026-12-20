@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#087f73">
+<title>P2P Social AI</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/globe.gl"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;font-family:Arial,sans-serif;color:#edf6ff;background:#020711}body{min-height:100vh;min-height:100dvh;overflow:hidden}
+#globeWrap{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 50% 48%,#173d54 0%,#0a1c30 47%,#020711 100%);overflow:hidden;touch-action:pan-y}
+#globeWrap:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 8% 14%,#fff 50%,transparent 100%),radial-gradient(1px 1px at 21% 72%,#ffffffbb 50%,transparent 100%),radial-gradient(1px 1px at 47% 19%,#ffffffbb 50%,transparent 100%),radial-gradient(1px 1px at 73% 61%,#ffffffaa 50%,transparent 100%),radial-gradient(1px 1px at 89% 28%,#ffffffcc 50%,transparent 100%)}
+#globeViz{position:absolute;inset:0;width:100%;height:100%}#globeViz canvas{display:block;outline:none}
+header{position:fixed;z-index:5;top:8px;left:8px;right:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid rgba(190,231,255,.25);border-radius:15px;background:rgba(3,18,32,.56);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);box-shadow:0 8px 25px #0003}
+.head-left{display:flex;align-items:center;gap:10px;min-width:0}.back{width:34px;height:34px;border:0;border-radius:10px;background:#ffffff20;color:white;font-size:23px;cursor:pointer}.brand{display:flex;align-items:center;gap:8px;min-width:0}.brand img{width:34px;height:34px;object-fit:contain}.brand strong{font-size:14px;white-space:nowrap}.brand strong span{color:#a8eee2}.brand small{display:block;color:#c6dced;font-size:8px;letter-spacing:.6px;margin-top:3px}
+.head-status{font-size:10px;color:#b9e8dc;white-space:nowrap}
+main{position:relative;z-index:2;height:100dvh;max-width:1000px;margin:0 auto;padding:68px 12px 12px;display:flex;flex-direction:column;pointer-events:none}
+.intro{align-self:center;margin:7px auto 10px;text-align:center;text-shadow:0 2px 8px #001;pointer-events:none}.intro h1{font-size:clamp(18px,3vw,25px);margin:0 0 4px}.intro p{font-size:11px;color:#d4e8f5;margin:0}
+.chat-shell{pointer-events:auto;display:flex;flex-direction:column;min-height:0;flex:1;width:100%;max-width:760px;margin:0 auto 4px;border:1px solid rgba(190,231,255,.30);border-radius:19px;background:rgba(3,19,34,.52);backdrop-filter:blur(15px) saturate(145%);-webkit-backdrop-filter:blur(15px) saturate(145%);box-shadow:0 15px 40px #0004,inset 0 1px 0 #ffffff1a;overflow:hidden}
+.chat-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #c4e4f21e}.chat-title{font-size:12px;font-weight:800}.chat-subtitle{font-size:9px;color:#c3d8e6;margin-top:3px}.top-actions{display:flex;gap:6px}.small-btn{border:1px solid #c4e4f244;border-radius:9px;background:#ffffff12;color:#fff;padding:8px 10px;font-size:10px;font-weight:700;cursor:pointer}
+.messages{flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.welcome{margin:auto;text-align:center;max-width:440px;padding:20px 10px}.welcome-mark{width:48px;height:48px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,#075e54,#10a889);display:grid;place-items:center;font-size:23px;box-shadow:0 8px 25px #087f7355}.welcome h2{font-size:17px;margin:0 0 7px}.welcome p{font-size:11px;line-height:1.6;color:#c5d8e5;margin:0 0 15px}.suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}.suggestion{border:1px solid #c4e4f244;border-radius:12px;padding:9px 11px;background:#ffffff10;color:#eaf7ff;font-size:10px;cursor:pointer}
+.message{max-width:88%;display:flex;flex-direction:column;gap:4px}.message.user{align-self:flex-end}.message.assistant{align-self:flex-start}.bubble{padding:11px 13px;border-radius:14px;font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.user .bubble{background:linear-gradient(135deg,#075e54,#087f73);color:#fff;border-bottom-right-radius:4px}.assistant .bubble{background:rgba(225,244,255,.12);border:1px solid #c4e4f222;color:#f2f8ff;border-bottom-left-radius:4px}.message-meta{font-size:8px;color:#b4cad8;padding:0 4px}.typing{display:inline-flex;gap:4px;align-items:center}.typing i{width:5px;height:5px;border-radius:50%;background:#9ce9d7;animation:pulse 1s infinite alternate}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}@keyframes pulse{to{opacity:.25;transform:translateY(-3px)}}
+.composer-wrap{padding:10px 11px max(10px,env(safe-area-inset-bottom));border-top:1px solid #c4e4f21e;background:rgba(0,8,18,.20)}.coming{font-size:9px;color:#c6dced;margin:0 2px 8px;display:flex;justify-content:space-between;gap:8px}.composer{display:flex;align-items:flex-end;gap:8px;padding:7px;border:1px solid #c4e4f24a;border-radius:15px;background:rgba(1,12,23,.58)}.composer textarea{flex:1;min-width:0;max-height:120px;min-height:40px;resize:vertical;border:0;outline:0;background:transparent;color:#fff;padding:10px 7px;font:12px Arial;line-height:1.4}.composer textarea::placeholder{color:#a9bdca}.send{width:40px;height:40px;flex:0 0 40px;border:0;border-radius:11px;background:linear-gradient(135deg,#075e54,#10a889);color:#fff;font-size:19px;cursor:pointer}.send:disabled{opacity:.45;cursor:not-allowed}.attach{width:38px;height:38px;flex:0 0 38px;border:1px solid #c4e4f233;border-radius:11px;background:#ffffff0c;color:#d9edf8;font-size:16px;opacity:.65;cursor:not-allowed}
+.status{font-size:10px;color:#d4e8f5;min-height:15px;padding:5px 3px 0}.status.error{color:#ffb7b7}.status.good{color:#a9f3d9}
+.earth-zoom{position:fixed;right:12px;bottom:14px;z-index:4;display:flex;flex-direction:column;gap:6px}.earth-zoom button{width:35px;height:35px;border:1px solid #c4e4f244;border-radius:10px;background:#061a2cbb;color:#fff;font-size:20px;backdrop-filter:blur(8px)}
+body.night-mode{background:#020711;color:#edf6ff}
+@media(min-width:800px){main{padding-top:78px}.chat-shell{max-height:calc(100dvh - 125px)}.intro{margin-top:4px;margin-bottom:8px}}
+@media(max-width:600px){header{top:5px;left:5px;right:5px;padding:7px 8px}.brand img{width:29px;height:29px}.brand strong{font-size:12px}.head-status{font-size:8px}main{padding:58px 6px 5px}.intro{margin:5px auto 7px}.intro h1{font-size:17px}.intro p{font-size:9px}.chat-shell{border-radius:15px}.chat-top{padding:8px 9px}.messages{padding:10px}.message{max-width:94%}.bubble{font-size:11px}.composer-wrap{padding:8px 8px max(8px,env(safe-area-inset-bottom))}.coming{font-size:8px}}
+</style>
+</head>
+<body>
+<div id="globeWrap"><div id="globeViz"></div></div>
+<header><div class="head-left"><button class="back" type="button" onclick="location.href='profile.html'" aria-label="Back to profile">‹</button><div class="brand"><img src="./p2p-logo.svg" alt="P2P Social"><div><strong>P2P <span>Social AI</span></strong><small>CONNECT • LEARN • BUILD</small></div></div></div><div class="head-status" id="connectionState">Connecting…</div></header>
+<main>
+ <div class="intro"><h1>Your P2P Social AI</h1><p>Ask, learn, plan and solve problems with an AI assistant.</p></div>
+ <section class="chat-shell" aria-label="P2P Social AI chat">
+  <div class="chat-top"><div><div class="chat-title">AI Assistant</div><div class="chat-subtitle">GPT-powered · P2P Social knowledge</div></div><div class="top-actions"><button class="small-btn" id="newChat" type="button">＋ New chat</button></div></div>
+  <div class="messages" id="messages" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>How can I help you?</h2><p>I can explain P2P Social, TON, USDT, Bicycle, trading, wallets, business plans, and general topics. I will be clear when I do not know something.</p><div class="suggestions"><button class="suggestion" data-prompt="Explain how P2P Social works.">How does P2P Social work?</button><button class="suggestion" data-prompt="Explain TON wallets and wallet contract versions.">Explain TON wallets</button><button class="suggestion" data-prompt="Help me plan a new feature for P2P Social.">Plan a new feature</button></div></div></div>
+  <div class="composer-wrap"><div class="coming"><span>Image and video understanding</span><strong>Coming soon</strong></div><form class="composer" id="chatForm"><button class="attach" type="button" disabled title="Image and video support is coming soon">＋</button><textarea id="prompt" rows="1" maxlength="6000" placeholder="Message P2P Social AI…" autocomplete="off"></textarea><button class="send" id="send" type="submit" aria-label="Send message">↑</button></form><div class="status" id="status">Sign in to start chatting.</div></div>
+ </section>
+</main>
+<div class="earth-zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button></div>
+<script>
+"use strict";
+const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
+const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let session=null,conversationId=null,busy=false,globe=null,isAdmin=false,knowledge=[];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function status(message,type=""){$("status").textContent=message;$("status").className="status"+(type?" "+type:"");}
+function drawEarth(){
+ if(globe||typeof Globe!=="function")return;
+ const el=$("globeViz");
+ globe=Globe()(el).width(window.innerWidth).height(window.innerHeight).backgroundColor("rgba(0,0,0,0)")
+ .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
+ .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
+ .showAtmosphere(true).atmosphereColor("#42c9b0").atmosphereAltitude(.16);
+ const c=globe.controls();c.autoRotate=true;c.autoRotateSpeed=.32;c.enableRotate=true;c.enableZoom=true;c.enablePan=false;c.enableDamping=true;
+ globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));globe.renderer().setClearColor(0x000000,0);
+ globe.pointOfView({lat:15,lng:12,altitude:2.6},0);
+ const zoom=f=>{if(!globe)return;const p=globe.pointOfView();globe.pointOfView({lat:p.lat,lng:p.lng,altitude:Math.max(1.2,Math.min(7,p.altitude*f))},400)};
+ $("zoomIn").addEventListener("click",()=>zoom(.75));$("zoomOut").addEventListener("click",()=>zoom(1.33));
+ window.addEventListener("resize",()=>globe&&globe.width(window.innerWidth).height(window.innerHeight),{passive:true});
+}
+function addMessage(role,content){
+ $("welcome")?.remove();
+ const item=document.createElement("div");item.className="message "+role;
+ const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=content;
+ const meta=document.createElement("div");meta.className="message-meta";meta.textContent=role==="user"?"You":"P2P Social AI";
+ item.append(bubble,meta);$("messages").append(item);$("messages").scrollTop=$("messages").scrollHeight;
+ return item;
+}
+function typingMessage(){
+ $("welcome")?.remove();
+ const item=document.createElement("div");item.className="message assistant";item.id="typing";
+ item.innerHTML='<div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div><div class="message-meta">P2P Social AI is thinking</div>';
+ $("messages").append(item);$("messages").scrollTop=$("messages").scrollHeight;return item;
+}
+function setBusy(value){busy=value;$("send").disabled=value;$("prompt").disabled=value;$("send").textContent=value?"…":"↑";}
+async function sendMessage(text){
+ const message=String(text||"").trim();if(!message||busy)return;
+ if(!session){status("Please sign in to use P2P Social AI.","error");return;}
+ if(message.length>6000){status("Message is too long. Maximum 6,000 characters.","error");return;}
+ addMessage("user",message);$("prompt").value="";setBusy(true);status("Sending your message…");
+ const typing=typingMessage();
+ try{
+  const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"chat",conversation_id:conversationId,message}});
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||"AI request failed.");
+  conversationId=data.conversation_id||conversationId;
+  typing.remove();addMessage("assistant",data.reply||"I could not generate a response. Please try again.");
+  status("Response ready.","good");
+ }catch(e){typing.remove();addMessage("assistant","I couldn't reach the AI service. Please try again in a moment. If this continues, the administrator needs to configure the AI service.");status(e.message||"AI service unavailable.","error");}
+ finally{setBusy(false);$("prompt").focus();}
+}
+async function loadKnowledge(){
+ if(!isAdmin)return;
+ try{const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"knowledge_list"}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Could not load AI knowledge.");knowledge=data.items||[];renderKnowledge();}
+ catch(e){$("knowledgeStatus").textContent=e.message||"Knowledge list unavailable.";}
+}
+function renderKnowledge(){
+ const box=$("knowledgeList");if(!box)return;
+ box.innerHTML=knowledge.length?knowledge.map(k=>'<div class="knowledge-item"><div><strong>'+esc(k.title)+'</strong><p>'+esc(k.content.slice(0,220))+'</p></div><button type="button" data-delete="'+esc(k.id)+'">Delete</button></div>').join(''):'<p class="knowledge-empty">No custom knowledge added yet. Add verified P2P Social information below.</p>';
+}
+function createTeachPanel(){
+ if(!isAdmin)return;
+ const panel=document.createElement("section");panel.className="teach-panel";panel.innerHTML='<div class="teach-head"><strong>Teach AI · Admin</strong><span>Knowledge base</span></div><form id="teachForm"><input id="knowledgeTitle" maxlength="120" placeholder="Knowledge title" required><textarea id="knowledgeContent" maxlength="12000" rows="4" placeholder="Add verified instructions, product details, feature rules or corrections…" required></textarea><button type="submit">＋ Add knowledge</button></form><div id="knowledgeStatus" class="teach-status"></div><div id="knowledgeList" class="knowledge-list"></div>';
+ document.querySelector(".chat-shell").append(panel);
+ panel.style.cssText="padding:12px;border-top:1px solid #c4e4f21e;background:rgba(3,19,34,.72);max-height:220px;overflow:auto";
+ const style=document.createElement("style");style.textContent=".teach-head{display:flex;justify-content:space-between;font-size:11px;margin-bottom:8px}.teach-head span,.teach-status,.knowledge-empty{font-size:9px;color:#c6dced}.teach-panel form{display:grid;gap:6px}.teach-panel input,.teach-panel textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #c4e4f244;background:#061a2c;color:white;font:11px Arial}.teach-panel form button,.knowledge-item button{border:0;border-radius:8px;background:#087f73;color:white;padding:8px 10px;font-size:10px;font-weight:700}.knowledge-list{display:grid;gap:6px;margin-top:8px}.knowledge-item{display:flex;justify-content:space-between;gap:8px;padding:7px;border:1px solid #c4e4f222;border-radius:8px;font-size:10px}.knowledge-item p{margin-top:3px;color:#c6dced;font-size:9px;white-space:pre-wrap}.knowledge-item button{background:#743c46;align-self:center}";
+ document.head.append(style);
+ panel.querySelector("#teachForm").addEventListener("submit",async e=>{
+  e.preventDefault();const title=$("knowledgeTitle").value.trim(),content=$("knowledgeContent").value.trim();if(!title||!content)return;
+  $("knowledgeStatus").textContent="Saving verified knowledge…";
+  try{const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"knowledge_add",title,content}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Save failed.");$("knowledgeTitle").value="";$("knowledgeContent").value="";$("knowledgeStatus").textContent="Knowledge added. It will be included in future AI answers.";await loadKnowledge();}
+  catch(err){$("knowledgeStatus").textContent=err.message||"Could not save knowledge.";}
+ });
+ panel.querySelector("#knowledgeList").addEventListener("click",async e=>{
+  const id=e.target?.dataset?.delete;if(!id)return;
+  if(!confirm("Delete this AI knowledge item?"))return;
+  try{const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"knowledge_delete",id}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Delete failed.");await loadKnowledge();}
+  catch(err){$("knowledgeStatus").textContent=err.message||"Delete failed.";}
+ });
+ loadKnowledge();
+}
+async function init(){
+ drawEarth();
+ const {data,error}=await sb.auth.getSession();if(error)throw error;session=data.session;
+ if(!session){$("connectionState").textContent="Sign in required";status("Sign in to P2P Social to chat with AI.","error");$("prompt").disabled=true;$("send").disabled=true;return;}
+ $("connectionState").textContent="Account connected";
+ const {data:profile,error:profileError}=await sb.from("profiles").select("is_admin,role").eq("id",session.user.id).maybeSingle();
+ if(profileError)console.warn("AI profile role:",profileError);
+ isAdmin=!!(profile?.is_admin||profile?.role==="admin"||profile?.role==="super_admin");
+ if(isAdmin)createTeachPanel();
+ status("Ready. Ask your first question.","good");
+}
+$("chatForm").addEventListener("submit",e=>{e.preventDefault();sendMessage($("prompt").value);});
+$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("chatForm").requestSubmit();}});
+$("newChat").addEventListener("click",()=>{conversationId=null;$("messages").innerHTML='<div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>New conversation</h2><p>What would you like to explore?</p></div>';status("Started a new conversation.","good");});
+document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>sendMessage(b.dataset.prompt)));
+sb.auth.onAuthStateChange((event,newSession)=>{session=newSession;if(event==="SIGNED_OUT")location.href="index.html";});
+init().catch(e=>{console.error("P2P Social AI init:",e);$("connectionState").textContent="Connection issue";status(e.message||"Could not initialize AI.","error");});
+</script>
+<script src="./js/theme.js" defer></script>
+</body>
+</html>

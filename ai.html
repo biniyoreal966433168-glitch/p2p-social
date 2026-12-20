@@ -36,7 +36,7 @@ body.night-mode{background:#020711;color:#edf6ff}
 <main>
  <div class="intro"><h1>Your P2P Social AI</h1><p>Ask, learn, plan and solve problems with an AI assistant.</p></div>
  <section class="chat-shell" aria-label="P2P Social AI chat">
-  <div class="chat-top"><div><div class="chat-title">AI Assistant</div><div class="chat-subtitle">GPT-powered · P2P Social knowledge</div></div><div class="top-actions"><button class="small-btn" id="newChat" type="button">＋ New chat</button></div></div>
+  <div class="chat-top"><div><div class="chat-title">AI Assistant</div><div class="chat-subtitle">SQL-powered AI · P2P Social knowledge</div></div><div class="top-actions"><button class="small-btn" id="newChat" type="button">＋ New chat</button></div></div>
   <div class="messages" id="messages" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>How can I help you?</h2><p>I can explain P2P Social, TON, USDT, Bicycle, trading, wallets, business plans, and general topics. I will be clear when I do not know something.</p><div class="suggestions"><button class="suggestion" data-prompt="Explain how P2P Social works.">How does P2P Social work?</button><button class="suggestion" data-prompt="Explain TON wallets and wallet contract versions.">Explain TON wallets</button><button class="suggestion" data-prompt="Help me plan a new feature for P2P Social.">Plan a new feature</button></div></div></div>
   <div class="composer-wrap"><div class="coming"><span>Image and video understanding</span><strong>Coming soon</strong></div><form class="composer" id="chatForm"><button class="attach" type="button" disabled title="Image and video support is coming soon">＋</button><textarea id="prompt" rows="1" maxlength="6000" placeholder="Message P2P Social AI…" autocomplete="off"></textarea><button class="send" id="send" type="submit" aria-label="Send message">↑</button></form><div class="status" id="status">Sign in to start chatting.</div></div>
  </section>
@@ -87,7 +87,7 @@ async function sendMessage(text){
  addMessage("user",message);$("prompt").value="";setBusy(true);status("Sending your message…");
  const typing=typingMessage();
  try{
-  const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"chat",conversation_id:conversationId,message}});
+  const {data,error}=await sb.rpc("p2p_ai_chat",{p_message:message,p_conversation_id:conversationId});
   if(error)throw error;
   if(!data?.success)throw new Error(data?.error||"AI request failed.");
   conversationId=data.conversation_id||conversationId;
@@ -98,7 +98,7 @@ async function sendMessage(text){
 }
 async function loadKnowledge(){
  if(!isAdmin)return;
- try{const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"knowledge_list"}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Could not load AI knowledge.");knowledge=data.items||[];renderKnowledge();}
+ try{const {data,error}=await sb.rpc("p2p_ai_knowledge_list");if(error)throw error;if(!data?.success)throw new Error(data?.error||"Could not load AI knowledge.");knowledge=data.items||[];renderKnowledge();}
  catch(e){$("knowledgeStatus").textContent=e.message||"Knowledge list unavailable.";}
 }
 function renderKnowledge(){
@@ -115,13 +115,13 @@ function createTeachPanel(){
  panel.querySelector("#teachForm").addEventListener("submit",async e=>{
   e.preventDefault();const title=$("knowledgeTitle").value.trim(),content=$("knowledgeContent").value.trim();if(!title||!content)return;
   $("knowledgeStatus").textContent="Saving verified knowledge…";
-  try{const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"knowledge_add",title,content}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Save failed.");$("knowledgeTitle").value="";$("knowledgeContent").value="";$("knowledgeStatus").textContent="Knowledge added. It will be included in future AI answers.";await loadKnowledge();}
+  try{const {data,error}=await sb.rpc("p2p_ai_knowledge_add",{p_title:title,p_content:content});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Save failed.");$("knowledgeTitle").value="";$("knowledgeContent").value="";$("knowledgeStatus").textContent="Knowledge added. It will be included in future AI answers.";await loadKnowledge();}
   catch(err){$("knowledgeStatus").textContent=err.message||"Could not save knowledge.";}
  });
  panel.querySelector("#knowledgeList").addEventListener("click",async e=>{
   const id=e.target?.dataset?.delete;if(!id)return;
   if(!confirm("Delete this AI knowledge item?"))return;
-  try{const {data,error}=await sb.functions.invoke("p2p-social-ai",{body:{action:"knowledge_delete",id}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Delete failed.");await loadKnowledge();}
+  try{const {data,error}=await sb.rpc("p2p_ai_knowledge_delete",{p_id:id});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Delete failed.");await loadKnowledge();}
   catch(err){$("knowledgeStatus").textContent=err.message||"Delete failed.";}
  });
  loadKnowledge();

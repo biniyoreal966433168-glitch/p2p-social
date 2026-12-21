@@ -1,4 +1,4 @@
-name: Build P2P Social Android APKs
+name: Build P2P Social Full Android APK
 
 on:
   workflow_dispatch:
@@ -37,25 +37,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build both Android apps
+      - name: Build the complete P2P Social app
         working-directory: android-terminal
-        run: gradle --no-daemon assembleSocialDebug assembleTerminalDebug
-      - name: Upload APK build artifacts
+        run: gradle --no-daemon assembleSocialDebug
+      - name: Prepare single full-app APK
+        run: |
+          mkdir -p release
+          cp android-terminal/app/build/outputs/apk/social/debug/*.apk release/P2P-Social-Full-Android.apk
+          test -s release/P2P-Social-Full-Android.apk
+      - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: p2p-social-android-apks
-          path: |
-            android-terminal/app/build/outputs/apk/social/debug/*.apk
-            android-terminal/app/build/outputs/apk/terminal/debug/*.apk
+          name: p2p-social-full-android-apk
+          path: release/P2P-Social-Full-Android.apk
           if-no-files-found: error
-      - name: Publish APK release
+      - name: Publish full P2P Social APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-apk
-          name: P2P Social Android Apps
-          body: Debug APK builds for P2P Social and P2P Social Terminal.
-          files: |
-            android-terminal/app/build/outputs/apk/social/debug/*.apk
-            android-terminal/app/build/outputs/apk/terminal/debug/*.apk
+          tag_name: p2p-social-full-android
+          name: P2P Social Full Android App
+          body: One Android app containing the full P2P Social website experience, including the Terminal page accessible from the Profile menu.
+          files: release/P2P-Social-Full-Android.apk
           fail_on_unmatched_files: true
           make_latest: false

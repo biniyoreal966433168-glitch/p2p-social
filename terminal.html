@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#020914">
+<title>P2P Social Terminal</title>
+<script src="https://unpkg.com/globe.gl"></script>
+<script src="https://unpkg.com/topojson-client@3"></script>
+<style>
+:root{color-scheme:dark;--cyan:#55f4ff;--cyan-soft:#9dfaff;--line:rgba(85,244,255,.28);--panel:rgba(2,14,29,.72);--muted:#75aebd}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;width:100%;overflow:hidden;background:#020711;color:#dffcff;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#020711 100%)}
+#earthStage{position:fixed;inset:0;z-index:0;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#173d54 0%,#0a1c30 47%,#020711 100%)}
+#earthStage:after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 3% 8%,#fff 50%,transparent 100%),radial-gradient(1px 1px at 12% 18%,#ffffffbb 50%,transparent 100%),radial-gradient(1px 1px at 19% 71%,#ffffffb0 50%,transparent 100%),radial-gradient(1.5px 1.5px at 28% 33%,#ffffffdd 50%,transparent 100%),radial-gradient(1px 1px at 36% 86%,#ffffff99 50%,transparent 100%),radial-gradient(1px 1px at 45% 12%,#ffffffcc 50%,transparent 100%),radial-gradient(1px 1px at 53% 58%,#ffffffaa 50%,transparent 100%),radial-gradient(1.5px 1.5px at 62% 26%,#ffffffdd 50%,transparent 100%),radial-gradient(1px 1px at 72% 24%,#ffffffbb 50%,transparent 100%),radial-gradient(1px 1px at 81% 82%,#ffffffaa 50%,transparent 100%),radial-gradient(1px 1px at 91% 14%,#ffffffcc 50%,transparent 100%),radial-gradient(1.5px 1.5px at 96% 65%,#ffffffbb 50%,transparent 100%);opacity:.9}
+#earth{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#earth canvas{display:block;outline:none}
+.topbar{position:fixed;z-index:5;top:0;left:0;right:0;min-height:58px;padding:10px 15px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(180deg,rgba(2,9,20,.88),rgba(2,9,20,.24));border-bottom:1px solid rgba(85,244,255,.16);backdrop-filter:blur(9px)}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:#eaffff;min-width:0}
+.brand img{width:34px;height:34px;object-fit:contain}
+.brand strong{display:block;font:800 13px Arial,sans-serif;letter-spacing:.35px}
+.brand small{display:block;margin-top:3px;font-size:8px;letter-spacing:1.6px;color:#6bdce7}
+.top-label{font-size:9px;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 9px rgba(85,244,255,.8);white-space:nowrap}
+.terminal-wrap{position:fixed;z-index:4;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100% - 24px));max-height:min(54vh,470px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:13px;background:var(--panel);box-shadow:0 0 22px rgba(0,220,255,.12),inset 0 0 24px rgba(0,150,190,.05);backdrop-filter:blur(15px);overflow:hidden}
+.terminal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid rgba(85,244,255,.18);background:rgba(4,24,40,.66)}
+.terminal-title{font-size:9px;font-weight:800;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 8px rgba(85,244,255,.75)}
+.node-state{display:flex;align-items:center;gap:6px;font-size:8px;letter-spacing:1px;color:#9dfaff}
+.state-dot{width:6px;height:6px;border-radius:50%;background:#55f4ff;box-shadow:0 0 8px #55f4ff}
+#terminalOutput{padding:12px 13px 7px;overflow:auto;min-height:130px;max-height:calc(min(54vh,470px) - 88px);font-size:10px;line-height:1.7;letter-spacing:.15px;scrollbar-width:thin;scrollbar-color:#1a7180 transparent}
+.line{white-space:pre-wrap;overflow-wrap:anywhere;color:#a7eaf0;text-shadow:0 0 5px rgba(85,244,255,.2)}
+.line.system{color:#58f2ff;text-shadow:0 0 8px rgba(85,244,255,.55)}
+.line.dim{color:#638d9c;text-shadow:none}
+.line.warn{color:#ffd58b;text-shadow:0 0 7px rgba(255,190,90,.25)}
+.command-row{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid rgba(85,244,255,.18);background:rgba(1,10,22,.78)}
+.prompt{font-size:10px;color:var(--cyan);text-shadow:0 0 8px rgba(85,244,255,.8);white-space:nowrap}
+#commandInput{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#d9fcff;font:10px ui-monospace,monospace;caret-color:var(--cyan)}
+#commandInput::placeholder{color:#527d8a}
+#runButton{border:1px solid rgba(85,244,255,.42);border-radius:7px;padding:7px 11px;background:rgba(18,112,130,.2);color:var(--cyan);font:800 8px ui-monospace,monospace;letter-spacing:1px;text-shadow:0 0 7px rgba(85,244,255,.65)}
+#runButton:active{background:rgba(85,244,255,.22)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 9px}
+.quick button{border:1px solid rgba(85,244,255,.18);border-radius:5px;padding:5px 7px;background:rgba(8,45,62,.5);color:#85dce5;font:8px ui-monospace,monospace}
+.loading{position:fixed;z-index:3;inset:0;display:flex;align-items:center;justify-content:center;color:#9dfaff;font-size:9px;letter-spacing:2px;text-shadow:0 0 10px #55f4ff;pointer-events:none;transition:opacity .3s}
+.loading.hide{opacity:0}
+@media(min-width:700px){.terminal-wrap{bottom:22px}.terminal-wrap{max-height:390px}#terminalOutput{max-height:300px}}
+@media(max-width:420px){.top-label{font-size:8px;letter-spacing:1px}.terminal-wrap{max-height:51vh}#terminalOutput{font-size:9px;max-height:calc(51vh - 88px)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="earthStage"><div id="earth" aria-label="Interactive 3D Earth background"></div></div>
+<div class="loading" id="earthLoading">INITIALIZING EARTH VIEW</div>
+<header class="topbar">
+ <a class="brand" href="./profile.html"><img src="./p2p-logo.svg" alt="P2P Social"><span><strong>P2P SOCIAL</strong><small>ANDROID TERMINAL</small></span></a>
+ <div class="top-label">NETWORK CONSOLE</div>
+</header>
+<main class="terminal-wrap" aria-label="P2P Social terminal">
+ <div class="terminal-head"><div class="terminal-title">P2P://LOCAL-TERMINAL</div><div class="node-state"><i class="state-dot"></i><span id="runtimeState">BROWSER RUNTIME</span></div></div>
+ <div id="terminalOutput" role="log" aria-live="polite">
+  <div class="line system">P2P SOCIAL TERMINAL [WEB MODE]</div>
+  <div class="line dim">Secure interface ready. Type help to view available commands.</div>
+  <div class="line warn">Web mode cannot execute native Android / Termux shell commands.</div>
+ </div>
+ <div class="command-row"><span class="prompt">p2p@android:~$</span><input id="commandInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a command..." aria-label="Terminal command"><button id="runButton" type="button">RUN</button></div>
+ <div class="quick"><button data-command="help">HELP</button><button data-command="network">NETWORK</button><button data-command="device">DEVICE</button><button data-command="clear">CLEAR</button></div>
+</main>
+<script>
+(()=>{
+ const output=document.getElementById("terminalOutput");
+ const input=document.getElementById("commandInput");
+ const state=document.getElementById("runtimeState");
+ const print=(text,kind="line")=>{const el=document.createElement("div");el.className="line "+kind;el.textContent=text;output.appendChild(el);output.scrollTop=output.scrollHeight;};
+ const run=async(raw)=>{
+  const value=String(raw||"").trim();if(!value)return;
+  print("p2p@android:~$ "+value,"system");
+  const parts=value.split(/\s+/),cmd=parts[0].toLowerCase();
+  if(cmd==="clear"){output.innerHTML="";return;}
+  if(cmd==="help"){
+   print("AVAILABLE COMMANDS","system");
+   print(" help       show this command list");
+   print(" clear      clear terminal output");
+   print(" date       show device date and time");
+   print(" network    inspect browser network status");
+   print(" device     show browser/device capabilities");
+   print(" earth      show Earth renderer status");
+   print(" status     show local terminal runtime");
+   print(" history    show commands entered");
+   print(" note: native shell, PostgreSQL and Bicycle controls require a trusted Android companion app.","dim");
+  }else if(cmd==="date"){
+   print(new Date().toString(),"system");
+  }else if(cmd==="network"){
+   const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+   print("Online: "+(navigator.onLine?"YES":"NO"),navigator.onLine?"system":"warn");
+   if(c){print("Connection type: "+(c.type||"unknown"));print("Effective type: "+(c.effectiveType||"unknown"));print("Estimated downlink: "+(Number.isFinite(c.downlink)?c.downlink+" Mbps":"not exposed"));print("Estimated RTT: "+(Number.isFinite(c.rtt)?c.rtt+" ms":"not exposed"));}
+   else print("Detailed radio metrics are not exposed by this browser.","dim");
+   print("These are device-reported hints, not a measured speed test.","dim");
+  }else if(cmd==="device"){
+   print("Platform: "+(navigator.userAgentData?.platform||navigator.platform||"not exposed"));
+   print("Language: "+(navigator.language||"unknown"));
+   print("Cores exposed: "+(navigator.hardwareConcurrency||"not exposed"));
+   print("Memory hint: "+(navigator.deviceMemory?navigator.deviceMemory+" GB":"not exposed"));
+   print("Online: "+(navigator.onLine?"yes":"no"));
+  }else if(cmd==="earth"){
+   print("Earth renderer: "+(window.__p2pEarthReady?"READY":"LOADING / UNAVAILABLE"),window.__p2pEarthReady?"system":"warn");
+  }else if(cmd==="status"){
+   print("Terminal: READY");
+   print("Execution mode: BROWSER SANDBOX");
+   print("Native Android shell: NOT CONNECTED","warn");
+   print("Bicycle processor: NOT CONNECTED","dim");
+  }else if(cmd==="history"){
+   print(history.slice(-20).join("  | ")||"No command history.");
+  }else{
+   print("Command not available: "+cmd+". Type help.","warn");
+  }
+ };
+ const history=[];let historyIndex=0;
+ const submit=()=>{const v=input.value;input.value="";if(v.trim()){history.push(v.trim());historyIndex=history.length;}run(v);};
+ document.getElementById("runButton").addEventListener("click",submit);
+ input.addEventListener("keydown",e=>{if(e.key==="Enter")submit();if(e.key==="ArrowUp"){e.preventDefault();historyIndex=Math.max(0,historyIndex-1);input.value=history[historyIndex]||"";}if(e.key==="ArrowDown"){e.preventDefault();historyIndex=Math.min(history.length,historyIndex+1);input.value=history[historyIndex]||"";}});
+ document.querySelectorAll("[data-command]").forEach(b=>b.addEventListener("click",()=>{const cmd=b.dataset.command;if(cmd==="clear"){run(cmd);return;}run(cmd);}));
+ window.addEventListener("online",()=>{state.textContent="ONLINE";print("Network connection restored.","system");});
+ window.addEventListener("offline",()=>{state.textContent="OFFLINE";print("Network connection lost.","warn");});
+ state.textContent=navigator.onLine?"BROWSER RUNTIME":"OFFLINE";
+})();
+</script>
+<script>
+(()=>{
+ const host=document.getElementById("earth"),loading=document.getElementById("earthLoading");
+ if(!host||typeof Globe!=="function"){loading.textContent="EARTH RENDERER UNAVAILABLE";return;}
+ try{
+  const globe=Globe()(host)
+   .width(window.innerWidth).height(window.innerHeight)
+   .backgroundColor("rgba(0,0,0,0)")
+   .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-night.jpg")
+   .showAtmosphere(true).atmosphereColor("#42c9ff").atmosphereAltitude(.16);
+  const controls=globe.controls();
+  controls.autoRotate=true;
+  controls.autoRotateSpeed=.28;
+  controls.enableRotate=true;
+  controls.enableZoom=true;
+  controls.enableDamping=true;
+  controls.dampingFactor=.075;
+  controls.rotateSpeed=.65;
+  controls.zoomSpeed=.8;
+  controls.enablePan=false;
+  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
+  globe.renderer().setClearColor(0x000000,0);
+  globe.pointOfView({lat:15,lng:12,altitude:3.1});
+  let resizeFrame=0;
+  window.addEventListener("resize",()=>{
+   cancelAnimationFrame(resizeFrame);
+   resizeFrame=requestAnimationFrame(()=>globe.width(window.innerWidth).height(window.innerHeight));
+  },{passive:true});
+  document.addEventListener("visibilitychange",()=>{controls.autoRotate=!document.hidden;});
+  window.__p2pEarthReady=true;
+  loading.classList.add("hide");setTimeout(()=>loading.remove(),400);
+ }catch(err){console.error("P2P Earth:",err);loading.textContent="EARTH VIEW COULD NOT LOAD";}
+})();
+</script>
+<script src="/js/theme.js" defer></script>
+<script src="./js/shared-navigation.js"></script>
+</body>
+</html>

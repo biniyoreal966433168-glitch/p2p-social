@@ -70,7 +70,7 @@ body.day-mode .open,body.day-mode .check{background:rgba(8,127,115,.88);color:#f
 body.night-mode header{background:rgba(3,16,29,.30)!important}
 body.night-mode .device,body.night-mode .product{background:rgba(7,25,42,.48)!important}
 @media(max-width:390px){.head{gap:6px}.logo{width:42px;height:42px;flex-basis:42px;border-radius:13px}.head h1{font-size:12px}.head p{display:none}.platforms{grid-template-columns:repeat(2,minmax(0,1fr))}.platform{padding:7px}.platform p{min-height:30px}}
-</style><script>try{document.documentElement.classList.add(localStorage.getItem('p2p-download-theme')==='day'?'day-mode':'night-mode')}catch(e){document.documentElement.classList.add('night-mode')}</script><script src="https://unpkg.com/globe.gl"></script></head>
+</style><script>try{document.documentElement.classList.add(localStorage.getItem('p2p-download-theme-v2')==='day'?'day-mode':'night-mode')}catch(e){document.documentElement.classList.add('night-mode')}</script><script src="https://unpkg.com/globe.gl"></script></head>
 <body>
 <header><div class="head"><button class="back" onclick="history.back()" aria-label="Go back">‹</button><img class="logo" id="themeLogo" src="./p2p-logo.svg" alt="P2P Social Logo" title="Double-tap logo to switch day/night mode"><div class="brand-copy"><strong>P2P <span>Social</span></strong><small>CONNECT · TRADE · SHARE</small><h1>Apps & Downloads</h1><p>Choose P2P Social or P2P Social Terminal</p></div></div></header>
 <main>
@@ -99,7 +99,7 @@ function detect(){const ua=navigator.userAgent||"";let os="Unknown device",icon=
 async function checkPublishedBuilds(){const buttons=[["social-android","app-social-debug.apk"],["terminal-android","app-terminal-debug.apk"]];buttons.forEach(([id])=>{const b=document.getElementById(id);b.disabled=true;b.textContent="Checking published build…";});try{const response=await fetch("https://api.github.com/repos/biniyoreal966433168-glitch/p2p-social/releases/tags/android-apk",{headers:{Accept:"application/vnd.github+json"}});if(!response.ok)throw new Error("No published release");const release=await response.json();for(const [id,file] of buttons){const asset=(release.assets||[]).find(a=>a.name===file);const b=document.getElementById(id);if(asset&&asset.state==="uploaded"&&asset.browser_download_url){b.disabled=false;b.textContent="Download APK";b.classList.add("ready");b.onclick=()=>{if(detectedPlatform!=="android"){alert("This APK is for Android devices. Please open this page on Android to install it.");return;}location.href=asset.browser_download_url;};const status=document.getElementById(id+"-status");status.textContent="Verified build";status.classList.add("ready");}}}catch(e){buttons.forEach(([id])=>{const b=document.getElementById(id);b.disabled=true;b.textContent="APK not published";});}}
 async function checkDesktopBuilds(){const apps=[["social","P2P Social"],["terminal","P2P Social Terminal"]];try{const response=await fetch("https://api.github.com/repos/biniyoreal966433168-glitch/p2p-social/releases/tags/desktop-apps",{headers:{Accept:"application/vnd.github+json"}});if(!response.ok)throw new Error("Desktop installers not published");const release=await response.json();const assets=release.assets||[];for(const [key,label] of apps){const tests=[["windows",".exe"],["macos",".dmg"],["linux",".appimage"]];let ready=0;for(const [os,ext] of tests){const button=document.getElementById(key+"-"+os);const asset=assets.find(a=>a.name.toLowerCase().startsWith(label.toLowerCase())&&a.name.toLowerCase().endsWith(ext));if(asset&&asset.state==="uploaded"){button.disabled=false;button.textContent=(os==="macos"?"macOS":os[0].toUpperCase()+os.slice(1))+" · Download";button.classList.add("ready");button.onclick=()=>location.href=asset.browser_download_url;ready++;}else{button.disabled=true;button.textContent=(os==="macos"?"macOS":os[0].toUpperCase()+os.slice(1))+" · Not published";}}if(ready===3){const status=document.getElementById(key+"-desktop-status");status.textContent="Verified installers";status.classList.add("ready");}}}catch(e){for(const id of ["social-windows","social-macos","social-linux","terminal-windows","terminal-macos","terminal-linux"]){const b=document.getElementById(id);if(b){b.disabled=true;b.textContent=b.textContent.replace("checking…","not published");}}}}
 document.getElementById("checkDevice").addEventListener("click",()=>{detect();checkPublishedBuilds();checkDesktopBuilds();});detect();checkPublishedBuilds();checkDesktopBuilds();
-let downloadTheme="night",downloadGlobe=null;
+let downloadTheme="day",downloadGlobe=null;
 function setDownloadTheme(mode,save=true){
   downloadTheme=mode==="day"?"day":"night";
   const day=downloadTheme==="day";
@@ -109,14 +109,14 @@ function setDownloadTheme(mode,save=true){
     document.body.classList.toggle("day-mode",day);
     document.body.classList.toggle("night-mode",!day);
   }
-  if(save){try{localStorage.setItem("p2p-download-theme",downloadTheme)}catch(e){}}
+  if(save){try{localStorage.setItem("p2p-download-theme-v2",downloadTheme)}catch(e){}}
   if(downloadGlobe){
     downloadGlobe.globeImageUrl(day
       ?"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
       :"https://unpkg.com/three-globe/example/img/earth-night.jpg");
   }
 }
-try{setDownloadTheme(localStorage.getItem("p2p-download-theme")||"night",false)}catch(e){setDownloadTheme("night",false)}
+try{setDownloadTheme(localStorage.getItem("p2p-download-theme-v2")||"day",false)}catch(e){setDownloadTheme("day",false)}
 const themeLogo=document.getElementById("themeLogo");
 if(themeLogo){
   let lastLogoTap=0;

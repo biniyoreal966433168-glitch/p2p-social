@@ -1,7 +1,8 @@
 const { app, BrowserWindow, shell } = require('electron');
 
 const START_URL = 'https://p2p-social.vercel.app/';
-const ALLOWED_HOST = 'p2p-social.vercel.app';
+const ALLOWED_HOSTS = new Set(['p2p-social.vercel.app', 'mbsvuwrgigqfporxwpfr.supabase.co', 'accounts.google.com']);
+function isTrusted(url) { try { const parsed = new URL(url); return parsed.protocol === 'https:' && (ALLOWED_HOSTS.has(parsed.hostname) || parsed.hostname.endsWith('.google.com')); } catch (_) { return false; } }
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -21,19 +22,16 @@ function createWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:') shell.openExternal(url);
-    } catch (_) {}
+    if (isTrusted(url)) return { action: 'allow' };
+    try { const parsed = new URL(url); if (parsed.protocol === 'https:') shell.openExternal(url); } catch (_) {}
     return { action: 'deny' };
   });
 
   win.webContents.on('will-navigate', (event, url) => {
     try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || parsed.hostname !== ALLOWED_HOST) {
+      if (!isTrusted(url)) {
         event.preventDefault();
-        if (parsed.protocol === 'https:') shell.openExternal(url);
+        try { const parsed = new URL(url); if (parsed.protocol === 'https:') shell.openExternal(url); } catch (_) {}
       }
     } catch (_) {
       event.preventDefault();

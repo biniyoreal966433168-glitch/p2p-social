@@ -1,0 +1,51 @@
+name: Build P2P Social Desktop Apps
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            product: social
+          - os: windows-latest
+            product: terminal
+          - os: macos-latest
+            product: social
+          - os: macos-latest
+            product: terminal
+          - os: ubuntu-24.04
+            product: social
+          - os: ubuntu-24.04
+            product: terminal
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build installer
+        run: npm run build:${{ matrix.product }}
+      - name: Upload desktop installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2p-${{ matrix.product }}-${{ matrix.os }}
+          path: desktop/dist/**
+          if-no-files-found: error

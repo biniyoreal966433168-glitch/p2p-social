@@ -45,10 +45,20 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
 @media(min-width:700px){.terminal-wrap{bottom:22px}.terminal-wrap{max-height:390px}#terminalOutput{max-height:300px}}
 @media(max-width:420px){.top-label{font-size:8px;letter-spacing:1px}.terminal-wrap{max-height:51vh}#terminalOutput{font-size:9px;max-height:calc(51vh - 88px)}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+.solar-system{position:fixed;left:50%;top:50%;width:min(90vmin,900px);height:min(90vmin,900px);z-index:1;pointer-events:none;opacity:0;visibility:hidden;transform:translate3d(-50%,-50%,0) scale(.72);transition:opacity .55s ease,transform .7s cubic-bezier(.2,.7,.2,1),visibility .55s;filter:drop-shadow(0 0 28px #3c8bc633)}
+.solar-sun{position:absolute;left:50%;top:50%;width:5.2%;height:5.2%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8b0,#ffb52e 48%,#f05a18 78%);box-shadow:0 0 28px 12px #ffb22c99,0 0 90px 38px #ff7b244d}
+.solar-orbit{position:absolute;left:50%;top:50%;border:1px solid rgba(177,214,238,.24);border-radius:50%;transform:translate3d(-50%,-50%,0);animation:orbit-spin var(--orbit-speed) linear infinite;will-change:transform;backface-visibility:hidden}
+.solar-orbit i{position:absolute;left:50%;top:0;display:block;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 12px #ffffff55}
+.orbit-mercury{width:18%;height:18%;--orbit-speed:5s}.orbit-venus{width:26%;height:26%;--orbit-speed:8s}.orbit-earth{width:34%;height:34%;--orbit-speed:11s}.orbit-mars{width:42%;height:42%;--orbit-speed:15s}.orbit-jupiter{width:52%;height:52%;--orbit-speed:21s}.orbit-saturn{width:62%;height:62%;--orbit-speed:27s}.orbit-uranus{width:72%;height:72%;--orbit-speed:33s}.orbit-neptune{width:82%;height:82%;--orbit-speed:39s}.orbit-pluto{width:94%;height:94%;--orbit-speed:47s}
+.mercury{width:1.15%;height:1.15%;background:linear-gradient(135deg,#d7d0c4,#756c63)}.venus{width:1.55%;height:1.55%;background:linear-gradient(135deg,#fff0b0,#c17c37)}.earth-planet{width:1.8%;height:1.8%;background:radial-gradient(circle at 35% 30%,#a6f2ff,#1675c8 58%,#174d35)}.mars{width:1.4%;height:1.4%;background:linear-gradient(135deg,#ffb18a,#a43b20)}.jupiter{width:3.3%;height:3.3%;background:repeating-linear-gradient(0deg,#d9b18a 0 2px,#8f5e43 2px 3px)}.saturn{width:2.8%;height:2.8%;background:linear-gradient(135deg,#f7dfa0,#9c7950)}.saturn:after{content:"";position:absolute;left:-55%;top:30%;width:210%;height:45%;border:1px solid #e4d3a0;border-radius:50%;transform:rotate(-18deg)}.uranus{width:2.1%;height:2.1%;background:linear-gradient(135deg,#d4ffff,#65aeb8)}.neptune{width:2.1%;height:2.1%;background:linear-gradient(135deg,#8bbaff,#234dba)}.pluto{width:1.1%;height:1.1%;background:linear-gradient(135deg,#f0d5bd,#9b7760)}
+@keyframes orbit-spin{to{transform:translate3d(-50%,-50%,0) rotate(360deg)}}
+.space-paused .solar-orbit{animation-play-state:paused}.solar-view .solar-system{opacity:1;visibility:visible;transform:translate3d(-50%,-50%,0) scale(1)}.solar-view #earth canvas{opacity:0}#earth canvas{transition:opacity .45s}
 </style>
 </head>
 <body>
 <div id="earthStage"><div id="earth" aria-label="Interactive 3D Earth background"></div></div>
+<div class="solar-system" aria-hidden="true"><div class="solar-sun"></div><div class="solar-orbit orbit-mercury"><i class="mercury"></i></div><div class="solar-orbit orbit-venus"><i class="venus"></i></div><div class="solar-orbit orbit-earth"><i class="earth-planet"></i></div><div class="solar-orbit orbit-mars"><i class="mars"></i></div><div class="solar-orbit orbit-jupiter"><i class="jupiter"></i></div><div class="solar-orbit orbit-saturn"><i class="saturn"></i></div><div class="solar-orbit orbit-uranus"><i class="uranus"></i></div><div class="solar-orbit orbit-neptune"><i class="neptune"></i></div><div class="solar-orbit orbit-pluto"><i class="pluto"></i></div></div>
 <div class="loading" id="earthLoading">INITIALIZING EARTH VIEW</div>
 <header class="topbar">
  <a class="brand" href="./profile.html"><img src="./p2p-logo.svg" alt="P2P Social"><span><strong>P2P SOCIAL</strong><small>ANDROID TERMINAL</small></span></a>
@@ -134,8 +144,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-night.jpg")
    .showAtmosphere(true).atmosphereColor("#42c9ff").atmosphereAltitude(.16);
   const controls=globe.controls();
-  controls.autoRotate=true;
-  controls.autoRotateSpeed=.28;
+  controls.autoRotate=false;
   controls.enableRotate=true;
   controls.enableZoom=true;
   controls.enableDamping=true;
@@ -145,13 +154,15 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   controls.enablePan=false;
   globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
   globe.renderer().setClearColor(0x000000,0);
-  globe.pointOfView({lat:15,lng:12,altitude:3.1});
+  globe.pointOfView({lat:15,lng:12,altitude:3.15});
+  const syncSolarView=()=>document.body.classList.toggle("solar-view",globe.pointOfView().altitude>=6.2);
+  controls.addEventListener("change",syncSolarView);syncSolarView();
   let resizeFrame=0;
   window.addEventListener("resize",()=>{
    cancelAnimationFrame(resizeFrame);
    resizeFrame=requestAnimationFrame(()=>globe.width(window.innerWidth).height(window.innerHeight));
   },{passive:true});
-  document.addEventListener("visibilitychange",()=>{controls.autoRotate=!document.hidden;});
+  document.addEventListener("visibilitychange",()=>{document.body.classList.toggle("space-paused",document.hidden);});
   window.__p2pEarthReady=true;
   loading.classList.add("hide");setTimeout(()=>loading.remove(),400);
  }catch(err){console.error("P2P Earth:",err);loading.textContent="EARTH VIEW COULD NOT LOAD";}

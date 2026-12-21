@@ -98,13 +98,13 @@ body.night-mode .product-mark{background:rgba(255,255,255,.94);border-color:rgba
 </style><script>try{document.documentElement.classList.add((localStorage.getItem('p2p-download-theme-v2')||'day')==='day'?'day-mode':'night-mode')}catch(e){document.documentElement.classList.add('day-mode')}</script><script src="https://unpkg.com/globe.gl"></script></head>
 <body>
 <div id="downloadEarth" aria-hidden="true"></div>
-<header><div class="head"><button class="back" onclick="history.back()" aria-label="Go back">‹</button><img class="logo" id="themeLogo" src="./p2p-logo.svg" alt="P2P Social Logo" title="Tap logo to switch day/night mode"><div class="brand-copy"><strong>P2P <span>Social</span></strong><small>CONNECT · TRADE · SHARE</small><h1>Apps & Downloads</h1><p>Choose P2P Social or P2P Social Terminal</p></div></div></header>
+<header><div class="head"><button class="back" onclick="history.back()" aria-label="Go back">‹</button><img class="logo" id="themeLogo" src="./p2p-logo.svg" alt="P2P Social Logo" title="Tap logo to switch day/night mode"><div class="brand-copy"><strong>P2P <span>Social</span></strong><small>CONNECT · TRADE · SHARE</small><h1>Apps & Downloads</h1><p>One Android app · P2P Social + Terminal</p></div></div></header>
 <main>
 <div class="device"><div class="device-icon" id="deviceIcon">◉</div><div class="device-info"><strong id="deviceTitle">Checking this device…</strong><span id="deviceDetail">Checking platform compatibility before showing downloads.</span></div><button class="check" id="checkDevice">Check again</button></div>
 <h3 class="section-title">Available products</h3>
 <section class="product" data-product="social"><div class="product-head"><div class="product-mark"><img class="product-logo" src="./p2p-logo.svg" alt="P2P Social logo"></div><div><h2>P2P Social</h2><p>Trade, wallet, messages and your P2P Social account</p></div></div>
 <div class="platforms">
-<div class="platform"><div class="platform-top"><strong>Android</strong><span class="status" id="social-android-status">Build pending</span></div><p>Android APK · Device compatibility checked</p><button class="download" disabled id="social-android">APK not published</button></div>
+<div class="platform"><div class="platform-top"><strong>Android</strong><span class="status" id="social-android-status">Build pending</span></div><p>One combined Android APK · Includes P2P Social and Terminal</p><button class="download" disabled id="social-android">APK not published</button></div>
 <div class="platform"><div class="platform-top"><strong>iOS</strong><span class="status blocked">Native build pending</span></div><p>iPhone and iPad · Native Apple app distribution</p><button class="download" disabled>iOS app not published</button><p style="min-height:0;margin-top:7px">IPA distribution will be enabled after Apple signing and release verification.</p></div>
 <div class="platform"><div class="platform-top"><strong>VPS / Linux</strong><span class="status blocked">Package pending</span></div><p>Server deployment package and service setup</p><button class="download" disabled>Not available yet</button></div>
 <div class="platform"><div class="platform-top"><strong>Desktop</strong><span class="status blocked" id="social-desktop-status">Installers building</span></div><p>Choose your desktop installer</p><button class="download" disabled id="social-windows">Windows · checking…</button><button class="download" disabled id="social-macos" style="margin-top:6px">macOS · checking…</button><button class="download" disabled id="social-linux" style="margin-top:6px">Linux · checking…</button></div>
@@ -116,13 +116,36 @@ body.night-mode .product-mark{background:rgba(255,255,255,.94);border-color:rgba
 <div class="platform"><div class="platform-top"><strong>VPS / Linux</strong><span class="status blocked">Package pending</span></div><p>Linux server package and terminal service</p><button class="download" disabled>Not available yet</button></div>
 <div class="platform"><div class="platform-top"><strong>Desktop</strong><span class="status blocked">Installer pending</span></div><p>Windows, macOS and Linux desktop app</p><button class="download" disabled>Not available yet</button></div>
 </div></section>
-<p class="note">Downloads are enabled only after a real build is published and checked. This page detects your device but does not install software or run commands on your device.</p>
+<p class="note">The combined Android APK downloads directly from the P2P Social website. It includes the P2P Social app shell and Terminal page; an internet connection is required to load the live website. This page does not run VPS commands on your behalf.</p>
 <div class="foot">P2P Social · Official app downloads</div>
 </main>
 <script>
 let detectedPlatform="unknown";
 function detect(){const ua=navigator.userAgent||"";let os="Unknown device",icon="◉",detail="Use the matching platform when its installer is published.";detectedPlatform="unknown";if(/Android/i.test(ua)){os="Android device";icon="▣";detail="Android detected. Checking for verified APK builds…";detectedPlatform="android"}else if(/iPhone|iPad|iPod/i.test(ua)){os="Apple iOS device";icon="▣";detail="iOS detected. An Apple-signed installation is required.";detectedPlatform="ios"}else if(/Windows/i.test(ua)){os="Windows desktop";icon="▤";detail="Windows detected. Checking desktop build availability…";detectedPlatform="windows"}else if(/Macintosh|Mac OS X/i.test(ua)){os="macOS desktop";icon="▤";detail="macOS detected. Checking desktop build availability…";detectedPlatform="macos"}else if(/Linux/i.test(ua)){os="Linux device";icon="▤";detail="Linux detected. Checking package availability…";detectedPlatform="linux"}document.getElementById("deviceIcon").textContent=icon;document.getElementById("deviceTitle").textContent=os;document.getElementById("deviceDetail").textContent=detail;}
-async function checkPublishedBuilds(){const buttons=[["social-android","app-social-debug.apk"],["terminal-android","app-terminal-debug.apk"]];buttons.forEach(([id])=>{const b=document.getElementById(id);b.disabled=true;b.textContent="Checking published build…";});try{const response=await fetch("https://api.github.com/repos/biniyoreal966433168-glitch/p2p-social/releases/tags/android-apk",{headers:{Accept:"application/vnd.github+json"}});if(!response.ok)throw new Error("No published release");const release=await response.json();for(const [id,file] of buttons){const asset=(release.assets||[]).find(a=>a.name===file);const b=document.getElementById(id);if(asset&&asset.state==="uploaded"&&asset.browser_download_url){b.disabled=false;b.textContent="Download APK";b.classList.add("ready");b.onclick=()=>{if(detectedPlatform!=="android"){alert("This APK is for Android devices. Please open this page on Android to install it.");return;}location.href=asset.browser_download_url;};const status=document.getElementById(id+"-status");status.textContent="Verified build";status.classList.add("ready");}}}catch(e){buttons.forEach(([id])=>{const b=document.getElementById(id);b.disabled=true;b.textContent="APK not published";});}}
+function checkPublishedBuilds(){
+  const directApk="/downloads/P2P-Social-Full-Android.apk";
+  for(const id of ["social-android","terminal-android"]){
+    const button=document.getElementById(id);
+    if(!button)continue;
+    button.disabled=false;
+    button.textContent="Download combined APK";
+    button.classList.add("ready");
+    button.onclick=()=>{
+      if(detectedPlatform!=="android"){
+        alert("This APK is for Android devices. Open this page on your Android phone to install it.");
+        return;
+      }
+      const link=document.createElement("a");
+      link.href=directApk;
+      link.download="P2P-Social-Full-Android.apk";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+    const status=document.getElementById(id+"-status");
+    if(status){status.textContent="Combined APK";status.classList.add("ready");}
+  }
+}
 async function checkDesktopBuilds(){const apps=[["social","P2P Social"],["terminal","P2P Social Terminal"]];try{const response=await fetch("https://api.github.com/repos/biniyoreal966433168-glitch/p2p-social/releases/tags/desktop-apps",{headers:{Accept:"application/vnd.github+json"}});if(!response.ok)throw new Error("Desktop installers not published");const release=await response.json();const assets=release.assets||[];for(const [key,label] of apps){const tests=[["windows",".exe"],["macos",".dmg"],["linux",".appimage"]];let ready=0;for(const [os,ext] of tests){const button=document.getElementById(key+"-"+os);const asset=assets.find(a=>a.name.toLowerCase().startsWith(label.toLowerCase())&&a.name.toLowerCase().endsWith(ext));if(asset&&asset.state==="uploaded"){button.disabled=false;button.textContent=(os==="macos"?"macOS":os[0].toUpperCase()+os.slice(1))+" · Download";button.classList.add("ready");button.onclick=()=>location.href=asset.browser_download_url;ready++;}else{button.disabled=true;button.textContent=(os==="macos"?"macOS":os[0].toUpperCase()+os.slice(1))+" · Not published";}}if(ready===3){const status=document.getElementById(key+"-desktop-status");status.textContent="Verified installers";status.classList.add("ready");}}}catch(e){for(const id of ["social-windows","social-macos","social-linux","terminal-windows","terminal-macos","terminal-linux"]){const b=document.getElementById(id);if(b){b.disabled=true;b.textContent=b.textContent.replace("checking…","not published");}}}}
 document.getElementById("checkDevice").addEventListener("click",()=>{detect();checkPublishedBuilds();checkDesktopBuilds();});detect();checkPublishedBuilds();checkDesktopBuilds();
 let downloadTheme="day",downloadGlobe=null;

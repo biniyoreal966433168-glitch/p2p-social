@@ -95,7 +95,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   <div class="line dim">Secure interface ready. Type help to view available commands.</div>
   <div class="line warn">Web mode cannot execute native Android / Termux shell commands.</div>
  </div>
- <div class="command-row"><span class="prompt">p2p@android:~$</span><input id="commandInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a command..." aria-label="Terminal command"><button id="runButton" type="button">RUN</button></div>
+ <div class="command-row"><span class="prompt" id="terminalPrompt">P2P/ANDROID&gt;</span><input id="commandInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a command..." aria-label="Terminal command"><button id="runButton" type="button">RUN</button></div>
  <div class="quick"><button data-command="help">HELP</button><button data-command="network">NETWORK</button><button data-command="device">DEVICE</button><button data-command="status">STATUS</button><button data-command="clear">CLEAR</button></div>
 </main>
 <script>
@@ -150,8 +150,13 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  desktop:"Desktop devices can administer a remote node or run development tools. The download is a PowerShell preparation template."
  };
  let selected="android";
+ window.__p2pTerminalPlatform = selected;
+ const promptLabels={android:"P2P/ANDROID&gt;",ios:"P2P/IOS&gt;",vps:"P2P/VPS&gt;",desktop:"P2P/DESKTOP&gt;"};
  document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>{
   selected=b.dataset.platform;
+  window.__p2pTerminalPlatform = selected;
+  const prompt=document.getElementById("terminalPrompt");
+  if(prompt) prompt.textContent=promptLabels[selected];
   document.querySelectorAll("[data-platform]").forEach(x=>x.classList.toggle("active",x===b));
   document.getElementById("platformHelp").textContent=descriptions[selected];
  }));
@@ -178,13 +183,15 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  const input=document.getElementById("commandInput");
  const state=document.getElementById("runtimeState");
  const print=(text,kind="line")=>{const el=document.createElement("div");el.className="line "+kind;el.textContent=text;output.appendChild(el);output.scrollTop=output.scrollHeight;};
+ const platformName=()=>({android:"ANDROID / TERMUX",ios:"iOS / REMOTE VPS",vps:"VPS / LINUX",desktop:"DESKTOP"}[window.__p2pTerminalPlatform||"android"]||"ANDROID / TERMUX");
+ const promptName=()=>({android:"P2P/ANDROID>",ios:"P2P/IOS>",vps:"P2P/VPS>",desktop:"P2P/DESKTOP>"}[window.__p2pTerminalPlatform||"android"]||"P2P/ANDROID>");
  const run=async(raw)=>{
   const value=String(raw||"").trim();if(!value)return;
-  print("p2p@android:~$ "+value,"system");
+  print(promptName()+" "+value,"system");
   const parts=value.split(/\s+/),cmd=parts[0].toLowerCase();
   if(cmd==="clear"){output.innerHTML="";return;}
   if(cmd==="help"){
-   print("AVAILABLE COMMANDS","system");
+   print("AVAILABLE COMMANDS · "+platformName(),"system");
    print(" help       show this command list");
    print(" clear      clear terminal output");
    print(" date       show device date and time");
@@ -193,9 +200,19 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    print(" earth      show Earth renderer status");
    print(" status     show local terminal runtime");
    print(" history    show commands entered");
-   print(" platform setup files are available above for Android, iOS, VPS and desktop.");
+   print(" platform setup files are available above. Select a target to switch this terminal context.");
+   print(" platform    show the selected deployment target");
+   print(" setup       explain how to apply the selected setup file");
    print(" file uploads stay in this browser; no file is sent to a server.","dim");
    print(" this web terminal does not execute shell commands or broadcast payments.","warn");
+  }else if(cmd==="platform"){
+   print("Selected target: "+platformName(),"system");
+   print("Prompt: "+promptName(),"dim");
+   print("Setup template: "+(window.__p2pTerminalPlatform||"android")+" · use DOWNLOAD SETUP FILE above.","dim");
+  }else if(cmd==="setup"){
+   print("Deployment target: "+platformName(),"system");
+   print("Use DOWNLOAD SETUP FILE above to get the matching setup template.","dim");
+   print("Review commands, paths, permissions and secrets before running them.","warn");
   }else if(cmd==="date"){
    print(new Date().toString(),"system");
   }else if(cmd==="network"){

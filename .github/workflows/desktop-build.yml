@@ -53,3 +53,25 @@ jobs:
           name: p2p-${{ matrix.product }}-${{ matrix.os }}
           path: desktop/dist/**
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: success()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all desktop installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: p2p-*
+          path: desktop-downloads
+      - name: Publish desktop installers
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-apps
+          name: P2P Social Desktop Apps
+          body: Desktop installers for P2P Social and P2P Social Terminal.
+          files: desktop-downloads/**/*
+          fail_on_unmatched_files: true
+          make_latest: false

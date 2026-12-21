@@ -45,6 +45,11 @@ jobs:
           mkdir -p release
           cp android-terminal/app/build/outputs/apk/social/debug/*.apk release/P2P-Social-Full-Android.apk
           test -s release/P2P-Social-Full-Android.apk
+          APK_SIZE=$(stat -c%s release/P2P-Social-Full-Android.apk)
+          echo "APK size: ${APK_SIZE} bytes"
+          test "$APK_SIZE" -gt 100000 || { echo "APK is unexpectedly small; refusing to publish."; exit 1; }
+          unzip -l release/P2P-Social-Full-Android.apk | grep -q 'classes.dex' || { echo "APK is missing compiled Android code."; exit 1; }
+          unzip -t release/P2P-Social-Full-Android.apk
       - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:

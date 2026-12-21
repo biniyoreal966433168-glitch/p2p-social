@@ -9,7 +9,7 @@ import android.widget.FrameLayout
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
-    private val appUrl = "https://p2p-social.vercel.app/terminal.html"
+    private val appUrl = BuildConfig.APP_URL
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,7 +22,7 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
-                return !(uri.scheme == "https" && (uri.host == "p2p-social.vercel.app" || uri.host == "vercel.app"))
+                return !(uri.scheme == "https" && uri.host == "p2p-social.vercel.app")
             }
         }
         setContentView(webView, FrameLayout.LayoutParams(

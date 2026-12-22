@@ -5,6 +5,11 @@ on:
   push:
     paths:
       - 'android-terminal/**'
+      - 'terminal.html'
+      - 'js/supabase.js'
+      - 'supabase/migrations/**'
+      - 'vendor/termux-app'
+      - '.gitmodules'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -17,8 +22,17 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
-      - name: Checkout
+      - name: Checkout P2P Social and pinned upstream source
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify imported Termux source revision and license
+        run: |
+          test -f vendor/termux-app/LICENSE.md
+          ACTUAL="$(git -C vendor/termux-app rev-parse HEAD)"
+          echo "Termux source revision: $ACTUAL"
+          test "$ACTUAL" = "e61a5bec9cb0a4b69476c35d08381a3ab94c6c4d"
+          grep -q 'GPLv3' vendor/termux-app/LICENSE.md
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -37,7 +51,24 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build the complete P2P Social app
+      - name: Check terminal page JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("terminal.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html, flags=re.I)
+          inline = [s for s in scripts if s.strip()]
+          if not inline:
+              raise SystemExit("No inline terminal scripts found")
+          for index, source in enumerate(inline):
+              path = Path(f"/tmp/p2p-terminal-{index}.js")
+              path.write_text(source, encoding="utf-8")
+              print(f"Checking {path}")
+              import subprocess
+              subprocess.run(["node", "--check", str(path)], check=True)
+          PY
+      - name: Build the current P2P Social app
         working-directory: android-terminal
         run: gradle --no-daemon assembleSocialDebug
       - name: Prepare single full-app APK
@@ -92,6 +123,7 @@ jobs:
           path: release/P2P-Social-Full-Android.apk
           if-no-files-found: error
       - name: Publish full P2P Social APK
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: p2p-social-full-android
@@ -101,6 +133,7 @@ jobs:
           fail_on_unmatched_files: true
           make_latest: false
       - name: Publish APK to the P2P Social website
+        if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p downloads
           cp release/P2P-Social-Full-Android.apk downloads/P2P-Social-Full-Android.apk

@@ -106,7 +106,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun saveFile(fileName: String, mimeType: String, base64: String) {
             // Bound payload size to avoid exhausting app memory.
-            if (base64.length > 12_000_000) {
+            if (base64.length > 28_000_000) {
                 notifySave(false, "File is too large for the Android save dialog")
                 return
             }

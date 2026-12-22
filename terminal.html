@@ -100,7 +100,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   <div class="line warn">Native device commands are not enabled in this interface.</div>
  </div>
  <div class="command-row"><span class="prompt" id="terminalPrompt">P2P/ANDROID&gt;</span><input id="commandInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a command..." aria-label="Terminal command"><button id="runButton" type="button">RUN</button></div>
- <div class="quick"><button data-command="help">HELP</button><button data-command="network">NETWORK</button><button data-command="device">DEVICE</button><button data-command="status">STATUS</button><button data-command="clear">CLEAR</button></div>
+ <div class="quick"><button data-command="help">HELP</button><button data-command="network">NETWORK</button><button data-command="device">DEVICE</button><button data-command="status">STATUS</button><button data-command="postgres">POSTGRES</button><button data-command="cloudflared">TUNNEL</button><button data-command="bicycle">BICYCLE</button><button data-command="start-all">START ALL</button><button data-command="clear">CLEAR</button></div>
 </main>
 <script>
 (()=>{
@@ -194,6 +194,20 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   print(promptName()+" "+value,"system");
   const parts=value.split(/\s+/),cmd=parts[0].toLowerCase();
   if(cmd==="clear"){output.innerHTML="";return;}
+  if(["postgres","cloudflared","bicycle","start-all"].includes(cmd)){
+   if(!window.P2PTermux||typeof window.P2PTermux.run!=="function"){
+    print("Termux bridge is unavailable. Open terminal.html inside the P2P Social Android APK.", "warn");
+    return;
+   }
+   try{
+    const result=window.P2PTermux.run(cmd);
+    if(String(result).startsWith("SENT:")){
+     print(String(result).slice(5),"system");
+     print("Request accepted by Android. Check the Termux notification/session and log files for the actual process result.","dim");
+    }else print(String(result||"Termux did not accept the request."),"warn");
+   }catch(error){print("Termux request failed: "+String(error),"warn");}
+   return;
+  }
   if(cmd==="help"){
    print("AVAILABLE COMMANDS · "+platformName(),"system");
    print(" help       show this command list");
@@ -205,10 +219,15 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    print(" status     show terminal runtime");
    print(" history    show commands entered");
    print(" platform setup files are available above. Select a target to switch this terminal context.");
+   print(" postgres    start PostgreSQL in Termux");
+   print(" cloudflared start the tunnel to localhost:8082");
+   print(" bicycle    start Bicycle Mainnet with automatic restart");
+   print(" start-all  start PostgreSQL, tunnel and Bicycle");
    print(" platform    show the selected deployment target");
    print(" setup       explain how to apply the selected setup file");
    print(" file uploads stay in this browser; no file is sent to a server.","dim");
-   print(" this web terminal does not execute shell commands or broadcast payments.","warn");
+   print(" Native Termux actions are available only inside the configured Android APK.","dim");
+   print(" Arbitrary shell commands and payment broadcasts are not accepted.","warn");
   }else if(cmd==="platform"){
    print("Selected target: "+platformName(),"system");
    print("Prompt: "+promptName(),"dim");

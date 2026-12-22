@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'android-terminal/**'
+      - 'vendor/termux-app'
+      - '.gitmodules'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -17,8 +19,15 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
-      - name: Checkout
+      - name: Checkout P2P Social and pinned upstream source
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Verify imported Termux source revision
+        run: |
+          test -f vendor/termux-app/LICENSE.md
+          git -C vendor/termux-app rev-parse HEAD
+          grep -q 'GPLv3' vendor/termux-app/LICENSE.md
       - name: Set up Java
         uses: actions/setup-java@v4
         with:

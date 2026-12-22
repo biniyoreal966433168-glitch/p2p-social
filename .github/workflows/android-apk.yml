@@ -52,11 +52,17 @@ jobs:
           # Re-sign explicitly with APK Signature Scheme v1 and v2.
           # Some Android package installers are less tolerant of v2-only APKs.
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
-          test -s "$DEBUG_KEYSTORE" || { echo "Gradle debug signing keystore was not created."; exit 1; }
+          DEBUG_KEYSTORE="$RUNNER_TEMP/p2p-social-debug.keystore"
+          keytool -genkeypair -noprompt -v \
+            -keystore "$DEBUG_KEYSTORE" \
+            -storepass android \
+            -keypass android \
+            -alias p2psocial \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=P2P Social, O=P2P Social, C=ET"
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$DEBUG_KEYSTORE" \
-            --ks-key-alias androiddebugkey \
+            --ks-key-alias p2psocial \
             --ks-pass pass:android \
             --key-pass pass:android \
             --min-sdk-version 26 \

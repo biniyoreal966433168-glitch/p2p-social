@@ -57,7 +57,7 @@ class MainActivity : Activity() {
                 "postgres" ->
                     """pg_ctl -D "${dollar}PREFIX/var/lib/postgresql" -l "${dollar}PREFIX/var/lib/postgresql/server.log" start"""
                 "cloudflared" ->
-                    """cloudflared tunnel --url http://127.0.0.1:8082"""
+                    """cloudflared tunnel --url http://127.0.0.1:8082 > "${dollar}HOME/cloudflared-terminal.log" 2>&1"""
                 "bicycle" -> bicycleLoop()
                 "start-all" -> """
                     pg_ctl -D "${dollar}PREFIX/var/lib/postgresql" -l "${dollar}PREFIX/var/lib/postgresql/server.log" start || true
@@ -77,9 +77,9 @@ class MainActivity : Activity() {
                 val intent = Intent("com.termux.RUN_COMMAND").apply {
                     setClassName("com.termux", "com.termux.app.RunCommandService")
                     putExtra("com.termux.RUN_COMMAND_PATH", termuxBash)
-                    putStringArrayListExtra(
+                    putExtra(
                         "com.termux.RUN_COMMAND_ARGUMENTS",
-                        arrayListOf("-lc", command)
+                        arrayOf("-lc", command)
                     )
                     putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
                     putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)

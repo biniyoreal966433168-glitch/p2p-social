@@ -84,7 +84,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin "${GITHUB_REF_NAME}"
-          git checkout -B "${GITHUB_REF_NAME}" "origin/${GITHUB_REF_NAME}"
+          # The checkout may already contain an older tracked APK. Reset it before
+          # copying the newly built APK so checkout cannot fail on a local change.
+          git reset --hard "origin/${GITHUB_REF_NAME}"
+          cp release/P2P-Social-Full-Android.apk downloads/P2P-Social-Full-Android.apk
           git add downloads/P2P-Social-Full-Android.apk
           if ! git diff --cached --quiet; then
             git commit -m "Publish latest P2P Social Android APK for direct website download"

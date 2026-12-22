@@ -51,6 +51,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Check terminal page JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("terminal.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>', html, flags=re.I)
+          inline = [s for s in scripts if s.strip()]
+          if not inline:
+              raise SystemExit("No inline terminal scripts found")
+          for index, source in enumerate(inline):
+              path = Path(f"/tmp/p2p-terminal-{index}.js")
+              path.write_text(source, encoding="utf-8")
+              print(f"Checking {path}")
+              import subprocess
+              subprocess.run(["node", "--check", str(path)], check=True)
+          PY
       - name: Build the current P2P Social app
         working-directory: android-terminal
         run: gradle --no-daemon assembleSocialDebug

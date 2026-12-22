@@ -23,10 +23,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Verify imported Termux source revision
+      - name: Verify imported Termux source revision and license
         run: |
           test -f vendor/termux-app/LICENSE.md
-          git -C vendor/termux-app rev-parse HEAD
+          ACTUAL="$(git -C vendor/termux-app rev-parse HEAD)"
+          echo "Termux source revision: $ACTUAL"
+          test "$ACTUAL" = "e61a5bec9cb0a4b69476c35d08381a3ab94c6c4d"
           grep -q 'GPLv3' vendor/termux-app/LICENSE.md
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -46,7 +48,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build the complete P2P Social app
+      - name: Build the current P2P Social app
         working-directory: android-terminal
         run: gradle --no-daemon assembleSocialDebug
       - name: Prepare single full-app APK
@@ -75,6 +77,7 @@ jobs:
           path: release/P2P-Social-Full-Android.apk
           if-no-files-found: error
       - name: Publish full P2P Social APK
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: p2p-social-full-android
@@ -84,6 +87,7 @@ jobs:
           fail_on_unmatched_files: true
           make_latest: false
       - name: Publish APK to the P2P Social website
+        if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p downloads
           cp release/P2P-Social-Full-Android.apk downloads/P2P-Social-Full-Android.apk

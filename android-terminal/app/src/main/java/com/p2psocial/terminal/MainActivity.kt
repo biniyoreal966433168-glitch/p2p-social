@@ -65,12 +65,12 @@ class MainActivity : Activity() {
                     sleep 2
                     ${bicycleLoop()}
                 """.trimIndent()
-                else -> return "ERROR: Unsupported Termux action."
+                else -> return "ERROR: Unsupported P2P Social command."
             }
 
             if (checkSelfPermission("com.termux.permission.RUN_COMMAND") !=
                 android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                return "ERROR: Termux RUN_COMMAND permission is not granted. Enable external command access in Termux, then reopen/update this P2P Social APK."
+                return "ERROR: P2P Social command access is not enabled. Install and configure the required Android command runtime, then reopen this app."
             }
 
             return try {
@@ -85,9 +85,9 @@ class MainActivity : Activity() {
                     putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                 }
                 startService(intent)
-                "SENT:Sent '$action' request to Termux. This confirms dispatch only, not that the process started successfully."
+                "SENT:P2P Social dispatched '$action'. This confirms dispatch only, not that the process started successfully."
             } catch (e: Exception) {
-                "ERROR: Could not start Termux command service: ${e.message ?: e.javaClass.simpleName}"
+                "ERROR: Could not start the P2P Social command service: ${e.message ?: e.javaClass.simpleName}"
             }
         }
 

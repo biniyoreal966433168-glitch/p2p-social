@@ -48,6 +48,23 @@ jobs:
           cp "${APKS[0]}" release/P2P-Social-Full-Android.apk
           APK=release/P2P-Social-Full-Android.apk
           test -s "$APK"
+
+          # Re-sign explicitly with APK Signature Scheme v1 and v2.
+          # Some Android package installers are less tolerant of v2-only APKs.
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
+          test -s "$DEBUG_KEYSTORE" || { echo "Gradle debug signing keystore was not created."; exit 1; }
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$DEBUG_KEYSTORE" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --min-sdk-version 26 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out "$APK.signed" \
+            "$APK"
+          mv "$APK.signed" "$APK"
           APK_SIZE=$(stat -c%s "$APK")
           echo "APK size: ${APK_SIZE} bytes"
           test "$APK_SIZE" -gt 100000 || { echo "APK is unexpectedly small; refusing to publish."; exit 1; }

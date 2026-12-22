@@ -97,7 +97,6 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  <div id="terminalOutput" role="log" aria-live="polite">
   <div class="line system">P2P SOCIAL TERMINAL</div>
   <div class="line dim">Secure interface ready. Type help to view available commands.</div>
-  <div class="line warn">Native device commands are not enabled in this interface.</div>
  </div>
  <div class="command-row"><span class="prompt" id="terminalPrompt">P2P/ANDROID&gt;</span><input id="commandInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a command..." aria-label="Terminal command"><button id="runButton" type="button">RUN</button></div>
  <div class="quick"><button data-command="help">HELP</button><button data-command="network">NETWORK</button><button data-command="device">DEVICE</button><button data-command="status">STATUS</button><button data-command="postgres">POSTGRES</button><button data-command="cloudflared">TUNNEL</button><button data-command="bicycle">BICYCLE</button><button data-command="start-all">START ALL</button><button data-command="clear">CLEAR</button></div>
@@ -190,6 +189,8 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  const output=document.getElementById("terminalOutput");
  const input=document.getElementById("commandInput");
  const state=document.getElementById("runtimeState");
+ const nativeRuntime=!!(window.P2PTermux&&typeof window.P2PTermux.run==="function");
+ if(state) state.textContent=nativeRuntime?"ANDROID APP RUNTIME":(navigator.onLine?"BROWSER ONLY":"OFFLINE");
  const print=(text,kind="line")=>{const el=document.createElement("div");el.className="line "+kind;el.textContent=text;output.appendChild(el);output.scrollTop=output.scrollHeight;};
  const platformName=()=>({android:"ANDROID",ios:"iOS / REMOTE VPS",vps:"VPS / LINUX",desktop:"DESKTOP"}[window.__p2pTerminalPlatform||"android"]||"ANDROID");
  const promptName=()=>({android:"P2P/ANDROID>",ios:"P2P/IOS>",vps:"P2P/VPS>",desktop:"P2P/DESKTOP>"}[window.__p2pTerminalPlatform||"android"]||"P2P/ANDROID>");
@@ -231,7 +232,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    print(" platform    show the selected deployment target");
    print(" setup       explain how to apply the selected setup file");
    print(" file uploads stay in this browser; no file is sent to a server.","dim");
-   print(" Native device commands are available only in the configured P2P Social Android app.","dim");
+   print(" Native device commands require the updated P2P Social Android APK and configured Termux.","dim");
    print(" Arbitrary shell commands and payment broadcasts are not accepted.","warn");
   }else if(cmd==="platform"){
    print("Selected target: "+platformName(),"system");
@@ -259,11 +260,9 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    print("Earth renderer: "+(window.__p2pEarthReady?"READY":"LOADING / UNAVAILABLE"),window.__p2pEarthReady?"system":"warn");
   }else if(cmd==="status"){
    print("Terminal: READY");
-   print("Execution mode: P2P SOCIAL DEVICE RUNTIME");
-   print("Device runtime: NOT CONNECTED","warn");
-   print("Node service: NOT CONNECTED","dim");
-   print("PostgreSQL: NOT CONNECTED","dim");
-   print("Secure tunnel: NOT CONNECTED","dim");
+   print("Execution mode: "+(nativeRuntime?"ANDROID NATIVE BRIDGE":"BROWSER ONLY"));
+   print("Device runtime: "+(nativeRuntime?"BRIDGE AVAILABLE":"NOT AVAILABLE"),nativeRuntime?"system":"warn");
+   print("Node / PostgreSQL / tunnel: process status is not exposed by this bridge","dim");
    print("Payment broadcast: NOT ENABLED","warn");
   }else if(cmd==="history"){
    print(history.slice(-20).join("  | ")||"No command history.");

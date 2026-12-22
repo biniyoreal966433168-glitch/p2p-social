@@ -49,28 +49,6 @@ jobs:
           APK=release/P2P-Social-Full-Android.apk
           test -s "$APK"
 
-          # Re-sign explicitly with APK Signature Scheme v1 and v2.
-          # Some Android package installers are less tolerant of v2-only APKs.
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          DEBUG_KEYSTORE="$RUNNER_TEMP/p2p-social-debug.keystore"
-          keytool -genkeypair -noprompt -v \
-            -keystore "$DEBUG_KEYSTORE" \
-            -storepass android \
-            -keypass android \
-            -alias p2psocial \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=P2P Social, O=P2P Social, C=ET"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks "$DEBUG_KEYSTORE" \
-            --ks-key-alias p2psocial \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --min-sdk-version 23 \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --out "$APK.signed" \
-            "$APK"
-          mv "$APK.signed" "$APK"
           APK_SIZE=$(stat -c%s "$APK")
           echo "APK size: ${APK_SIZE} bytes"
           test "$APK_SIZE" -gt 100000 || { echo "APK is unexpectedly small; refusing to publish."; exit 1; }
@@ -80,8 +58,7 @@ jobs:
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
           VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
           printf '%s\n' "$VERIFY_OUTPUT"
-          grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT" || { echo "APK is missing v1/JAR signing."; exit 1; }
-          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT" || { echo "APK is missing v2 signing."; exit 1; }
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT" || { echo "APK is missing Android v2 signing."; exit 1; }
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee release/apk-badging.txt
           grep -q "package: name='com.p2psocial.app'" release/apk-badging.txt || { echo "Unexpected APK package ID."; exit 1; }
           grep -q "sdkVersion:'26'" release/apk-badging.txt || { echo "Unexpected minimum Android SDK."; exit 1; }

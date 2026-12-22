@@ -6,18 +6,12 @@ values (
   'terminal-files',
   false,
   20971520,
-  array[
-    'text/plain','text/html','text/css','text/markdown','text/x-log',
-    'application/json','application/javascript','text/javascript',
-    'application/x-sh','application/sql','application/yaml','text/yaml',
-    'application/xml','application/pdf','application/zip',
-    'image/jpeg','image/png','image/webp','image/svg+xml'
-  ]
+  null
 )
 on conflict (id) do update set
   public = false,
   file_size_limit = excluded.file_size_limit,
-  allowed_mime_types = excluded.allowed_mime_types;
+  allowed_mime_types = null;
 
 do $$
 begin

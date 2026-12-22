@@ -68,6 +68,8 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
 .file-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px}
 .file-pick,.file-action{border:1px solid rgba(85,244,255,.3);border-radius:6px;padding:7px 9px;background:rgba(9,57,73,.55);color:#8defff;font:800 7px ui-monospace,monospace;letter-spacing:.7px;cursor:pointer}
 .file-pick input{display:none}.file-info{flex:1;min-width:90px;color:#6f9ba8;font-size:7px;overflow-wrap:anywhere}
+
+.file-action:disabled{opacity:.45;cursor:wait}.file-status{margin-top:6px;color:#8dbac4;font-size:7px;line-height:1.5;overflow-wrap:anywhere}
 .platform-help{margin-top:8px;color:#8dbac4;font-size:8px;line-height:1.55}
 @media(max-width:420px){.platform-panel{top:68px;padding:8px}.platform-card{padding:7px 4px}.platform-card b{font-size:7px}.platform-card small{font-size:6px}.platform-note{font-size:6px}.terminal-wrap{max-height:42vh}#terminalOutput{font-size:9px;max-height:calc(42vh - 88px)}}
 
@@ -89,7 +91,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   <button class="platform-card" data-platform="vps"><b>VPS / LINUX</b><small>Persistent node host</small></button>
   <button class="platform-card" data-platform="desktop"><b>DESKTOP</b><small>Windows · macOS · Linux</small></button>
  </div>
- <div class="file-tools"><label class="file-pick">UPLOAD CONFIG / LOG<input id="terminalFile" type="file" accept=".env,.txt,.log,.json,.yaml,.yml,.conf,.toml,.sh,.ps1"></label><span id="fileInfo" class="file-info">No file selected</span><button id="downloadSetup" class="file-action" type="button">DOWNLOAD SETUP FILE</button></div>
+ <div class="file-tools"><label class="file-pick">OPEN FILE<input id="terminalFile" type="file" accept="*/*"></label><span id="fileInfo" class="file-info">No file selected</span><button id="previewFile" class="file-action" type="button">PREVIEW</button><button id="saveSelectedFile" class="file-action" type="button">SAVE TO DEVICE</button><button id="uploadSelectedFile" class="file-action" type="button">UPLOAD TO WEBSITE</button><button id="downloadSetup" class="file-action" type="button">DOWNLOAD SETUP</button></div>
  <div id="platformHelp" class="platform-help">Android setup template. Review paths, credentials and network settings before use.</div>
 </section>
 <main class="terminal-wrap" aria-label="P2P Social terminal">
@@ -175,13 +177,73 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   a.href=url;a.download="p2p-social-"+selected+"-setup."+ext;
   document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  });
+ let selectedTerminalFile=null;
+ const fileInfo=document.getElementById("fileInfo");
+ const fileStatus=document.createElement("div");
+ fileStatus.className="file-status";
+ fileStatus.id="fileStatus";
+ fileStatus.textContent="Files stay on this device unless you choose Upload to Website.";
+ document.querySelector(".file-tools").insertAdjacentElement("afterend",fileStatus);
+ const status=(message)=>{fileStatus.textContent=message;};
+ const safeName=(name)=>String(name||"file").split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]/g,"_").slice(0,100)||"file.txt";
+ const isSensitive=(name)=>/(^|\/)(\.env(?:\..*)?|id_rsa|id_ed25519|.*(?:mnemonic|seed|private.?key|wallet.?secret).*)$/i.test(name)||/\.(pem|key|p12|pfx)$/i.test(name);
  document.getElementById("terminalFile").addEventListener("change",e=>{
-  const file=e.target.files&&e.target.files[0];
-  document.getElementById("fileInfo").textContent=file?file.name+" · "+Math.ceil(file.size/1024)+" KB · on this device":"No file selected";
-  if(file&&!/\.(env|log|txt|json|ya?ml|conf|toml|sh|ps1)$/i.test(file.name)){
-   document.getElementById("fileInfo").textContent="Unsupported file type";e.target.value="";
-  }
+  selectedTerminalFile=e.target.files&&e.target.files[0]||null;
+  fileInfo.textContent=selectedTerminalFile?selectedTerminalFile.name+" · "+Math.ceil(selectedTerminalFile.size/1024)+" KB · selected on this device":"No file selected";
+  status(selectedTerminalFile?"Selected locally. Preview or save to device; upload requires a signed-in account.":"Choose a file to begin.");
  });
+ document.getElementById("previewFile").addEventListener("click",async()=>{
+  if(!selectedTerminalFile){status("Choose a file first.");return;}
+  if(selectedTerminalFile.size>100000){status("Preview is limited to 100 KB. Save or upload the file instead.");return;}
+  if(isSensitive(selectedTerminalFile.name)){status("Sensitive credential/config file preview is blocked. It can still be saved locally; uploading is blocked.");return;}
+  try{
+   const value=await selectedTerminalFile.text();
+   const out=document.getElementById("terminalOutput");
+   const block=document.createElement("div");block.className="line";
+   block.textContent="FILE PREVIEW · "+selectedTerminalFile.name+"\n"+value;
+   out.appendChild(block);out.scrollTop=out.scrollHeight;status("Preview opened in terminal output.");
+  }catch(error){status("Could not preview file: "+error.message);}
+ });
+ const toBase64=async(file)=>{
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  let binary="";const chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,i+chunk));
+  return btoa(binary);
+ };
+ document.getElementById("saveSelectedFile").addEventListener("click",async()=>{
+  if(!selectedTerminalFile){status("Choose a file first.");return;}
+  try{
+   if(window.P2PTerminal&&typeof window.P2PTerminal.saveFile==="function"){
+    status("Opening Android save location…");
+    window.P2PTerminal.saveFile(safeName(selectedTerminalFile.name),selectedTerminalFile.type||"application/octet-stream",await toBase64(selectedTerminalFile));
+   }else{
+    const url=URL.createObjectURL(selectedTerminalFile),a=document.createElement("a");
+    a.href=url;a.download=safeName(selectedTerminalFile.name);document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);status("Browser download started.");
+   }
+  }catch(error){status("Save failed: "+error.message);}
+ });
+ document.getElementById("uploadSelectedFile").addEventListener("click",async()=>{
+  const file=selectedTerminalFile;
+  if(!file){status("Choose a file first.");return;}
+  if(isSensitive(file.name)){status("Upload blocked: credential and wallet-secret files must never be uploaded.");return;}
+  if(file.size>20*1024*1024){status("Upload blocked: maximum file size is 20 MB.");return;}
+  if(typeof supabaseClient==="undefined"||!supabaseClient.storage){status("Website storage is not configured in this page.");return;}
+  const button=document.getElementById("uploadSelectedFile");button.disabled=true;
+  try{
+   const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+   if(authError||!user)throw new Error("Sign in to P2P Social before uploading.");
+   const name=safeName(file.name);
+   const path=user.id+"/"+Date.now()+"-"+name;
+   const {data,error}=await supabaseClient.storage.from("terminal-files").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
+   if(error)throw error;
+   status("Uploaded securely to your private P2P Social files: "+data.path);
+  }catch(error){status("Upload failed: "+(error.message||String(error)));}
+  finally{button.disabled=false;}
+ });
+ window.P2PFiles=window.P2PFiles||{};
+ window.P2PFiles.onSaveResult=(ok,message)=>status((ok?"Saved: ":"Save failed: ")+message);
+
 })();
 </script>
 

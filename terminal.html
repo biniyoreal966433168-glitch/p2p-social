@@ -93,7 +93,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   <button class="platform-card" data-platform="vps"><b>VPS / LINUX</b><small>Persistent node host</small></button>
   <button class="platform-card" data-platform="desktop"><b>DESKTOP</b><small>Windows · macOS · Linux</small></button>
  </div>
- <div class="file-tools"><label class="file-pick">OPEN FILE<input id="terminalFile" type="file" accept="*/*"></label><span id="fileInfo" class="file-info">No file selected</span><button id="previewFile" class="file-action" type="button">PREVIEW</button><button id="saveSelectedFile" class="file-action" type="button">SAVE TO DEVICE</button><button id="uploadSelectedFile" class="file-action" type="button">UPLOAD TO WEBSITE</button><button id="downloadSetup" class="file-action" type="button">DOWNLOAD SETUP</button></div>
+ <div class="file-tools"><label class="file-pick">OPEN FILE<input id="terminalFile" type="file" accept="*/*"></label><span id="fileInfo" class="file-info">No file selected</span><button id="previewFile" class="file-action" type="button">PREVIEW</button><button id="saveSelectedFile" class="file-action" type="button">SAVE TO DEVICE</button><button id="runSelectedScript" class="file-action" type="button">RUN .SH</button><button id="uploadSelectedFile" class="file-action" type="button">UPLOAD TO WEBSITE</button><button id="downloadSetup" class="file-action" type="button">DOWNLOAD SETUP</button></div>
  <div id="platformHelp" class="platform-help">Android setup template. Review paths, credentials and network settings before use.</div>
 </section>
 <main class="terminal-wrap" aria-label="P2P Social terminal">
@@ -224,6 +224,18 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
     setTimeout(()=>URL.revokeObjectURL(url),1500);status("Browser download started.");
    }
   }catch(error){status("Save failed: "+error.message);}
+ });
+ document.getElementById("runSelectedScript").addEventListener("click",async()=>{
+  const file=selectedTerminalFile;
+  if(!file){status("Choose a .sh file first.");return;}
+  if(!file.name.toLowerCase().endsWith(".sh")){status("Only .sh shell scripts can be run.");return;}
+  if(file.size>1024*1024){status("Script execution is limited to 1 MB.");return;}
+  if(!window.P2PTerminal||typeof window.P2PTerminal.runScript!=="function"){status("Script execution is only available in the configured P2P Social Android app.");return;}
+  if(!window.confirm("Run this local shell script in the configured Termux command environment? Scripts can change or delete files and start services. Continue only if you trust this file."))return;
+  try{
+   const result=window.P2PTerminal.runScript(safeName(file.name),await toBase64(file));
+   status(String(result||"No response from Android runtime."));
+  }catch(error){status("Script dispatch failed: "+(error.message||String(error)));}
  });
  document.getElementById("uploadSelectedFile").addEventListener("click",async()=>{
   const file=selectedTerminalFile;

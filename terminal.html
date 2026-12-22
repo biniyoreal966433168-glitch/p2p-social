@@ -109,15 +109,19 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  "#!/usr/bin/env bash",
  "# P2P Social · Android setup guidance",
  "set -e",
- "pkg update",
- "pkg install -y git golang postgresql cloudflared",
- "echo 'Start PostgreSQL:'",
- "echo 'pg_ctl -D $PREFIX/var/lib/postgresql -l $PREFIX/var/lib/postgresql/server.log start'",
- "echo 'Start the node service only after reviewing your .env and service health:'",
- "echo 'cd ~/node-service && set -a && source .env && set +a'",
- "echo './node-processor'",
- "echo 'Tunnel only behind authentication/access controls:'",
- "echo 'cloudflared tunnel --url http://127.0.0.1:8082'"
+ "echo 'P2P SOCIAL · FULL ANDROID NODE STARTUP'",
+ "pg_ctl -D $PREFIX/var/lib/postgresql -l $PREFIX/var/lib/postgresql/server.log start",
+ "nohup cloudflared tunnel --url http://127.0.0.1:8082 > $HOME/cloudflared-terminal.log 2>&1 &",
+ "cd $HOME/bicycle/bicycle-mainnet",
+ "set -a",
+ "source .env",
+ "set +a",
+ "while true; do",
+ "  echo 'Starting Bicycle Mainnet...'",
+ "  LD_LIBRARY_PATH=$HOME/tongo-build/lib/linux ./bicycle-processor 2>&1 | tee -a bicycle-runtime.log",
+ "  echo 'Bicycle Mainnet stopped. Restarting in 5 seconds...'",
+ "  sleep 5",
+ "done""
  ].join("\n"),
  vps:[
  "#!/usr/bin/env bash",
@@ -148,7 +152,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  ].join("\n")
  };
  const descriptions={
- android:"Android setup template includes database and node-service guidance. Review paths and secure the API first.",
+ android:"Full Android startup sequence: PostgreSQL, protected tunnel, and Bicycle Mainnet restart loop. Verify .env and API access controls before launch.",
  ios:"iOS is a remote operations client, not a reliable node host. Use a trusted SSH client to administer a secured Linux VPS.",
  vps:"Use a Linux VPS for an always-on node. Run the node service under a restricted service account and protect its API behind authenticated access.",
  desktop:"Desktop devices can administer a remote node or run development tools. The download is a PowerShell preparation template."

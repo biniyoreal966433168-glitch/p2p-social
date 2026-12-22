@@ -23,23 +23,15 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
+        // Register the bridge before the first page load. Android injects
+        // JavascriptInterface objects into a page only when that page loads;
+        // registering from onPageFinished is too late for terminal.html.
+        // Navigation is restricted to the trusted P2P Social HTTPS origin below.
+        webView.addJavascriptInterface(TermuxBridge(), "P2PTermux")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
                 return !(uri.scheme == "https" && uri.host == "p2p-social.vercel.app")
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                super.onPageFinished(view, url)
-                val uri = android.net.Uri.parse(url)
-                val isTrustedTerminal = uri.scheme == "https" &&
-                    uri.host == "p2p-social.vercel.app" &&
-                    uri.path?.endsWith("/terminal.html") == true
-                if (isTrustedTerminal) {
-                    view.addJavascriptInterface(TermuxBridge(), "P2PTermux")
-                } else {
-                    view.removeJavascriptInterface("P2PTermux")
-                }
             }
         }
         setContentView(webView, FrameLayout.LayoutParams(

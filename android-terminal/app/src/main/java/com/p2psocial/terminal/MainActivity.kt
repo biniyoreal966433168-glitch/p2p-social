@@ -31,7 +31,7 @@ class MainActivity : Activity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
+        webView.settings.allowContentAccess = true
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -132,6 +132,31 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 notifySave(false, e.message ?: "Invalid file data")
+            }
+        }
+
+        @JavascriptInterface
+        fun runScript(fileName: String, base64: String): String {
+            if (!fileName.lowercase().endsWith(".sh")) return "ERROR: Only .sh scripts can be run from the file picker."
+            if (base64.length > 1_400_000) return "ERROR: Script is larger than the 1 MB execution limit."
+            if (checkSelfPermission("com.termux.permission.RUN_COMMAND") !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                return "ERROR: Native command runtime is not configured. The current Android build still requires the Termux command service."
+            }
+            return try {
+                val script = String(Base64.decode(base64, Base64.DEFAULT), Charsets.UTF_8)
+                if (script.isBlank()) return "ERROR: Script is empty."
+                val intent = Intent("com.termux.RUN_COMMAND").apply {
+                    setClassName("com.termux", "com.termux.app.RunCommandService")
+                    putExtra("com.termux.RUN_COMMAND_PATH", termuxBash)
+                    putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-lc", script))
+                    putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
+                    putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                }
+                startService(intent)
+                "SENT: Script '" + fileName.take(80) + "' was dispatched to the Termux command service. Check Termux logs for its actual result."
+            } catch (e: Exception) {
+                "ERROR: Could not dispatch script: " + (e.message ?: e.javaClass.simpleName)
             }
         }
 

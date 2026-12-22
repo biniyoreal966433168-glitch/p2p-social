@@ -72,7 +72,10 @@ jobs:
           unzip -l "$APK" | grep -q 'classes.dex' || { echo "APK is missing compiled Android code."; exit 1; }
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          VERIFY_OUTPUT="$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$VERIFY_OUTPUT"
+          grep -q "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT" || { echo "APK is missing v1/JAR signing."; exit 1; }
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT" || { echo "APK is missing v2 signing."; exit 1; }
           "$BUILD_TOOLS/aapt" dump badging "$APK" | tee release/apk-badging.txt
           grep -q "package: name='com.p2psocial.app'" release/apk-badging.txt || { echo "Unexpected APK package ID."; exit 1; }
           grep -q "sdkVersion:'26'" release/apk-badging.txt || { echo "Unexpected minimum Android SDK."; exit 1; }

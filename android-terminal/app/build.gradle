@@ -20,13 +20,25 @@ android {
         applicationId 'com.p2psocial.app'
         minSdk 26
         targetSdk 34
-        versionCode 3
-        versionName '1.0.2'
+        versionCode 4
+        versionName '1.0.3'
     }
 
-    // Sign debug APKs with both v1 and v2 schemes for broader installer compatibility.
+    // Debug builds remain available locally. Release builds use the same
+    // persistent keystore supplied securely through GitHub Actions Secrets.
     signingConfigs {
         debug {
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
+        release {
+            def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+            if (keystorePath != null && !keystorePath.isEmpty()) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
             v1SigningEnabled true
             v2SigningEnabled true
         }
@@ -35,6 +47,9 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+        }
+        release {
+            signingConfig signingConfigs.release
         }
     }
 

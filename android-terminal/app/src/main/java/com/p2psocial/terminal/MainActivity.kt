@@ -46,7 +46,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun run(action: String): String {
             val command = when (action) {
-                "inspect" -> "echo DEVICE=$(uname -a); echo PREFIX=$PREFIX; echo POSTGRES=$(command -v pg_ctl || echo missing); echo CLOUDFLARED=$(command -v cloudflared || echo missing); echo GO=$(go version 2>/dev/null || echo missing); echo BICYCLE_BINARY=$([ -x $HOME/bicycle/bicycle-mainnet/bicycle-processor ] && echo present || echo missing); echo PROCESSES; pgrep -af 'bicycle-processor|postgres|cloudflared' || true; echo POSTGRES_STATUS; pg_ctl -D $PREFIX/var/lib/postgresql status 2>&1 || true; echo BICYCLE_LOG; tail -n 20 $HOME/bicycle/bicycle-mainnet/bicycle-runtime.log 2>&1 || true; echo TUNNEL_LOG; tail -n 10 $HOME/cloudflared-terminal.log 2>&1 || true"
+                "inspect" -> "echo DEVICE=\$(uname -a); echo PREFIX=\${dollar}PREFIX; echo POSTGRES=\$(command -v pg_ctl || echo missing); echo CLOUDFLARED=\$(command -v cloudflared || echo missing); echo GO=\$(go version 2>/dev/null || echo missing); echo BICYCLE_BINARY=\$([ -x \${dollar}HOME/bicycle/bicycle-mainnet/bicycle-processor ] && echo present || echo missing); echo PROCESSES; pgrep -af 'bicycle-processor|postgres|cloudflared' || true; echo POSTGRES_STATUS; pg_ctl -D \${dollar}PREFIX/var/lib/postgresql status 2>&1 || true; echo BICYCLE_LOG; tail -n 20 \${dollar}HOME/bicycle/bicycle-mainnet/bicycle-runtime.log 2>&1 || true; echo TUNNEL_LOG; tail -n 10 \${dollar}HOME/cloudflared-terminal.log 2>&1 || true"
                 "postgres" ->
                     """pg_ctl -D "${dollar}PREFIX/var/lib/postgresql" -l "${dollar}PREFIX/var/lib/postgresql/server.log" start"""
                 "cloudflared" ->

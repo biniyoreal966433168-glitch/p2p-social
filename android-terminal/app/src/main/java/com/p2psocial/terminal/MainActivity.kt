@@ -1,6 +1,7 @@
 package com.p2psocial.terminal
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.webkit.JavascriptInterface
@@ -8,8 +9,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.Toast
 
 class MainActivity : Activity() {
+    companion object { private const val TERMUX_PERMISSION_REQUEST = 4102 }
     private lateinit var webView: WebView
     private val appUrl = BuildConfig.APP_URL
     private val termuxBash = "/data/data/com.termux/files/usr/bin/bash"
@@ -61,9 +64,27 @@ class MainActivity : Activity() {
                 else -> return "ERROR: Unsupported P2P Social command."
             }
 
+            if (!isTermuxInstalled()) {
+                return "ERROR: Termux is not installed. Install Termux from its official source, open it once, then retry."
+            }
+
             if (checkSelfPermission("com.termux.permission.RUN_COMMAND") !=
                 android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                return "ERROR: P2P Social command access is not enabled. Install and configure the required Android command runtime, then reopen this app."
+                runOnUiThread {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setIcon(R.drawable.p2p_social_launcher)
+                        .setTitle("P2P Social · Termux Access")
+                        .setMessage("P2P Social needs permission to send approved terminal commands to Termux. Android will show its system permission prompt next. No arbitrary shell commands or payment broadcasts are enabled.")
+                        .setNegativeButton("Not now", null)
+                        .setPositiveButton("Continue") { _, _ ->
+                            requestPermissions(
+                                arrayOf("com.termux.permission.RUN_COMMAND"),
+                                TERMUX_PERMISSION_REQUEST
+                            )
+                        }
+                        .show()
+                }
+                return "PERMISSION_REQUIRED: Approve the Android permission prompt, then run the command again."
             }
 
             return try {
@@ -96,6 +117,35 @@ class MainActivity : Activity() {
               sleep 5
             done
         """.trimIndent()
+    }
+
+    private fun isTermuxInstalled(): Boolean {
+        return try {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo("com.termux", 0)
+            true
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == TERMUX_PERMISSION_REQUEST) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+            Toast.makeText(
+                this,
+                if (granted) "Termux command access enabled. Retry your command."
+                else "Permission not granted. Check Android permissions and Termux settings.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

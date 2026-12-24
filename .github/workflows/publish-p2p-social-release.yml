@@ -1,0 +1,70 @@
+name: Publish P2P Social Android 1.0.8
+
+on:
+  push:
+    branches:
+      - engine-audit-safe
+    paths:
+      - '.github/workflows/publish-p2p-social-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout integrated P2P Social app
+        uses: actions/checkout@v4
+        with:
+          ref: engine-audit-safe
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build full P2P Social Android app with integrated Terminal
+        working-directory: android-terminal
+        run: gradle --no-daemon :app:assembleSocialDebug
+
+      - name: Publish public GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.8
+          name: P2P Social Android v1.0.8
+          target_commitish: engine-audit-safe
+          body: |
+            P2P Social Android v1.0.8
+
+            - Full P2P Social Android app with integrated P2P Social Terminal.
+            - Single Android application package: com.p2psocial.app.
+            - Terminal opens inside the existing P2P Social app.
+            - This is a debug-signed APK build for testing.
+            - Payment broadcasting remains disabled pending engine verification.
+
+            Install/update compatibility depends on the signing certificate matching your existing installation.
+          files: android-terminal/app/build/outputs/apk/social/debug/*.apk
+          draft: false
+          prerelease: false

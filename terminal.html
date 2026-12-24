@@ -194,24 +194,35 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  const print=(text,kind="line")=>{const el=document.createElement("div");el.className="line "+kind;el.textContent=text;output.appendChild(el);output.scrollTop=output.scrollHeight;};
  const platformName=()=>({android:"ANDROID",ios:"iOS / REMOTE VPS",vps:"VPS / LINUX",desktop:"DESKTOP"}[window.__p2pTerminalPlatform||"android"]||"ANDROID");
  const promptName=()=>({android:"P2P/ANDROID>",ios:"P2P/IOS>",vps:"P2P/VPS>",desktop:"P2P/DESKTOP>"}[window.__p2pTerminalPlatform||"android"]||"P2P/ANDROID>");
+ const pendingTermux=new Set();
+ window.P2PTermuxResult=(requestId,result)=>{
+  if(!pendingTermux.has(requestId))return;
+  pendingTermux.delete(requestId);
+  print(String(result||"(No result returned)"),String(result).includes("EXIT CODE: 0")?"system":"warn");
+ };
  const run=async(raw)=>{
   const value=String(raw||"").trim();if(!value)return;
   print(promptName()+" "+value,"system");
   const parts=value.split(/\s+/),cmd=parts[0].toLowerCase();
   if(cmd==="clear"){output.innerHTML="";return;}
-  if(["inspect","postgres","cloudflared","bicycle","start-all","runtime","stop"].includes(cmd)){
-   if(cmd==="cloudflared"&&!window.confirm("Cloudflare tunnels may expose your local API publicly. Continue only if your API has authentication and access controls.")) return;
+  const nativeCommands=["inspect","status","postgres","cloudflared","bicycle","start-all","runtime","stop","termux-check","pwd","whoami","date","uname","disk","memory","processes"];
+  if(nativeCommands.includes(cmd)){
+   if(value!==cmd){print("This Android bridge accepts fixed diagnostic commands only; arguments and shell scripts are disabled.","warn");return;}
    if(!window.P2PTermux||typeof window.P2PTermux.run!=="function"){
-    print("P2P Social device runtime is unavailable. Open this page in the supported P2P Social Android app.", "warn");
+    print("Native Termux bridge unavailable. Open this page in the P2P Social Terminal Android APK.", "warn");
     return;
    }
    try{
-    const result=window.P2PTermux.run(cmd);
+    const requestId="p2p-termux-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+    pendingTermux.add(requestId);
+    const result=window.P2PTermux.run(cmd,requestId);
     if(String(result).startsWith("SENT:")){
      print(String(result).slice(5),"system");
-     print("Command request dispatched. Check the runtime logs for the actual process result.","dim");
-    }else print(String(result||"P2P Social runtime did not accept the request."),"warn");
-   }catch(error){print("P2P Social runtime request failed: "+String(error),"warn");}
+    }else{
+     pendingTermux.delete(requestId);
+     print(String(result||"P2P Social Terminal did not accept the request."),"warn");
+    }
+   }catch(error){print("Termux command request failed: "+String(error),"warn");}
    return;
   }
   if(cmd==="help"){
@@ -228,15 +239,17 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    print(" inspect     inspect native Android runtime status");
    print(" runtime     start the native Android foreground supervisor");
    print(" stop        stop the native Android foreground supervisor");
-   print(" postgres    PostgreSQL engine (not bundled yet)");
-   print(" cloudflared tunnel engine (not bundled yet)");
-   print(" bicycle    Bicycle engine (not bundled yet)");
-   print(" start-all  start the native Android runtime supervisor");
+   print(" termux-check  verify the Termux bridge and installed tools");
+   print(" pwd / whoami / date / uname / disk / memory / processes");
+   print(" postgres    check PostgreSQL status in Termux");
+   print(" cloudflared check tunnel process status in Termux");
+   print(" bicycle    check Bicycle process and local API in Termux");
+   print(" start-all  NOT READY: engines are not bundled as Android binaries");
    print(" platform    show the selected deployment target");
    print(" setup       explain how to apply the selected setup file");
    print(" file uploads stay in this browser; no file is sent to a server.","dim");
-   print(" Native device commands run through the P2P Social Android service; Termux is not required.","dim");
-   print(" Arbitrary shell commands and payment broadcasts are not accepted.","warn");
+   print(" Read-only diagnostics run through Termux after Android permission and Termux allow-external-apps setup.","dim");
+   print(" Only fixed diagnostic commands are allowed. Arbitrary shell, wallet secrets and payment broadcasts are blocked.","warn");
   }else if(cmd==="platform"){
    print("Selected target: "+platformName(),"system");
    print("Prompt: "+promptName(),"dim");

@@ -189,103 +189,30 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  const output=document.getElementById("terminalOutput");
  const input=document.getElementById("commandInput");
  const state=document.getElementById("runtimeState");
- const nativeRuntime=!!(window.P2PTermux&&typeof window.P2PTermux.run==="function");
- if(state) state.textContent=nativeRuntime?"ANDROID APP RUNTIME":(navigator.onLine?"BROWSER ONLY":"OFFLINE");
+ const nativeRuntime=!!(window.P2PRuntime&&typeof window.P2PRuntime.run==="function");
+ if(state) state.textContent=nativeRuntime?"APP-OWNED ANDROID RUNTIME":(navigator.onLine?"BROWSER ONLY":"OFFLINE");
  const print=(text,kind="line")=>{const el=document.createElement("div");el.className="line "+kind;el.textContent=text;output.appendChild(el);output.scrollTop=output.scrollHeight;};
  const platformName=()=>({android:"ANDROID",ios:"iOS / REMOTE VPS",vps:"VPS / LINUX",desktop:"DESKTOP"}[window.__p2pTerminalPlatform||"android"]||"ANDROID");
  const promptName=()=>({android:"P2P/ANDROID>",ios:"P2P/IOS>",vps:"P2P/VPS>",desktop:"P2P/DESKTOP>"}[window.__p2pTerminalPlatform||"android"]||"P2P/ANDROID>");
- const pendingTermux=new Set();
- window.P2PTermuxResult=(requestId,result)=>{
-  if(!pendingTermux.has(requestId))return;
-  pendingTermux.delete(requestId);
-  print(String(result||"(No result returned)"),String(result).includes("EXIT CODE: 0")?"system":"warn");
- };
  const run=async(raw)=>{
   const value=String(raw||"").trim();if(!value)return;
   print(promptName()+" "+value,"system");
-  const parts=value.split(/\s+/),cmd=parts[0].toLowerCase();
+  const cmd=value.toLowerCase();
   if(cmd==="clear"){output.innerHTML="";return;}
-  const nativeCommands=["inspect","status","postgres","cloudflared","bicycle","start-all","runtime","stop","termux-check","pwd","whoami","date","uname","disk","memory","processes"];
+  const nativeCommands=["inspect","status","postgres","cloudflared","bicycle","start-all","runtime","stop","pwd","whoami","date","uname","disk","memory","processes","ls","help"];
   if(nativeCommands.includes(cmd)){
-   if(value!==cmd){print("This Android bridge accepts fixed diagnostic commands only; arguments and shell scripts are disabled.","warn");return;}
-   if(!window.P2PTermux||typeof window.P2PTermux.run!=="function"){
-    print("Native Termux bridge unavailable. Open this page in the P2P Social Terminal Android APK.", "warn");
-    return;
-   }
-   try{
-    const requestId="p2p-termux-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-    pendingTermux.add(requestId);
-    const result=window.P2PTermux.run(cmd,requestId);
-    if(String(result).startsWith("SENT:")){
-     print(String(result).slice(5),"system");
-    }else{
-     pendingTermux.delete(requestId);
-     const ok=cmd==="inspect"||cmd==="status"||cmd==="runtime"||cmd==="stop";
-     print(String(result||"P2P Social Terminal did not accept the request."),ok?"system":"warn");
-    }
-   }catch(error){print("Termux command request failed: "+String(error),"warn");}
+   if(!window.P2PRuntime||typeof window.P2PRuntime.run!=="function"){print("The app-owned runtime is available inside P2P Social Terminal APK.","warn");return;}
+   try{const result=window.P2PRuntime.run(cmd,"");print(String(result||"(No output returned)"),String(result).startsWith("ERROR")||String(result).startsWith("NOT_READY")?"warn":"system");}
+   catch(error){print("Android runtime command failed: "+String(error),"warn");}
    return;
   }
-  if(cmd==="help"){
-   print("AVAILABLE COMMANDS · "+platformName(),"system");
-   print(" help       show this command list");
-   print(" clear      clear terminal output");
-   print(" date       show device date and time");
-   print(" network    inspect browser network status");
-   print(" device     show browser/device capabilities");
-   print(" earth      show Earth renderer status");
-   print(" status     show terminal runtime");
-   print(" history    show commands entered");
-   print(" platform setup files are available above. Select a target to switch this terminal context.");
-   print(" inspect     inspect native Android runtime status");
-   print(" runtime     start the native Android foreground supervisor");
-   print(" stop        stop the native Android foreground supervisor");
-   print(" termux-check  verify the Termux bridge and installed tools");
-   print(" pwd / whoami / date / uname / disk / memory / processes");
-   print(" postgres    check PostgreSQL status in Termux");
-   print(" cloudflared check tunnel process status in Termux");
-   print(" bicycle    check Bicycle process and local API in Termux");
-   print(" start-all  NOT READY: engines are not bundled as Android binaries");
-   print(" platform    show the selected deployment target");
-   print(" setup       explain how to apply the selected setup file");
-   print(" file uploads stay in this browser; no file is sent to a server.","dim");
-   print(" Read-only diagnostics run through Termux after Android permission and Termux allow-external-apps setup.","dim");
-   print(" Only fixed diagnostic commands are allowed. Arbitrary shell, wallet secrets and payment broadcasts are blocked.","warn");
-  }else if(cmd==="platform"){
-   print("Selected target: "+platformName(),"system");
-   print("Prompt: "+promptName(),"dim");
-   print("Setup template: "+(window.__p2pTerminalPlatform||"android")+" · use DOWNLOAD SETUP FILE above.","dim");
-  }else if(cmd==="setup"){
-   print("Deployment target: "+platformName(),"system");
-   print("Use DOWNLOAD SETUP FILE above to get the matching setup template.","dim");
-   print("Review commands, paths, permissions and secrets before running them.","warn");
-  }else if(cmd==="date"){
-   print(new Date().toString(),"system");
-  }else if(cmd==="network"){
-   const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-   print("Online: "+(navigator.onLine?"YES":"NO"),navigator.onLine?"system":"warn");
-   if(c){print("Connection type: "+(c.type||"unknown"));print("Effective type: "+(c.effectiveType||"unknown"));print("Estimated downlink: "+(Number.isFinite(c.downlink)?c.downlink+" Mbps":"not exposed"));print("Estimated RTT: "+(Number.isFinite(c.rtt)?c.rtt+" ms":"not exposed"));}
-   else print("Detailed radio metrics are not exposed by this browser.","dim");
-   print("These are device-reported hints, not a measured speed test.","dim");
-  }else if(cmd==="device"){
-   print("Platform: "+(navigator.userAgentData?.platform||navigator.platform||"not exposed"));
-   print("Language: "+(navigator.language||"unknown"));
-   print("Cores exposed: "+(navigator.hardwareConcurrency||"not exposed"));
-   print("Memory hint: "+(navigator.deviceMemory?navigator.deviceMemory+" GB":"not exposed"));
-   print("Online: "+(navigator.onLine?"yes":"no"));
-  }else if(cmd==="earth"){
-   print("Earth renderer: "+(window.__p2pEarthReady?"READY":"LOADING / UNAVAILABLE"),window.__p2pEarthReady?"system":"warn");
-  }else if(cmd==="status"){
-   print("Terminal: READY");
-   print("Execution mode: "+(nativeRuntime?"P2P SOCIAL NATIVE RUNTIME":"BROWSER ONLY"));
-   print("Device runtime: "+(nativeRuntime?"BRIDGE AVAILABLE":"NOT AVAILABLE"),nativeRuntime?"system":"warn");
-   print("Native service status: run `inspect`. PostgreSQL and Bicycle engines are not bundled yet.","dim");
-   print("Payment broadcast: NOT ENABLED","warn");
-  }else if(cmd==="history"){
-   print(history.slice(-20).join("  | ")||"No command history.");
-  }else{
-   print("Command not available: "+cmd+". Type help.","warn");
-  }
+  if(cmd==="platform"){print("Selected target: "+platformName(),"system");return;}
+  if(cmd==="setup"){print("Use DOWNLOAD SETUP FILE to prepare a separate deployment target. This does not install software in this Android app.","dim");return;}
+  if(cmd==="network"){print("Online: "+(navigator.onLine?"YES":"NO"),navigator.onLine?"system":"warn");return;}
+  if(cmd==="device"){print("Platform: "+(navigator.userAgentData?.platform||navigator.platform||"not exposed"));print("Cores exposed: "+(navigator.hardwareConcurrency||"not exposed"));return;}
+  if(cmd==="earth"){print("Earth renderer: "+(window.__p2pEarthReady?"READY":"LOADING / UNAVAILABLE"));return;}
+  if(cmd==="history"){print(history.slice(-20).join("  | ")||"No command history.");return;}
+  print("Command not available: "+cmd+". Type help.","warn");
  };
  const history=[];let historyIndex=0;
  const submit=()=>{const v=input.value;input.value="";if(v.trim()){history.push(v.trim());historyIndex=history.length;}run(v);};

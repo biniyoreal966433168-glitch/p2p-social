@@ -47,14 +47,18 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = BuildConfig.USE_LOCAL_TERMINAL
         webView.settings.allowContentAccess = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        if (BuildConfig.USE_LOCAL_TERMINAL) {
-            webView.addJavascriptInterface(NativeBridge(), "P2PRuntime")
-        }
+        // The integrated social app owns the native terminal bridge.
+        // Route the existing profile.html terminal link to the bundled screen.
+        webView.addJavascriptInterface(NativeBridge(), "P2PRuntime")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
-                if (BuildConfig.USE_LOCAL_TERMINAL && uri.scheme == "file" &&
-                    (uri.path ?: "").startsWith("/android_asset/")) return false
+                if (uri.scheme == "file" && (uri.path ?: "").startsWith("/android_asset/")) return false
+                if (uri.scheme == "https" && uri.host == "p2p-social.vercel.app" &&
+                    uri.path?.substringAfterLast('/') == "terminal.html") {
+                    view.loadUrl("file:///android_asset/terminal.html")
+                    return true
+                }
                 return !(uri.scheme == "https" && uri.host == "p2p-social.vercel.app")
             }
         }
@@ -62,8 +66,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ))
         if (savedInstanceState == null) {
-            if (BuildConfig.USE_LOCAL_TERMINAL) webView.loadUrl("file:///android_asset/terminal.html")
-            else webView.loadUrl(appUrl)
+            webView.loadUrl(appUrl)
         } else webView.restoreState(savedInstanceState)
         showPermissionsIntroduction()
     }

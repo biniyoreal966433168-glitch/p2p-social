@@ -942,32 +942,22 @@ async function loadFeedback(){
  feedbackExpanded=false;list.classList.add("feedback-collapsed");toggle.hidden=r.data.length<=3;toggle.textContent="View all feedback ("+r.data.length+")";
 }
 async function loadProfileStorageBatteries(){
- const dbEl=$("profileDbBattery"),fileEl=$("profileFileBattery"),uid=currentSession?.user?.id;
- if(!dbEl||!fileEl||!uid)return;
+ const dbEl=$("profileDbBattery"),fileEl=$("profileFileBattery");
+ if(!dbEl||!fileEl||!currentSession?.user?.id)return;
  dbEl.textContent="--%";fileEl.textContent="--%";
  try{
-  const posts=await supabaseClient.from("posts").select("content").eq("user_id",uid);
-  if(posts.error)throw posts.error;
-  const encoder=new TextEncoder();
-  let dbBytes=encoder.encode(String(currentProfile?.bio||"")).length;
-  (posts.data||[]).forEach(row=>{dbBytes+=encoder.encode(String(row.content||"")).length});
-  dbEl.textContent=Math.min(100,Math.round(dbBytes/500000*100))+"%";
- }catch(error){console.warn("Database battery could not be measured:",error?.message||error)}
- try{
-  const buckets=["post-images","message-media","avatars"];
-  let totalBytes=0,measured=false;
-  async function sumFolder(bucket,path,depth){
-   if(depth>3)return;
-   const result=await supabaseClient.storage.from(bucket).list(path,{limit:1000});
-   if(result.error)throw result.error;
-   for(const item of result.data||[]){
-    if(item.id&&item.metadata){totalBytes+=Math.max(0,Number(item.metadata.size||0));measured=true}
-    else if(!item.id&&depth<3)await sumFolder(bucket,path?path+"/"+item.name:item.name,depth+1);
-   }
-  }
-  for(const bucket of buckets){try{await sumFolder(bucket,uid,0)}catch(error){if(bucket==="post-images")throw error;console.warn("Storage battery bucket unavailable:",bucket,error?.message||error)}}
-  if(measured||totalBytes===0)fileEl.textContent=Math.min(100,Math.round(totalBytes/1000000*100))+"%";
- }catch(error){console.warn("File battery could not be measured:",error?.message||error)}
+  const result=await supabaseClient.rpc("get_my_profile_storage_usage");
+  if(result.error)throw result.error;
+  const usage=Array.isArray(result.data)?result.data[0]:result.data;
+  if(!usage)throw new Error("Storage usage returned no authenticated-user result");
+  const dbPercent=Number(usage.database_percent),filePercent=Number(usage.file_percent);
+  if(!Number.isFinite(dbPercent)||!Number.isFinite(filePercent))throw new Error("Invalid SQL storage usage result");
+  dbEl.textContent=Math.max(0,Math.min(100,Math.round(dbPercent)))+"%";
+  fileEl.textContent=Math.max(0,Math.min(100,Math.round(filePercent)))+"%";
+ }catch(error){
+  dbEl.textContent="--%";fileEl.textContent="--%";
+  console.warn("SQL profile storage usage could not be loaded:",error?.message||error);
+ }
 }
 async function loadStats(){let p=await supabaseClient.rpc("get_my_profile_social_stats");if(!p.error){let x=Array.isArray(p.data)?p.data[0]||{}:p.data||{};$("followersCount").textContent=Number(x.followers_count||0);$("followingCount").textContent=Number(x.following_count||0);$("likeCount").textContent=Number(x.likes_count||0)}else{$("followersCount").textContent="0";$("followingCount").textContent="0";$("likeCount").textContent="0"}let r=await supabaseClient.from("posts").select("id",{count:"exact",head:true}).eq("user_id",currentSession.user.id);if(r.count!=null)$("postCount").textContent=r.count;else $("postCount").textContent="0"}
 async function loadTradeStats(){let r=await supabaseClient.from("p2p_orders").select("created_at,status").eq("user_id",currentSession.user.id),rows=r.data||[],now=Date.now(),recent=rows.filter(x=>now-new Date(x.created_at).getTime()<=30*864e5),done=recent.filter(x=>["completed","complete","closed"].includes(String(x.status||"").toLowerCase())).length;$("thirtyDayTrade").textContent=recent.length;$("totalTrade").textContent=rows.length;let created=currentProfile?.created_at||currentSession.user.created_at;$("usernameAge").textContent=created?Math.max(0,Math.floor((now-new Date(created).getTime())/864e5)):"0";$("completedRate").textContent=(recent.length?Math.round(done/recent.length*100):0)+"%"}

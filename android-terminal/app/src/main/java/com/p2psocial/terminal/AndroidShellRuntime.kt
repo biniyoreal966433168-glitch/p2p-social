@@ -44,7 +44,7 @@ class AndroidShellRuntime(context: Context) {
             "postgres" -> return "NOT_INSTALLED: PostgreSQL engine is not bundled in this Android build."
             "cloudflared" -> return "NOT_INSTALLED: cloudflared binary is not bundled in this Android build."
             "bicycle" -> return "NOT_INSTALLED: Bicycle ARM64 engine is not bundled in this Android build."
-            "help" -> return "Commands: help, status, inspect, pwd, whoami, date, uname, disk, memory, processes, ls, runtime, stop, postgres, cloudflared, bicycle.\\nOnly fixed Android diagnostics are enabled; Termux is not required."
+            "help" -> return "Commands: help, status, inspect, pwd, whoami, date, uname, disk, memory, processes, ls, runtime, stop, postgres, cloudflared, bicycle.\nOnly fixed Android diagnostics are enabled; Termux is not required."
             else -> return "COMMAND_NOT_AVAILABLE: '$command'. Type help."
         }
         return try {

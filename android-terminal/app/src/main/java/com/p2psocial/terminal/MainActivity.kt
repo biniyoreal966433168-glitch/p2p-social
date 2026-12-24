@@ -70,7 +70,7 @@ class MainActivity : Activity() {
         activeWebView = webView
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
-        webView.settings.allowFileAccess = false
+        webView.settings.allowFileAccess = BuildConfig.USE_LOCAL_TERMINAL
         webView.settings.allowContentAccess = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         // Keep the existing JavaScript bridge name so terminal.html remains compatible.
@@ -79,6 +79,9 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
+                if (BuildConfig.USE_LOCAL_TERMINAL &&
+                    uri.scheme == "file" &&
+                    (uri.path ?: "").startsWith("/android_asset/")) return false
                 return !(uri.scheme == "https" && uri.host == "p2p-social.vercel.app")
             }
         }
@@ -86,8 +89,12 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        if (savedInstanceState == null) webView.loadUrl(appUrl)
-        else webView.restoreState(savedInstanceState)
+        if (savedInstanceState == null) {
+            if (BuildConfig.USE_LOCAL_TERMINAL) webView.loadUrl("file:///android_asset/terminal.html")
+            else webView.loadUrl(appUrl)
+        } else {
+            webView.restoreState(savedInstanceState)
+        }
 
         showPermissionsIntroduction()
     }

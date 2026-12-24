@@ -199,8 +199,8 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   print(promptName()+" "+value,"system");
   const parts=value.split(/\s+/),cmd=parts[0].toLowerCase();
   if(cmd==="clear"){output.innerHTML="";return;}
-  if(["inspect","postgres","cloudflared","bicycle","start-all"].includes(cmd)){
-   if((cmd==="cloudflared"||cmd==="start-all")&&!window.confirm("This starts a Cloudflare quick tunnel to port 8082. The generated URL can be publicly reachable. Continue only if your Bicycle API is protected by authentication and access controls. Continue?")) return;
+  if(["inspect","postgres","cloudflared","bicycle","start-all","runtime","stop"].includes(cmd)){
+   if(cmd==="cloudflared"&&!window.confirm("Cloudflare tunnels may expose your local API publicly. Continue only if your API has authentication and access controls.")) return;
    if(!window.P2PTermux||typeof window.P2PTermux.run!=="function"){
     print("P2P Social device runtime is unavailable. Open this page in the supported P2P Social Android app.", "warn");
     return;
@@ -225,15 +225,17 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    print(" status     show terminal runtime");
    print(" history    show commands entered");
    print(" platform setup files are available above. Select a target to switch this terminal context.");
-   print(" inspect     inspect Termux tools, processes and recent logs");
-   print(" postgres    start the local PostgreSQL service");
-   print(" cloudflared start the tunnel to localhost:8082");
-   print(" bicycle    start Bicycle Mainnet with automatic restart");
-   print(" start-all  start PostgreSQL, tunnel and Bicycle");
+   print(" inspect     inspect native Android runtime status");
+   print(" runtime     start the native Android foreground supervisor");
+   print(" stop        stop the native Android foreground supervisor");
+   print(" postgres    PostgreSQL engine (not bundled yet)");
+   print(" cloudflared tunnel engine (not bundled yet)");
+   print(" bicycle    Bicycle engine (not bundled yet)");
+   print(" start-all  start the native Android runtime supervisor");
    print(" platform    show the selected deployment target");
    print(" setup       explain how to apply the selected setup file");
    print(" file uploads stay in this browser; no file is sent to a server.","dim");
-   print(" Native device commands require the updated P2P Social Android APK and configured Termux.","dim");
+   print(" Native device commands run through the P2P Social Android service; Termux is not required.","dim");
    print(" Arbitrary shell commands and payment broadcasts are not accepted.","warn");
   }else if(cmd==="platform"){
    print("Selected target: "+platformName(),"system");
@@ -261,9 +263,9 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
    print("Earth renderer: "+(window.__p2pEarthReady?"READY":"LOADING / UNAVAILABLE"),window.__p2pEarthReady?"system":"warn");
   }else if(cmd==="status"){
    print("Terminal: READY");
-   print("Execution mode: "+(nativeRuntime?"ANDROID NATIVE BRIDGE":"BROWSER ONLY"));
+   print("Execution mode: "+(nativeRuntime?"P2P SOCIAL NATIVE RUNTIME":"BROWSER ONLY"));
    print("Device runtime: "+(nativeRuntime?"BRIDGE AVAILABLE":"NOT AVAILABLE"),nativeRuntime?"system":"warn");
-   print("Live Termux inspection: run `inspect` to request installed tools, processes and recent logs.","dim");
+   print("Native service status: run `inspect`. PostgreSQL and Bicycle engines are not bundled yet.","dim");
    print("Payment broadcast: NOT ENABLED","warn");
   }else if(cmd==="history"){
    print(history.slice(-20).join("  | ")||"No command history.");

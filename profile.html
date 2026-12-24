@@ -950,10 +950,12 @@ async function loadProfileStorageBatteries(){
   if(result.error)throw result.error;
   const usage=Array.isArray(result.data)?result.data[0]:result.data;
   if(!usage)throw new Error("Storage usage returned no authenticated-user result");
-  const dbPercent=Number(usage.database_percent),filePercent=Number(usage.file_percent);
-  if(!Number.isFinite(dbPercent)||!Number.isFinite(filePercent))throw new Error("Invalid SQL storage usage result");
-  dbEl.textContent=Math.max(0,Math.min(100,Math.round(dbPercent)))+"%";
-  fileEl.textContent=Math.max(0,Math.min(100,Math.round(filePercent)))+"%";
+  const dbUsedPercent=Number(usage.database_percent),fileUsedPercent=Number(usage.file_percent);
+  if(!Number.isFinite(dbUsedPercent)||!Number.isFinite(fileUsedPercent))throw new Error("Invalid SQL storage usage result");
+  const dbRemainingPercent=100-Math.max(0,Math.min(100,dbUsedPercent));
+  const fileRemainingPercent=100-Math.max(0,Math.min(100,fileUsedPercent));
+  dbEl.textContent=Math.round(dbRemainingPercent)+"%";
+  fileEl.textContent=Math.round(fileRemainingPercent)+"%";
  }catch(error){
   dbEl.textContent="--%";fileEl.textContent="--%";
   console.warn("SQL profile storage usage could not be loaded:",error?.message||error);

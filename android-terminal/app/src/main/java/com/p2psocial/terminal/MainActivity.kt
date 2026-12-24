@@ -1,9 +1,14 @@
 package com.p2psocial.terminal
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -12,11 +17,35 @@ import android.widget.FrameLayout
 import android.widget.Toast
 
 class MainActivity : Activity() {
-    companion object { private const val TERMUX_PERMISSION_REQUEST = 4102 }
+    companion object {
+        private const val MEDIA_PERMISSION_REQUEST = 4201
+        private const val RUNTIME_PERMISSION_REQUEST = 4202
+    }
+
     private lateinit var webView: WebView
     private val appUrl = BuildConfig.APP_URL
-    private val termuxBash = "/data/data/com.termux/files/usr/bin/bash"
-    private val dollar = '$'
+
+    private fun mediaPermissions(): Array<String> {
+        val permissions = mutableListOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO
+        )
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions += Manifest.permission.READ_MEDIA_IMAGES
+            permissions += Manifest.permission.READ_MEDIA_VIDEO
+            permissions += Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            @Suppress("DEPRECATION")
+            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            permissions += Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions += Manifest.permission.POST_NOTIFICATIONS
+        }
+        return permissions.distinct().toTypedArray()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,11 +55,9 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        // Register the bridge before the first page load. Android injects
-        // JavascriptInterface objects into a page only when that page loads;
-        // registering from onPageFinished is too late for terminal.html.
-        // Navigation is restricted to the trusted P2P Social HTTPS origin below.
-        webView.addJavascriptInterface(TermuxBridge(), "P2PTermux")
+        // Keep the existing JavaScript bridge name so terminal.html remains compatible.
+        webView.addJavascriptInterface(NativeBridge(), "P2PTermux")
+        webView.addJavascriptInterface(NativeBridge(), "P2PRuntime")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -43,108 +70,111 @@ class MainActivity : Activity() {
         ))
         if (savedInstanceState == null) webView.loadUrl(appUrl)
         else webView.restoreState(savedInstanceState)
+
+        showPermissionsIntroduction()
     }
 
-    private inner class TermuxBridge {
+    private fun showPermissionsIntroduction() {
+        val missing = mediaPermissions().filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) return
+        AlertDialog.Builder(this)
+            .setIcon(R.drawable.p2p_social_launcher)
+            .setTitle("P2P Social · Permissions")
+            .setMessage(
+                "Allow access when you use these features:\n\n" +
+                "• Camera — take photos and videos\n" +
+                "• Photos and videos — choose and upload media\n" +
+                "• Microphone and audio — record voice messages and select audio\n" +
+                "• Notifications — show background runtime status\n\n" +
+                "Android controls each permission. You can deny any permission and enable it later in App Settings."
+            )
+            .setNegativeButton("Not now", null)
+            .setPositiveButton("Continue") { _, _ ->
+                requestPermissions(mediaPermissions(), MEDIA_PERMISSION_REQUEST)
+            }
+            .show()
+    }
+
+    private inner class NativeBridge {
         @JavascriptInterface
         fun run(action: String): String {
-            val command = when (action) {
-                "inspect" -> "echo DEVICE=\$(uname -a); echo PREFIX=\${dollar}PREFIX; echo POSTGRES=\$(command -v pg_ctl || echo missing); echo CLOUDFLARED=\$(command -v cloudflared || echo missing); echo GO=\$(go version 2>/dev/null || echo missing); echo BICYCLE_BINARY=\$([ -x \${dollar}HOME/bicycle/bicycle-mainnet/bicycle-processor ] && echo present || echo missing); echo PROCESSES; pgrep -af 'bicycle-processor|postgres|cloudflared' || true; echo POSTGRES_STATUS; pg_ctl -D \${dollar}PREFIX/var/lib/postgresql status 2>&1 || true; echo BICYCLE_LOG; tail -n 20 \${dollar}HOME/bicycle/bicycle-mainnet/bicycle-runtime.log 2>&1 || true; echo TUNNEL_LOG; tail -n 10 \${dollar}HOME/cloudflared-terminal.log 2>&1 || true"
-                "postgres" ->
-                    """pg_ctl -D "${dollar}PREFIX/var/lib/postgresql" -l "${dollar}PREFIX/var/lib/postgresql/server.log" start"""
-                "cloudflared" ->
-                    """cloudflared tunnel --url http://127.0.0.1:8082 > "${dollar}HOME/cloudflared-terminal.log" 2>&1"""
-                "bicycle" -> bicycleLoop()
-                "start-all" -> """
-                    pg_ctl -D "${dollar}PREFIX/var/lib/postgresql" -l "${dollar}PREFIX/var/lib/postgresql/server.log" start || true
-                    nohup cloudflared tunnel --url http://127.0.0.1:8082 > "${dollar}HOME/cloudflared-terminal.log" 2>&1 &
-                    sleep 2
-                    ${bicycleLoop()}
-                """.trimIndent()
-                else -> return "ERROR: Unsupported P2P Social command."
+            return when (action) {
+                "inspect", "status" -> {
+                    val filesDir = filesDir.absolutePath
+                    val runtimeDir = java.io.File(filesDir, "runtime")
+                    val runtimeFiles = runtimeDir.list()?.joinToString(", ") ?: "empty"
+                    buildString {
+                        appendLine("P2P SOCIAL NATIVE RUNTIME")
+                        appendLine("Execution mode: ANDROID NATIVE")
+                        appendLine("Termux dependency: NONE")
+                        appendLine("Foreground supervisor: ${if (NativeRuntimeService.running) "RUNNING" else "STOPPED"}")
+                        appendLine("Runtime directory: $runtimeDir")
+                        appendLine("Bundled runtime files: $runtimeFiles")
+                        appendLine("PostgreSQL engine: NOT BUNDLED")
+                        appendLine("Bicycle engine: NOT BUNDLED")
+                        appendLine("Cloudflared: NOT BUNDLED")
+                        appendLine("Payment broadcast: DISABLED")
+                        appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                    }
+                }
+                "start-all", "runtime", "start" -> startNativeRuntime()
+                "stop", "stop-all" -> stopNativeRuntime()
+                "postgres", "bicycle", "cloudflared" ->
+                    "NOT_READY: $action engine is not bundled as an Android/ARM64 executable yet. No process was started."
+                else -> "ERROR: Unsupported native runtime action."
             }
+        }
 
-            if (!isTermuxInstalled()) {
-                return "ERROR: Termux is not installed. Install Termux from its official source, open it once, then retry."
-            }
-
-            if (checkSelfPermission("com.termux.permission.RUN_COMMAND") !=
-                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        private fun startNativeRuntime(): String {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 runOnUiThread {
                     AlertDialog.Builder(this@MainActivity)
                         .setIcon(R.drawable.p2p_social_launcher)
-                        .setTitle("P2P Social · Termux Access")
-                        .setMessage("P2P Social needs permission to send approved terminal commands to Termux. Android will show its system permission prompt next. No arbitrary shell commands or payment broadcasts are enabled.")
-                        .setNegativeButton("Not now", null)
-                        .setPositiveButton("Continue") { _, _ ->
-                            requestPermissions(
-                                arrayOf("com.termux.permission.RUN_COMMAND"),
-                                TERMUX_PERMISSION_REQUEST
-                            )
+                        .setTitle("P2P Social · Runtime notification")
+                        .setMessage("Android requires notification permission so the foreground runtime can show its ongoing status.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Allow") { _, _ ->
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), RUNTIME_PERMISSION_REQUEST)
                         }
                         .show()
                 }
-                return "PERMISSION_REQUIRED: Approve the Android permission prompt, then run the command again."
+                return "PERMISSION_REQUIRED: Allow notifications, then run start-all again."
             }
-
             return try {
-                val intent = Intent("com.termux.RUN_COMMAND").apply {
-                    setClassName("com.termux", "com.termux.app.RunCommandService")
-                    putExtra("com.termux.RUN_COMMAND_PATH", termuxBash)
-                    putExtra(
-                        "com.termux.RUN_COMMAND_ARGUMENTS",
-                        arrayOf("-lc", command)
-                    )
-                    putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
-                    putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
-                }
-                startService(intent)
-                "SENT:P2P Social dispatched '$action'. This confirms dispatch only, not that the process started successfully."
+                val intent = Intent(this@MainActivity, NativeRuntimeService::class.java)
+                    .setAction(NativeRuntimeService.ACTION_START)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
+                else startService(intent)
+                "DISPATCHED: Native foreground runtime start requested. Run inspect to verify its state. PostgreSQL and Bicycle are not bundled yet."
             } catch (e: Exception) {
-                "ERROR: Could not start the P2P Social command service: ${e.message ?: e.javaClass.simpleName}"
+                "ERROR: Could not start native runtime: ${e.message ?: e.javaClass.simpleName}"
             }
         }
 
-        private fun bicycleLoop(): String = """
-            while true; do
-              echo "Starting Bicycle Mainnet..."
-              cd "${dollar}HOME/bicycle/bicycle-mainnet" || exit 1
-              set -a
-              source .env
-              set +a
-              LD_LIBRARY_PATH="${dollar}HOME/tongo-build/lib/linux" ./bicycle-processor 2>&1 | tee -a bicycle-runtime.log
-              echo "Bicycle Mainnet stopped. Restarting in 5 seconds..."
-              sleep 5
-            done
-        """.trimIndent()
-    }
-
-    private fun isTermuxInstalled(): Boolean {
-        return try {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo("com.termux", 0)
-            true
-        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
-            false
+        private fun stopNativeRuntime(): String {
+            val stopped = stopService(Intent(this@MainActivity, NativeRuntimeService::class.java))
+            return if (stopped) "STOP_REQUESTED: Native runtime service stop requested."
+            else "INFO: Native runtime service was not running."
         }
     }
 
-    @Deprecated("Deprecated in Android")
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == TERMUX_PERMISSION_REQUEST) {
-            val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
-            Toast.makeText(
-                this,
-                if (granted) "Termux command access enabled. Retry your command."
-                else "Permission not granted. Check Android permissions and Termux settings.",
-                Toast.LENGTH_LONG
-            ).show()
+        if (requestCode == MEDIA_PERMISSION_REQUEST || requestCode == RUNTIME_PERMISSION_REQUEST) {
+            val granted = grantResults.count { it == PackageManager.PERMISSION_GRANTED }
+            val message = if (granted > 0) {
+                "P2P Social permissions updated. Some features may still need individual access."
+            } else {
+                "Permission not granted. You can enable access later in Android App Settings."
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 

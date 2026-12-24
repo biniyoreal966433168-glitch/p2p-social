@@ -344,8 +344,10 @@ function drawGlobe(){
   .pointAltitude(d=>0.012+Math.min(0.055,Math.log10(Number(d.points||1)+1)*0.018)).pointRadius(d=>0.10+Math.min(0.55,Math.log10(Number(d.points||1)+1)*0.19)).pointColor(d=>{const p=Number(d.points||0);if(d.user_id===session?.user?.id)return "#ffd166";if(p>=1000)return "#ff4fd8";if(p>=100)return "#ff8c42";if(p>=10)return "#f5d547";return "#35e0b5";})
   .pointsMerge(false).onPointClick(d=>selectLocation(d.latitude,d.longitude,d))
   .labelsData([]).labelLat(d=>d.latitude).labelLng(d=>d.longitude)
-  .labelText(d=>d.username+" · "+d.points).labelSize(d=>0.42+Math.min(0.55,Math.log10(Number(d.points||1)+1)*0.18)).labelDotRadius(d=>0.10+Math.min(0.35,Math.log10(Number(d.points||1)+1)*0.12))
-  .labelColor(()=>"#ffffff").labelResolution(2)
+  .labelText(d=>(d.display_name||d.username||"Player")+" · @"+(d.username||"user")+" · "+(d.game_level||"Level —"))
+  .labelSize(d=>0.17+Math.min(0.08,Math.log10(Number(d.points||1)+1)*0.025))
+  .labelDotRadius(d=>0.045+Math.min(0.08,Math.log10(Number(d.points||1)+1)*0.018))
+  .labelColor(d=>d.user_id===session?.user?.id?"#ffe08a":"#f5fffd").labelResolution(2)
   .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();});
  const controls=globe.controls();
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
@@ -415,16 +417,36 @@ async function placePoints(){
  finally{$("placeButton").disabled=!selected||!session;}
 }
 async function refreshGameData(){
- const [playerRes,claimsRes,leadersRes]=await Promise.all([
+ const [playerRes,claimsRes,leadersRes,allPlayersRes]=await Promise.all([
   db.from("p2p_game_players").select("user_id,username,total_taps,total_points,available_points").eq("user_id",session.user.id).maybeSingle(),
   db.from("p2p_game_earth_claims").select("cell_key,latitude,longitude,user_id,username,points").order("updated_at",{ascending:false}).limit(500),
-  db.from("p2p_game_players").select("user_id,username,total_points,available_points").order("total_points",{ascending:false}).limit(10)
+  db.from("p2p_game_players").select("user_id,username,total_points,available_points").order("total_points",{ascending:false}).limit(10),
+  db.from("p2p_game_players").select("user_id,total_points").order("total_points",{ascending:false}).limit(5000)
  ]);
  if(playerRes.error)throw playerRes.error;
  if(claimsRes.error)throw claimsRes.error;
  if(leadersRes.error)throw leadersRes.error;
+ if(allPlayersRes.error)throw allPlayersRes.error;
  player=playerRes.data;claims=claimsRes.data||[];
  leaderboardRows=leadersRes.data||[];
+ // Add profile display names and true global game ranks to each Earth label.
+ const claimedIds=[...new Set(claims.map(c=>c.user_id).filter(Boolean))];
+ if(claimedIds.length){
+  const [profilesRes,claimPlayersRes]=await Promise.all([
+   db.from("profiles").select("id,username,display_name").in("id",claimedIds),
+   db.from("p2p_game_players").select("user_id,total_points").in("user_id",claimedIds)
+  ]);
+  if(profilesRes.error)throw profilesRes.error;
+  if(claimPlayersRes.error)throw claimPlayersRes.error;
+  const profileById=new Map((profilesRes.data||[]).map(p=>[p.id,p]));
+  const playerById=new Map((claimPlayersRes.data||[]).map(p=>[p.user_id,p]));
+  const rankedIds=new Map((allPlayersRes.data||[]).map((p,i)=>[p.user_id,i+1]));
+  claims=claims.map(c=>{
+   const p=profileById.get(c.user_id)||{},stats=playerById.get(c.user_id);
+   const rank=rankedIds.get(c.user_id);
+   return {...c,display_name:p.display_name||p.username||c.username,username:p.username||c.username,game_level:rank?"Level "+rank:"Level —",points:stats?.total_points??c.points};
+  });
+ }
  if(player){
   const {count:playersAhead,error:rankError}=await db.from("p2p_game_players").select("user_id",{count:"exact",head:true}).gt("total_points",Number(player.total_points||0));
   if(rankError)throw rankError;
@@ -526,6 +548,11 @@ body.night-mode .game-user-strip{background:rgba(3,18,32,.66);border-color:rgba(
 @media(max-width:370px){.game-user-strip{flex-direction:column}.game-user-meta{justify-content:flex-start}}
 </style>
 
+
+<style>
+/* Keep Earth player labels compact and readable without collisions. */
+#globeViz canvas{max-width:100%}
+</style>
 </body>
 </html>
 <style>

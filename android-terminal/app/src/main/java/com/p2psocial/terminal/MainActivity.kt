@@ -47,7 +47,9 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = BuildConfig.USE_LOCAL_TERMINAL
         webView.settings.allowContentAccess = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.addJavascriptInterface(NativeBridge(), "P2PRuntime")
+        if (BuildConfig.USE_LOCAL_TERMINAL) {
+            webView.addJavascriptInterface(NativeBridge(), "P2PRuntime")
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url

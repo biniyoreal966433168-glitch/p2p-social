@@ -236,9 +236,9 @@ footer{
   </div>
   <div class="location-box">
    <div class="location-title">Selected Earth location</div>
-   <div class="location-detail" id="selectedLocation">Tap anywhere on the globe to choose a place.</div>
+   <div class="location-detail" id="selectedLocation">Tap any land or ocean area to choose a place.</div>
    <div class="place-row"><label for="placePoints">Points to place</label><input id="placePoints" type="number" min="1" step="1" value="1" inputmode="numeric"><button class="place-btn" id="placeButton" type="button" disabled>Place points here</button></div>
-   <div class="location-detail" id="claimRule">Choose a location first. To replace another username, place more points than its current claim.</div>
+   <div class="location-detail" id="claimRule">Choose any open land or ocean location. To replace a claim, place more points than its current total.</div>
   </div>
   <div id="gameStatus" class="status" role="status" aria-live="polite">Connecting to P2P Social Game…</div>
  </section>
@@ -296,9 +296,11 @@ function drawGlobe(){
   .pointAltitude(d=>0.012+Math.min(0.055,Math.log10(Number(d.points||1)+1)*0.018)).pointRadius(d=>0.10+Math.min(0.55,Math.log10(Number(d.points||1)+1)*0.19)).pointColor(d=>{const p=Number(d.points||0);if(d.user_id===session?.user?.id)return "#ffd166";if(p>=1000)return "#ff4fd8";if(p>=100)return "#ff8c42";if(p>=10)return "#f5d547";return "#35e0b5";})
   .pointsMerge(false).onPointClick(d=>selectLocation(d.latitude,d.longitude,d))
   .labelsData([]).labelLat(d=>d.latitude).labelLng(d=>d.longitude)
-  .labelText(d=>d.username).labelSize(d=>0.42+Math.min(0.55,Math.log10(Number(d.points||1)+1)*0.18)).labelDotRadius(d=>0.10+Math.min(0.35,Math.log10(Number(d.points||1)+1)*0.12))
+  .labelText(d=>d.username+"   ·   "+Number(d.points||0).toLocaleString()+" pts").labelSize(d=>0.58+Math.min(0.62,Math.log10(Number(d.points||1)+1)*0.20)).labelDotRadius(d=>0.10+Math.min(0.35,Math.log10(Number(d.points||1)+1)*0.12))
   .labelColor(()=>"#ffffff").labelResolution(2)
-  .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();});
+  .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();})
+   .onLabelClick(d=>selectLocation(d.latitude,d.longitude,d))
+   .onPointClick(d=>selectLocation(d.latitude,d.longitude,d));
  const controls=globe.controls();
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*8;

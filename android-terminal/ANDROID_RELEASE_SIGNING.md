@@ -48,7 +48,7 @@ Do not share the secret values with anyone.
 
 After all four secrets are saved, open **Actions → Build P2P Social Full Android APK → Run workflow**.
 
-The workflow verifies the package ID, version code, alignment, and APK signature before publishing. The current app version is 1.0.3 (versionCode 4).
+The workflow verifies the package ID, version code, alignment, and APK signature before publishing. The current app version is 1.0.9 (versionCode 9).
 
 ## Important
 

@@ -313,7 +313,23 @@ function drawGlobe(){
    }else{
     el.className="earth-claim-tag"+(d.user_id===session?.user?.id?" own":"");
     el.innerHTML='<i class="claim-dot"></i><span class="claim-name">'+escapeHtml(d.username||"Player")+'</span><span class="claim-points">'+Number(d.points||0).toLocaleString()+' pts</span>';
-    el.addEventListener("click",ev=>{ev.stopPropagation();selectLocation(d.latitude,d.longitude,d);});
+    let holdTimer=null,longPressed=false;
+    const cancelHold=()=>{if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null;}};
+    el.addEventListener("pointerdown",ev=>{
+     if(ev.pointerType==="mouse"&&ev.button!==0)return;
+     longPressed=false;cancelHold();
+     holdTimer=setTimeout(()=>{
+      longPressed=true;
+      const owner=d.user_id===session?.user?.id?"You":"@"+escapeHtml(d.username||"Player");
+      openGameModal("Earth claim details",'<div class="modal-stat"><small>Claim owner</small><strong>'+owner+'</strong></div><div class="modal-stat"><small>Points on this location</small><strong>'+Number(d.points||0).toLocaleString()+' pts</strong></div><div class="modal-stat"><small>Coordinates</small><strong>'+Number(d.latitude).toFixed(4)+'°, '+Number(d.longitude).toFixed(4)+'°</strong></div><p class="modal-note">A long press opens details. A normal tap only selects this location; points are not placed or replaced until you press “Place points here”.</p>');
+     },550);
+    });
+    ["pointerup","pointercancel","pointerleave"].forEach(type=>el.addEventListener(type,cancelHold));
+    el.addEventListener("click",ev=>{
+     ev.stopPropagation();
+     if(longPressed){longPressed=false;return;}
+     selectLocation(d.latitude,d.longitude,d);
+    });
    }
    return el;
   })

@@ -520,7 +520,8 @@ async function submitTapBatch(){
   if(error)throw error;
   pendingTaps-=100;savePending();player=data;updateStats();renderProgress();
   setStatus("You earned 1 Earth point. Choose a location to place it.","good");
-  await refreshGameData();
+  try{await refreshGameData();}
+  catch(refreshError){console.warn("Game data refresh after saved taps:",refreshError);setStatus("Your point was saved. The display could not refresh yet; it will retry automatically.","error");}
   if(pendingTaps>=100)submitTapBatch();
  }catch(error){setStatus(error.message||"Could not save taps. Your taps are still waiting; try again.","error");}
  finally{submitting=false;renderProgress();if(pendingTaps>=100)window.setTimeout(submitTapBatch,250);}
@@ -528,7 +529,8 @@ async function submitTapBatch(){
 async function placePoints(){
  if(!selected||!session)return;
  const amount=Number($("placePoints").value);
- if(!Number.isInteger(amount)||amount<1){setStatus("Enter a whole number of points.","error");return;}
+ const minimum=selected.claim?Number(selected.claim.points)+1:1;
+ if(!Number.isInteger(amount)||amount<minimum){setStatus("Enter at least "+minimum+" whole point"+(minimum===1?"":"s")+" for this location.","error");return;}
  $("placeButton").disabled=true;setStatus("Placing points on Earth…");
  try{
   const {data,error}=await db.rpc("p2p_game_place_points",{p_latitude:selected.latitude,p_longitude:selected.longitude,p_points:amount});
@@ -560,6 +562,8 @@ async function refreshGameData(){
 }
 function renderGlobeData(){if(globe){globe.pointsData(claims);renderEarthTags();$("mapCount").textContent=claims.length+" claimed locations";}renderClaimsList();}
 async function init(){
+ // Keep the public Earth map visible even before sign-in.
+ drawGlobe();
  const {data:{session:active},error}=await db.auth.getSession();
  if(error)throw error;
  session=active;
@@ -570,9 +574,7 @@ async function init(){
  if(!profile||!(profile.username||profile.display_name)){setStatus("Set your P2P Social username before playing.","error");$("tapButton").disabled=true;return;}
  try{pendingTaps=Math.max(0,Number(localStorage.getItem("p2p-earth-pending-"+session.user.id)||0));}catch(e){}
  renderProgress();$("tapButton").disabled=false;
- // Render the Earth independently of game-table queries. A temporary Supabase
- // or leaderboard failure must never prevent the map itself from appearing.
- drawGlobe();
+ // Earth is already visible; game data loads independently.
  setStatus("Earth map ready. Connecting your game data…");
  try{
   await refreshGameData();

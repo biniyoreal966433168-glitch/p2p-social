@@ -1097,10 +1097,23 @@ async function applySelectedAppLogo(){
 window.openAppLogoPicker=openAppLogoPicker;
 window.closeAppLogoPicker=closeAppLogoPicker;
 window.applySelectedAppLogo=applySelectedAppLogo;
-window.addEventListener("DOMContentLoaded",()=>{
+async function restoreSelectedLogo(){
+ let hasChoice=false;try{hasChoice=localStorage.getItem("p2p-social-app-logo")!==null}catch{}
+ if(!hasChoice)return;
  const index=stored(),p=palettes[index];
- if(index){document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]').forEach(link=>{link.dataset.defaultHref=link.dataset.defaultHref||link.href;});const theme=document.querySelector('meta[name="theme-color"]');if(theme)theme.content=p[0]}
-});
+ try{
+  await loadLogo();
+  const png192=renderPng(index,192),png512=renderPng(index,512);
+  document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]').forEach(link=>link.href=png192);
+  let theme=document.querySelector('meta[name="theme-color"]');if(!theme){theme=document.createElement("meta");theme.name="theme-color";document.head.appendChild(theme)}theme.content=p[0];
+  const manifest={id:"./",name:"P2P Social",short_name:"P2P Social",description:"P2P Social - Connect, Trade, Share",start_url:"./index.html",scope:"./",display:"standalone",orientation:"portrait",background_color:p[1],theme_color:p[0],lang:"en",icons:[{src:png192,sizes:"192x192",type:"image/png",purpose:"any"},{src:png512,sizes:"512x512",type:"image/png",purpose:"any"}]};
+  const link=document.querySelector('link[rel="manifest"]');
+  if(link){if(manifestUrl)URL.revokeObjectURL(manifestUrl);manifestUrl=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:"application/manifest+json"}));link.href=manifestUrl}
+  document.querySelectorAll(".p2p-brand-icon,.logo-area .logo").forEach(el=>{if(el.tagName==="IMG")el.src=png192});
+ }catch(e){console.warn("Saved P2P Social app logo could not be restored:",e)}
+}
+window.addEventListener("DOMContentLoaded",restoreSelectedLogo);
+
 })();
 </script>
 </body></html>

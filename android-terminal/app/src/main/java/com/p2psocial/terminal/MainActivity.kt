@@ -58,6 +58,7 @@ class MainActivity : Activity() {
         // Keep the existing JavaScript bridge name so terminal.html remains compatible.
         webView.addJavascriptInterface(NativeBridge(), "P2PTermux")
         webView.addJavascriptInterface(NativeBridge(), "P2PRuntime")
+        webView.addJavascriptInterface(AppIconBridge(), "P2PAppIcon")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
@@ -95,6 +96,44 @@ class MainActivity : Activity() {
                 requestPermissions(mediaPermissions(), MEDIA_PERMISSION_REQUEST)
             }
             .show()
+    }
+
+
+    private inner class AppIconBridge {
+        @JavascriptInterface
+        fun select(index: Int): String {
+            if (index !in 0..29) return "ERROR: Logo selection must be between 1 and 30."
+            return try {
+                val pm = packageManager
+                val selected = ComponentName(this@MainActivity, "${packageName}.Icon${(index + 1).toString().padStart(2, '0')}")
+                val aliases = (1..30).map { number ->
+                    ComponentName(this@MainActivity, "${packageName}.Icon${number.toString().padStart(2, '0')}")
+                }
+                aliases.forEach { component ->
+                    pm.setComponentEnabledSetting(
+                        component,
+                        if (component == selected) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+                "Android launcher icon ${index + 1} selected. If the launcher caches the old icon, reopen the home screen."
+            } catch (e: Exception) {
+                "ERROR: Android launcher icon could not be changed: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+
+        @JavascriptInterface
+        fun current(): Int {
+            return try {
+                val pm = packageManager
+                (1..30).firstOrNull { number ->
+                    val component = ComponentName(this@MainActivity, "${packageName}.Icon${number.toString().padStart(2, '0')}")
+                    pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                        (number == 1 && pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+                }?.minus(1) ?: 0
+            } catch (_: Exception) { 0 }
+        }
     }
 
     private inner class NativeBridge {

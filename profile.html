@@ -1073,8 +1073,13 @@ function renderPng(index,size){
  const p=palettes[index],canvas=document.createElement("canvas");canvas.width=canvas.height=size;
  const ctx=canvas.getContext("2d");ctx.fillStyle=p[0];ctx.fillRect(0,0,size,size);
  ctx.save();ctx.filter="hue-rotate("+p[2]+"deg) saturate(1.25)";
- const pad=Math.round(size*.08);ctx.drawImage(logoImage,pad,pad,size-pad*2,size-pad*2);ctx.restore();
- if(p[3]==="black"||p[3]==="white"){ctx.globalCompositeOperation="source-in";ctx.fillStyle=p[3]==="black"?"#000000":"#ffffff";ctx.fillRect(0,0,size,size);ctx.globalCompositeOperation="source-over"}
+ const pad=Math.round(size*.08);
+ if(p[3]==="black"||p[3]==="white"){
+  const mark=document.createElement("canvas");mark.width=mark.height=size;const markCtx=mark.getContext("2d");
+  markCtx.drawImage(logoImage,pad,pad,size-pad*2,size-pad*2);
+  markCtx.globalCompositeOperation="source-in";markCtx.fillStyle=p[3]==="black"?"#000000":"#ffffff";markCtx.fillRect(0,0,size,size);
+  ctx.drawImage(mark,0,0);
+ }else{ctx.drawImage(logoImage,pad,pad,size-pad*2,size-pad*2);ctx.restore()}
  return canvas.toDataURL("image/png");
 }
 async function applySelectedAppLogo(){

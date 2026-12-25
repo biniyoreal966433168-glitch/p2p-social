@@ -103,11 +103,11 @@ class MainActivity : Activity() {
     private inner class AppIconBridge {
         @JavascriptInterface
         fun select(index: Int): String {
-            if (index !in 0..29) return "ERROR: Logo selection must be between 1 and 30."
+            if (index !in 0..34) return "ERROR: Logo selection must be between 1 and 35."
             return try {
                 val pm = packageManager
                 val selected = ComponentName(this@MainActivity, "${packageName}.Icon${(index + 1).toString().padStart(2, '0')}")
-                val aliases = (1..30).map { number ->
+                val aliases = (1..35).map { number ->
                     ComponentName(this@MainActivity, "${packageName}.Icon${number.toString().padStart(2, '0')}")
                 }
                 aliases.forEach { component ->
@@ -128,7 +128,7 @@ class MainActivity : Activity() {
         fun current(): Int {
             return try {
                 val pm = packageManager
-                (1..30).firstOrNull { number ->
+                (1..35).firstOrNull { number ->
                     val component = ComponentName(this@MainActivity, "${packageName}.Icon${number.toString().padStart(2, '0')}")
                     pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
                         (number == 1 && pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)

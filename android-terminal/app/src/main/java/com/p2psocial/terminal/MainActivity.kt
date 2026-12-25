@@ -103,10 +103,10 @@ class MainActivity : Activity() {
     private inner class AppIconBridge {
         @JavascriptInterface
         fun select(index: Int): String {
-            if (index !in 0..34) return "ERROR: Logo selection must be between 1 and 35."
+            if (index != 0 && index != 30) return "ERROR: Only launcher icons 01 and SANTA are available."
             return try {
                 val pm = packageManager
-                val selected = ComponentName(this@MainActivity, "com.p2psocial.terminal.Icon${(index + 1).toString().padStart(2, '0')}")
+                val selectedNumber = if (index == 30) 31 else 1\n                val selected = ComponentName(this@MainActivity, "com.p2psocial.terminal.Icon${selectedNumber.toString().padStart(2, '0')}")
                 val aliases = (1..35).map { number ->
                     ComponentName(this@MainActivity, "com.p2psocial.terminal.Icon${number.toString().padStart(2, '0')}")
                 }
@@ -118,7 +118,7 @@ class MainActivity : Activity() {
                         PackageManager.DONT_KILL_APP
                     )
                 }
-                "Android launcher icon ${index + 1} selected. If the launcher caches the old icon, reopen the home screen."
+                "Android launcher icon ${if (index == 30) "SANTA" else "01"} selected. If the launcher caches the old icon, reopen the home screen."
             } catch (e: Exception) {
                 "ERROR: Android launcher icon could not be changed: ${e.message ?: e.javaClass.simpleName}"
             }

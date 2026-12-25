@@ -83,6 +83,15 @@ main>*{pointer-events:auto}
  .earth-zoom{right:5px;bottom:calc(50% - 55px)}
 }
 
+/* Compact glass labels for occupied claims and selected Earth locations. */
+.earth-claim-tag{display:flex;align-items:center;gap:5px;max-width:142px;padding:3px 6px;border:1px solid rgba(205,235,255,.34);border-radius:7px;background:rgba(3,20,36,.58);color:#f4fbff;box-shadow:0 3px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);font:700 9px/1.1 Arial,sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);user-select:none}
+.earth-claim-tag .claim-dot,.earth-selection-marker .claim-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;box-shadow:0 0 7px currentColor}
+.earth-claim-tag .claim-dot{background:#ff4b55;color:#ff4b55}
+.earth-claim-tag .claim-name{max-width:78px;overflow:hidden;text-overflow:ellipsis}
+.earth-claim-tag .claim-points{padding-left:4px;border-left:1px solid rgba(255,255,255,.24);color:#bfeee4;font-size:8px}
+.earth-selection-marker{display:flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid rgba(255,255,255,.42);border-radius:8px;background:rgba(3,20,36,.72);color:#fff;box-shadow:0 4px 14px #0005;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:800 8px/1 Arial,sans-serif;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)}
+.earth-selection-marker.add .claim-dot{background:#27e58b;color:#27e58b}
+.earth-selection-marker.replace .claim-dot{background:#ff4b55;color:#ff4b55}
 /* Match the exact logo and wordmark structure used on login.html. */
 header .brand{display:flex;align-items:center;gap:0;min-width:0;margin:0}
 header .brand .text{min-width:0}
@@ -295,12 +304,21 @@ function drawGlobe(){
   .pointsData([]).pointLat(d=>d.latitude).pointLng(d=>d.longitude)
   .pointAltitude(d=>0.012+Math.min(0.055,Math.log10(Number(d.points||1)+1)*0.018)).pointRadius(d=>0.10+Math.min(0.55,Math.log10(Number(d.points||1)+1)*0.19)).pointColor(d=>{const p=Number(d.points||0);if(d.user_id===session?.user?.id)return "#ffd166";if(p>=1000)return "#ff4fd8";if(p>=100)return "#ff8c42";if(p>=10)return "#f5d547";return "#35e0b5";})
   .pointsMerge(false).onPointClick(d=>selectLocation(d.latitude,d.longitude,d))
-  .labelsData([]).labelLat(d=>d.latitude).labelLng(d=>d.longitude)
-  .labelText(d=>d.username+"   ·   "+Number(d.points||0).toLocaleString()+" pts").labelSize(d=>0.58+Math.min(0.62,Math.log10(Number(d.points||1)+1)*0.20)).labelDotRadius(d=>0.10+Math.min(0.35,Math.log10(Number(d.points||1)+1)*0.12))
-  .labelColor(()=>"#ffffff").labelResolution(2)
+  .htmlElementsData([]).htmlLat(d=>d.latitude).htmlLng(d=>d.longitude).htmlAltitude(0.018)
+  .htmlElement(d=>{
+   const el=document.createElement("div");
+   if(d.isSelectionMarker){
+    el.className="earth-selection-marker "+(d.claim?"replace":"add");
+    el.innerHTML='<i class="claim-dot"></i><span>'+(d.claim?"REPLACE":"ADD")+'</span>';
+   }else{
+    el.className="earth-claim-tag";
+    el.innerHTML='<i class="claim-dot"></i><span class="claim-name">'+escapeHtml(d.username||"Player")+'</span><span class="claim-points">'+Number(d.points||0).toLocaleString()+' pts</span>';
+    el.addEventListener("click",ev=>{ev.stopPropagation();selectLocation(d.latitude,d.longitude,d);});
+   }
+   return el;
+  })
   .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();})
-   .onLabelClick(d=>selectLocation(d.latitude,d.longitude,d))
-   .onPointClick(d=>selectLocation(d.latitude,d.longitude,d));
+  .onPointClick(d=>selectLocation(d.latitude,d.longitude,d));
  const controls=globe.controls();
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*8;
@@ -315,9 +333,18 @@ function drawGlobe(){
 }
 function renderClaimsOnGlobe(){
  if(!globe)return;
- globe.pointsData(claims).labelsData(claims);
+ globe.pointsData(claims);renderEarthTags();
  $("mapCount").textContent=claims.length+" claimed locations";
  renderClaimsList();
+}
+function renderEarthTags(){
+ if(!globe)return;
+ const tags=claims.slice();
+ if(selected){
+  const current=selected.claim||claims.find(c=>c.cell_key===selected.cell_key)||null;
+  tags.push({latitude:selected.latitude,longitude:selected.longitude,isSelectionMarker:true,claim:current});
+ }
+ globe.htmlElementsData(tags);
 }
 function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
 function renderLeaderboard(rows){
@@ -334,6 +361,7 @@ function selectLocation(lat,lng,claim){
  $("placePoints").value=minimum;
  $("placeButton").disabled=!session;
  $("claimRule").textContent=c?"To replace @"+c.username+", place at least "+minimum+" points.":"This location is open. Place at least 1 point here.";
+ renderEarthTags();
 }
 function savePending(){try{localStorage.setItem("p2p-earth-pending-"+session.user.id,String(pendingTaps));}catch(e){}}
 function addTap(){
@@ -387,7 +415,7 @@ async function refreshGameData(){
  updateStats();renderLeaderboard(leaderboardRows);renderGlobeData();
  if(selected){const match=claims.find(c=>c.cell_key===selected.cell_key);if(match)selected.claim=match;}
 }
-function renderGlobeData(){if(globe){globe.pointsData(claims).labelsData(claims);$("mapCount").textContent=claims.length+" claimed locations";}renderClaimsList();}
+function renderGlobeData(){if(globe){globe.pointsData(claims);renderEarthTags();$("mapCount").textContent=claims.length+" claimed locations";}renderClaimsList();}
 async function init(){
  const {data:{session:active},error}=await db.auth.getSession();
  if(error)throw error;

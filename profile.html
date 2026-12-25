@@ -1054,10 +1054,10 @@ function openAppLogoPicker(){
  grid.innerHTML="";
  palettes.forEach((p,i)=>{
   const b=document.createElement("button");b.type="button";b.className="app-logo-option";
-  b.style.setProperty("--logo-bg",p[1]);b.style.setProperty("--logo-fg",p[0]);b.style.setProperty("--logo-filter",p[3]==="black"?"brightness(0)":p[3]==="white"?"brightness(0) invert(1)":"hue-rotate("+p[2]+"deg) saturate(1.25)");
+  b.style.setProperty("--logo-bg",p[1]);b.style.setProperty("--logo-fg",p[0]);b.style.setProperty("--logo-filter","hue-rotate("+p[2]+"deg) saturate(1.25)");
   b.setAttribute("aria-pressed",String(i===selected));b.setAttribute("aria-label","P2P Social logo color "+(i+1));
   const img=document.createElement("img");img.src="./p2p-logo.svg";img.alt="P2P Social logo "+(i+1);
-  const label=document.createElement("small");label.textContent=p[3]==="black"?"BLACK":p[3]==="white"?"WHITE":String(i+1).padStart(2,"0");
+  const label=document.createElement("small");label.textContent=String(i+1).padStart(2,"0");
   b.append(img,label);b.addEventListener("click",()=>{selected=i;grid.querySelectorAll(".app-logo-option").forEach((x,j)=>x.setAttribute("aria-pressed",String(j===i)));$("appLogoSelectionStatus").textContent="Logo "+(i+1)+" selected";});
   grid.appendChild(b);
  });
@@ -1074,12 +1074,7 @@ function renderPng(index,size){
  const ctx=canvas.getContext("2d");ctx.fillStyle=p[0];ctx.fillRect(0,0,size,size);
  ctx.save();ctx.filter="hue-rotate("+p[2]+"deg) saturate(1.25)";
  const pad=Math.round(size*.08);
- if(p[3]==="black"||p[3]==="white"){
-  const mark=document.createElement("canvas");mark.width=mark.height=size;const markCtx=mark.getContext("2d");
-  markCtx.drawImage(logoImage,pad,pad,size-pad*2,size-pad*2);
-  markCtx.globalCompositeOperation="source-in";markCtx.fillStyle=p[3]==="black"?"#000000":"#ffffff";markCtx.fillRect(0,0,size,size);
-  ctx.drawImage(mark,0,0);
- }else{ctx.drawImage(logoImage,pad,pad,size-pad*2,size-pad*2);ctx.restore()}
+ ctx.drawImage(logoImage,pad,pad,size-pad*2,size-pad*2);ctx.restore();
  return canvas.toDataURL("image/png");
 }
 async function applySelectedAppLogo(){

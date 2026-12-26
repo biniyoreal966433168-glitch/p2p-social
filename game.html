@@ -461,7 +461,7 @@ function drawGlobe(){
   .polygonLabel(f=>{const p=f.properties||{};return '<div style="padding:7px 10px;border:1px solid rgba(141,241,220,.5);border-radius:9px;background:rgba(3,20,36,.92);color:#f4fbff;font:700 12px Arial;box-shadow:0 5px 18px #0005">'+escapeHtml(p._mapKind==="region"?(p.name||p.name_en||p.NAME_1||"Region"):(p.ADMIN||p.name||p.NAME||"Country"))+(p._mapKind==="region"&&p._countryName?' <span style="color:#9edfd2;font-weight:400">· '+escapeHtml(p._countryName)+'</span>':'')+'</div>';})
   .pointsData([]).pointLat(d=>d.latitude).pointLng(d=>d.longitude)
   .pointAltitude(d=>0.012+Math.min(0.085,Math.log10(Number(d.points||1)+1)*0.028)).pointRadius(d=>0.14+Math.min(1.05,Math.log10(Number(d.points||1)+1)*0.34)).pointColor(d=>d.user_id===session?.user?.id?"#27e58b":"#ff4b55")
-  .pointsMerge(false).onPointClick(d=>selectLocation(d.latitude,d.longitude,d))
+  .pointsMerge(false)
   .htmlElementsData([]).htmlLat(d=>d.latitude).htmlLng(d=>d.longitude).htmlAltitude(0.018)
   .htmlElement(d=>{
    const el=document.createElement("div");
@@ -504,7 +504,7 @@ function drawGlobe(){
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));globe.renderer().setClearColor(0x000000,0);
  globe.pointOfView({lat:15,lng:12,altitude:4.2},0);
- let regionZoomLoaded=false;const geographyZoomCheck=()=>{if(!globe)return;const altitude=globe.pointOfView().altitude;if(altitude<2.65&&!regionZoomLoaded){regionZoomLoaded=true;loadEarthRegions();}if(altitude<1.75)loadEarthCities();};controls.addEventListener("change",geographyZoomCheck);
+ let regionZoomLoaded=false;const geographyZoomCheck=()=>{if(!globe)return;const altitude=globe.pointOfView().altitude;if(altitude<2.65){loadEarthRegions();}if(altitude<1.75)loadEarthCities();};controls.addEventListener("change",geographyZoomCheck);
  const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(1.15,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},450)};
  $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
  const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");

@@ -534,12 +534,9 @@ function renderClaimsOnGlobe(){
 }
 function renderEarthTags(){
  if(!globe)return;
- const tags=claims.slice();
- if(selected){
-  const current=selected.claim||claims.find(c=>c.cell_key===selected.cell_key)||null;
-  tags.push({latitude:selected.latitude,longitude:selected.longitude,isSelectionMarker:true,claim:current});
- }
- globe.htmlElementsData(tags);
+ // Only rebuild claim labels when the claim dataset changes. Selection taps must
+ // not recreate every HTML marker, which causes visible Earth-label flicker.
+ globe.htmlElementsData(claims.slice());
 }
 function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
 function renderAdminPlayerSelect(){const button=$("adminPlayAsButton");if(!button)return;button.textContent=activeCustom?"Playing as @"+activeCustom.username:"Play as admin · "+(profile?.username||"admin");}
@@ -637,7 +634,7 @@ function selectLocation(lat,lng,claim){
  $("placePoints").value=minimum;
  $("placeButton").disabled=!session;
  $("claimRule").textContent=c?"To replace @"+c.username+", place at least "+minimum+" points.":"This location is open. Place at least 1 point here.";
- renderEarthTags();
+ // Keep existing claim-label DOM nodes intact while the user changes selection.
 }
 function savePending(){try{localStorage.setItem("p2p-earth-pending-"+session.user.id,String(pendingTaps));}catch(e){}}
 function addTap(){

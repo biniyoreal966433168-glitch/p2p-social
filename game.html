@@ -385,7 +385,7 @@ const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[];
-let refreshTimer=null,refreshDebounce=null,refreshInFlight=false;
+
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const setStatus=(message,type="")=>{$("gameStatus").textContent=message;$("gameStatus").className="status"+(type?" "+type:"")};
 const cellKey=(lat,lng)=>Number(lat).toFixed(1)+":"+Number(lng).toFixed(1);
@@ -633,11 +633,8 @@ async function init(){
   console.error("Earth game data:",dataError);
   setStatus("Earth is ready, but game data could not load: "+(dataError.message||"connection error"),"error");
  }
- db.channel("p2p-earth-game-live")
-  .on("postgres_changes",{event:"*",schema:"public",table:"p2p_game_earth_claims"},()=>refreshGameData().catch(e=>setStatus(e.message,"error")))
-  .on("postgres_changes",{event:"*",schema:"public",table:"p2p_game_players"},()=>refreshGameData().catch(e=>setStatus(e.message,"error")))
-  .subscribe();
- refreshTimer=setInterval(()=>refreshGameData().catch(e=>console.warn("Earth game refresh:",e)),20000);
+ // No automatic polling or realtime refresh. Users can refresh the page manually.
+
 }
 function openGameModal(title,html){
  $("gameModalTitle").textContent=title;

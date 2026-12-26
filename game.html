@@ -89,7 +89,7 @@ main>*{pointer-events:auto}
 .earth-claim-tag .claim-dot{background:#ff4b55;color:#ff4b55}.earth-claim-tag.own .claim-dot{background:#27e58b;color:#27e58b}
 .earth-claim-tag .claim-name{max-width:78px;overflow:hidden;text-overflow:ellipsis}
 .earth-claim-tag .claim-points{padding-left:4px;border-left:1px solid rgba(255,255,255,.24);color:#bfeee4;font-size:8px}
-.earth-selection-marker{position:absolute;left:0;top:0;z-index:8;display:flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid rgba(255,255,255,.42);border-radius:8px;background:rgba(3,20,36,.72);color:#fff;box-shadow:0 4px 14px #0005;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:800 8px/1 Arial,sans-serif;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)}
+.earth-selection-marker{display:flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid rgba(255,255,255,.42);border-radius:8px;background:rgba(3,20,36,.72);color:#fff;box-shadow:0 4px 14px #0005;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:800 8px/1 Arial,sans-serif;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)}
 .earth-selection-marker.add .claim-dot{background:#27e58b;color:#27e58b}
 .earth-selection-marker.replace .claim-dot{background:#ff4b55;color:#ff4b55}
 /* Match the exact logo and wordmark structure used on login.html. */
@@ -387,7 +387,7 @@ const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[],customPlayers=[],activeCustom=null,adminMode=false,selectionMarkerEl=null;
+let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[],customPlayers=[],activeCustom=null,adminMode=false;
 
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const setStatus=(message,type="")=>{$("gameStatus").textContent=message;$("gameStatus").className="status"+(type?" "+type:"")};
@@ -514,22 +514,16 @@ function drawGlobe(){
  const startCountryBorders=()=>loadCountryBorders();
  if("requestIdleCallback" in window)requestIdleCallback(startCountryBorders,{timeout:1800});
  else window.setTimeout(startCountryBorders,700);
- selectionMarkerEl=document.createElement("div");
- selectionMarkerEl.className="earth-selection-marker add";
- selectionMarkerEl.innerHTML='<i class="claim-dot"></i><span>ADD</span>';
- selectionMarkerEl.hidden=true;
- document.getElementById("globeViz").appendChild(selectionMarkerEl);
  const controls=globe.controls();
- controls.addEventListener("change",updateSelectionMarker);
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
- controls.minDistance=globe.getGlobeRadius()*1.005;controls.maxDistance=globe.getGlobeRadius()*12;
+ controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1));globe.renderer().setClearColor(0x000000,0);
  globe.pointOfView({lat:15,lng:12,altitude:4.2},0);
- const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(0.25,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},550)};
- $("zoomIn").addEventListener("click",()=>zoomEarth(.52));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
+ const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(1.15,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},450)};
+ $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
  const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
  new MutationObserver(syncEarthTheme).observe(document.body,{attributes:true,attributeFilter:["class"]});
- let resizeFrame=0;window.addEventListener("resize",()=>{if(!globe)return;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const el=$("globeViz");if(el&&globe)globe.width(Math.max(1,el.clientWidth||window.innerWidth)).height(Math.max(1,el.clientHeight||window.innerHeight));updateSelectionMarker();});},{passive:true});
+ let resizeFrame=0;window.addEventListener("resize",()=>{if(!globe)return;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const el=$("globeViz");if(el&&globe)globe.width(Math.max(1,el.clientWidth||window.innerWidth)).height(Math.max(1,el.clientHeight||window.innerHeight));});},{passive:true});
  renderClaimsOnGlobe();
 }
 function renderClaimsOnGlobe(){
@@ -540,9 +534,12 @@ function renderClaimsOnGlobe(){
 }
 function renderEarthTags(){
  if(!globe)return;
- // Only rebuild claim labels when the claim dataset changes. Selection taps must
- // not recreate every HTML marker, which causes visible Earth-label flicker.
- globe.htmlElementsData(claims.slice());
+ const tags=claims.slice();
+ if(selected){
+  const current=selected.claim||claims.find(c=>c.cell_key===selected.cell_key)||null;
+  tags.push({latitude:selected.latitude,longitude:selected.longitude,isSelectionMarker:true,claim:current});
+ }
+ globe.htmlElementsData(tags);
 }
 function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
 function renderAdminPlayerSelect(){const button=$("adminPlayAsButton");if(!button)return;button.textContent=activeCustom?"Playing as @"+activeCustom.username:"Play as admin · "+(profile?.username||"admin");}
@@ -630,13 +627,6 @@ function searchEarthCoordinates(){
  if(globe)globe.pointOfView({lat:lat,lng:lng,altitude:1.65},900);
  setStatus("Location found. Choose how many points to place, then press Place points here.","good");
 }
-function updateSelectionMarker(){
- if(!globe||!selected||!selectionMarkerEl)return;
- const point=globe.getScreenCoords(selected.latitude,selected.longitude,0.035);
- if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y)){selectionMarkerEl.hidden=true;return;}
- selectionMarkerEl.style.transform="translate("+point.x+"px,"+point.y+"px) translate(-50%,-50%)";
- selectionMarkerEl.hidden=false;
-}
 function selectLocation(lat,lng,claim){
  const key=cellKey(lat,lng);
  selected={latitude:Number(lat),longitude:Number(lng),cell_key:key,claim:claim||claims.find(c=>c.cell_key===key)||null};
@@ -647,9 +637,7 @@ function selectLocation(lat,lng,claim){
  $("placePoints").value=minimum;
  $("placeButton").disabled=!session;
  $("claimRule").textContent=c?"To replace @"+c.username+", place at least "+minimum+" points.":"This location is open. Place at least 1 point here.";
- // Keep existing claim-label DOM nodes intact while the user changes selection.
- if(selectionMarkerEl){selectionMarkerEl.className="earth-selection-marker "+(c?"replace":"add");selectionMarkerEl.innerHTML='<i class="claim-dot"></i><span>'+(c?"REPLACE":"ADD")+'</span>';}
- updateSelectionMarker();
+ renderEarthTags();
 }
 function savePending(){try{localStorage.setItem("p2p-earth-pending-"+session.user.id,String(pendingTaps));}catch(e){}}
 function addTap(){

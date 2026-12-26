@@ -346,7 +346,7 @@ header.game-topbar{
   <div class="map-tip">Tap Earth to earn points · Tap a dot to view a claim.</div>
   <div class="controls">
    <button class="buy-point-btn" id="adminAddPlayerButton" type="button" hidden>＋ Add game username</button>
-   <select id="adminPlayerSelect" aria-label="Choose game username" hidden style="min-width:120px;max-width:100%;padding:7px;border-radius:8px;background:rgba(3,20,36,.9);color:#fff;border:1px solid rgba(141,241,220,.5);font-size:10px"><option value="">Play as admin</option></select>
+   <button class="buy-point-btn" id="adminPlayAsButton" type="button" hidden>Play as admin</button>
    <button class="buy-point-btn" id="adminDeletePlayerButton" type="button" hidden style="background:rgba(125,30,42,.82);border-color:rgba(255,150,160,.45)">Delete username</button>
    <button class="tap-btn" id="tapButton" type="button">Tap Earth · +1 tap</button>
    <button class="buy-point-btn" id="buyPointButton" type="button">Buy point</button>
@@ -400,7 +400,7 @@ function renderProgress(){
  $("retryButton").hidden=pendingTaps<100;
  $("retryButton").disabled=submitting;
  $("tapButton").disabled=!session;
- if($("adminPlayerSelect"))$("tapButton").textContent=activeCustom?"Tap Earth · @"+activeCustom.username:"Tap Earth · +1 tap";
+ if($("adminPlayAsButton"))$("tapButton").textContent=activeCustom?"Tap Earth · @"+activeCustom.username:"Tap Earth · +1 tap";
 }
 function updateStats(){
  $("availablePoints").textContent=player?Number(player.available_points||0).toLocaleString():"0";
@@ -542,7 +542,29 @@ function renderEarthTags(){
  globe.htmlElementsData(tags);
 }
 function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
-function renderAdminPlayerSelect(){if(!$("adminPlayerSelect"))return;const current=activeCustom?.id||"";$("adminPlayerSelect").innerHTML='<option value="">Play as admin · '+escapeHtml(profile?.username||"admin")+'</option>'+customPlayers.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.username)+'</option>').join("");$("adminPlayerSelect").value=current;}
+function renderAdminPlayerSelect(){const button=$("adminPlayAsButton");if(!button)return;button.textContent=activeCustom?"Playing as @"+activeCustom.username:"Play as admin · "+(profile?.username||"admin");}
+function openAdminPlayAsModal(){
+ if(!adminMode){setStatus("Admin permission required to switch game usernames.","error");return;}
+ const activeId=activeCustom?.id||"";
+ const adminName=escapeHtml(profile?.username||"admin");
+ const customRows=customPlayers.length?customPlayers.map(p=>'<button type="button" class="modal-action play-as-choice" data-player-id="'+escapeHtml(p.id)+'" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-top:7px;background:'+(p.id===activeId?'#087f73':'rgba(255,255,255,.08)')+'"><span>@'+escapeHtml(p.username)+'</span><small>'+Number(p.total_points||0).toLocaleString()+' pts</small></button>').join(""):'<p class="modal-note">No custom game usernames yet. Add a username first.</p>';
+ openGameModal("Play as",'<p class="modal-note">Choose which game character the admin controls. Each character keeps its own points, taps and Earth claims.</p><button type="button" class="modal-action play-as-choice" data-player-id="" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-top:7px;background:'+(activeCustom?'rgba(255,255,255,.08)':'#087f73')+'"><span>@'+adminName+' · Admin</span><small>Admin game balance</small></button>'+customRows);
+ $(".play-as-choice").forEach(button=>button.addEventListener("click",async()=>{
+  const id=button.dataset.playerId||"";
+  if(id){
+   const chosen=customPlayers.find(p=>p.id===id);
+   if(!chosen){setStatus("That game username could not be found. Refresh and try again.","error");closeGameModal();return;}
+   activeCustom=chosen;player=chosen;
+   playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>Number(chosen.total_points||0)).length+1;
+   updateStats();renderProgress();renderAdminPlayerSelect();closeGameModal();
+   setStatus("Playing as @"+chosen.username+". Earn taps and claim Earth locations.","good");
+  }else{
+   activeCustom=null;await refreshGameData();
+   renderProgress();renderAdminPlayerSelect();closeGameModal();
+   setStatus("Playing as admin @"+(profile?.username||"admin")+".","good");
+  }
+ }));
+}
 function openAdminDeletePlayers(){
  if(!adminMode){setStatus("Admin permission required to delete game usernames.","error");return;}
  if(!customPlayers.length){setStatus("There are no added game usernames to delete.","error");return;}
@@ -682,7 +704,7 @@ async function init(){
  setStatus("Earth map ready. Connecting your game data…");
  try{
   adminMode=!!(profileData.is_admin||["admin","owner"].includes(profileData.role));
-  $("adminAddPlayerButton").hidden=!adminMode;$("adminPlayerSelect").hidden=!adminMode;$("adminDeletePlayerButton").hidden=!adminMode;
+  $("adminAddPlayerButton").hidden=!adminMode;$("adminPlayAsButton").hidden=!adminMode;$("adminDeletePlayerButton").hidden=!adminMode;
   await refreshGameData();
   if(adminMode)renderAdminPlayerSelect();
   setStatus("Welcome, @"+(profile.username||profile.display_name)+". Tap Earth 100 times to earn your first point.","good");
@@ -726,24 +748,7 @@ $("adminAddPlayerButton").addEventListener("click",()=>{
  openAdminAddPlayer();
 });
 $("adminDeletePlayerButton").addEventListener("click",openAdminDeletePlayers);
-$("adminPlayerSelect").addEventListener("change",async()=>{
- if(!adminMode)return;
- const id=$("adminPlayerSelect").value;
- if(id){
-  const chosen=customPlayers.find(p=>p.id===id);
-  if(!chosen){setStatus("That game username could not be found. Refresh and try again.","error");return;}
-  activeCustom=chosen;
-  player=chosen;
-  playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>Number(chosen.total_points||0)).length+1;
-  updateStats();renderProgress();
-  setStatus("Playing as @"+chosen.username+". Earn taps and claim Earth locations.","good");
- }else{
-  activeCustom=null;
-  await refreshGameData();
-  renderProgress();
-  setStatus("Playing as admin @"+(profile?.username||"admin")+".","good");
- }
-});
+$("adminPlayAsButton").addEventListener("click",openAdminPlayAsModal);
 $("gameModalClose").addEventListener("click",closeGameModal);
 $("gameModal").addEventListener("click",e=>{if(e.target.dataset.modalClose==="true")closeGameModal();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&& !$("gameModal").hidden)closeGameModal();});

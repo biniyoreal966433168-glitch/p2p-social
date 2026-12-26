@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#087f73">
 <title>P2P Social Game</title>
-<!-- Game libraries are loaded with timeout and fallback URLs before game initialization. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/globe.gl"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f4f7f8;color:#172033}body{padding-bottom:28px;min-height:100vh;background:radial-gradient(ellipse at 50% 45%,#10253c 0%,#071321 52%,#020711 100%)}
 header{position:relative;z-index:2;background:rgba(5,14,27,.56);backdrop-filter:blur(12px);color:#fff;padding:7px 12px 9px;border-radius:0 0 16px 16px;border-bottom:1px solid rgba(170,205,230,.16)}
@@ -380,7 +381,7 @@ header.game-topbar{
 <script>
 const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
-let db=null;
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[];
 let refreshTimer=null;
@@ -402,95 +403,59 @@ function updateStats(){
  $("totalTaps").textContent=player?Number(player.total_taps||0).toLocaleString():"0";
  $("playerRank").textContent=playerRank?("#"+playerRank):"—";
 }
-
-let geographyLoaded=false;
-let countryFeatures=[],countryLabels=[],cityLabels=[];
-let countryLoadPromise=null,cityLoadPromise=null,cityLayerLoaded=false;
-function applyEarthBoundaries(){
+const mainCityLabels=[
+ {latitude:9.03,longitude:38.74,name:"Addis Ababa",isCity:true},
+ {latitude:51.51,longitude:-0.13,name:"London",isCity:true},
+ {latitude:40.71,longitude:-74.01,name:"New York",isCity:true}
+];
+async function loadCountryBorders(){
  if(!globe)return;
- globe.polygonsData(countryFeatures);
- globe.labelsData([...countryLabels,...(cityLayerLoaded?cityLabels:[])]);
-}
-function getCountryLabel(feature){
- const p=feature.properties||{};
- let longitude=Number(p.LABEL_X??p.label_x),latitude=Number(p.LABEL_Y??p.label_y);
- if(!Number.isFinite(latitude)||!Number.isFinite(longitude)){
-  let minLng=180,maxLng=-180,minLat=90,maxLat=-90;
-  const visit=value=>{
-   if(!Array.isArray(value))return;
-   if(value.length>=2&&Number.isFinite(Number(value[0]))&&Number.isFinite(Number(value[1]))){
-    const lng=Number(value[0]),lat=Number(value[1]);
-    minLng=Math.min(minLng,lng);maxLng=Math.max(maxLng,lng);
-    minLat=Math.min(minLat,lat);maxLat=Math.max(maxLat,lat);
-    return;
-   }
-   value.forEach(visit);
-  };
-  visit(feature.geometry?.coordinates);
-  longitude=(minLng+maxLng)/2;latitude=(minLat+maxLat)/2;
- }
- const name=p.ADMIN||p.NAME_EN||p.NAME||p.name||p.name_long||p.NAME_LONG||p.NAMEASCII;
- return Number.isFinite(latitude)&&Number.isFinite(longitude)&&name?{latitude,longitude,name:String(name),isCountry:true}:null;
-}
-async function fetchGeoJson(urls,label){
- let lastError=null;
- for(const url of urls){
-  try{
-   const controller=new AbortController();
-   const timeout=setTimeout(()=>controller.abort(),25000);
-   let response;
-   try{response=await fetch(url,{cache:"force-cache",signal:controller.signal});}
-   finally{clearTimeout(timeout);}
-   if(!response.ok)throw new Error(label+" source returned HTTP "+response.status);
-   const data=await response.json();
-   if(!data||!Array.isArray(data.features))throw new Error(label+" source returned invalid GeoJSON");
-   return data;
-  }catch(error){lastError=error;console.warn(label+" source failed:",url,error);}
- }
- throw lastError||new Error(label+" data could not be downloaded");
-}
-async function loadEarthGeography(){
- if(!globe||geographyLoaded)return countryLoadPromise;
- if(countryLoadPromise)return countryLoadPromise;
- countryLoadPromise=(async()=>{
-  try{
-   const data=await fetchGeoJson([
-    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson",
-    "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson"
-   ],"Country borders and names");
-   countryFeatures=data.features.filter(f=>f&&f.geometry).map(f=>({...f,properties:{...(f.properties||{}),_mapKind:"country"}}));
-   countryLabels=countryFeatures.map(getCountryLabel).filter(Boolean);
-   if(!countryFeatures.length)throw new Error("No country borders were found in the downloaded data");
-   geographyLoaded=true;
-   applyEarthBoundaries();
-   console.info("Earth countries loaded:",countryFeatures.length,"borders;",countryLabels.length,"names");
-  }catch(error){geographyLoaded=false;console.error("Country borders and names failed to load:",error);}
-  finally{countryLoadPromise=null;}
- })();
- return countryLoadPromise;
-}
-
-async function loadEarthCities(){
- if(!globe||cityLayerLoaded)return cityLoadPromise;
- if(cityLoadPromise)return cityLoadPromise;
- cityLoadPromise=(async()=>{
-  try{
-   const data=await fetchGeoJson([
-    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_populated_places.geojson",
-    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson"
-   ],"City names");
-   cityLabels=data.features.filter(f=>f&&f.geometry&&f.geometry.type==="Point").map(f=>{
-    const p=f.properties||{},coords=f.geometry.coordinates||[];
-    return {latitude:Number(coords[1]),longitude:Number(coords[0]),name:p.NAME||p.NAMEASCII||p.name||p.NAME_EN||p.NAME_LONG,isCity:true};
-   }).filter(d=>Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)&&d.name);
-   if(!cityLabels.length)throw new Error("No city names were found in the city data");
-   cityLayerLoaded=true;
-   if(globe)globe.labelsData([...countryLabels,...cityLabels]);
-   console.info("Earth city names loaded:",cityLabels.length);
-  }catch(error){cityLayerLoaded=false;console.error("City names failed to load:",error);}
-  finally{cityLoadPromise=null;}
- })();
- return cityLoadPromise;
+ try{
+  let data=null,lastError=null;
+  for(const url of [
+   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson",
+   "https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_admin_0_countries.geojson"
+  ]){
+   try{
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("Country data HTTP "+response.status);
+    const candidate=await response.json();
+    if(!Array.isArray(candidate.features))throw new Error("Invalid country GeoJSON");
+    data=candidate;break;
+   }catch(error){lastError=error;console.warn("Country border source failed:",url,error);}
+  }
+  if(!data)throw lastError||new Error("Country borders unavailable");
+  const features=data.features.filter(f=>f&&f.geometry);
+  const countryLabels=features.map(feature=>{
+   const p=feature.properties||{};let minLng=180,maxLng=-180,minLat=90,maxLat=-90;
+   const visit=value=>{
+    if(!Array.isArray(value))return;
+    if(value.length>=2&&typeof value[0]==="number"&&typeof value[1]==="number"){
+     minLng=Math.min(minLng,value[0]);maxLng=Math.max(maxLng,value[0]);
+     minLat=Math.min(minLat,value[1]);maxLat=Math.max(maxLat,value[1]);return;
+    }
+    value.forEach(visit);
+   };
+   visit(feature.geometry.coordinates);
+   const name=p.ADMIN||p.NAME_EN||p.NAME||p.name||p.NAME_LONG||p.NAMEASCII;
+   if(!name||minLng>maxLng||minLat>maxLat)return null;
+   return {latitude:(minLat+maxLat)/2,longitude:(minLng+maxLng)/2,name:String(name),isCountry:true};
+  }).filter(Boolean);
+  if(!globe)return;
+  globe.polygonsData(features)
+   .polygonGeoJsonGeometry(f=>f.geometry)
+   .polygonAltitude(0.0015)
+   .polygonCapColor(()=>"rgba(0,0,0,0)")
+   .polygonSideColor(()=>"rgba(0,0,0,0)")
+   .polygonStrokeColor(()=>"rgba(235,250,255,0.92)")
+   .labelsData([...countryLabels,...mainCityLabels])
+   .labelLat(d=>d.latitude).labelLng(d=>d.longitude).labelText(d=>d.name)
+   .labelSize(d=>d.isCity?0.72:0.48)
+   .labelDotRadius(d=>d.isCity?0.12:0.035)
+   .labelColor(d=>d.isCity?"#ffe08a":"#f4fbff")
+   .labelResolution(2);
+  console.info("Earth borders and country names loaded:",features.length,"countries; 3 city names.");
+ }catch(error){console.error("Earth country borders/names failed:",error);}
 }
 function drawGlobe(){
  if(globe)return;
@@ -502,16 +467,9 @@ function drawGlobe(){
   .globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
   .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
   .showAtmosphere(true).atmosphereColor("#42c9b0").atmosphereAltitude(0.16)
-  .labelsData([]).labelLat(d=>d.latitude).labelLng(d=>d.longitude).labelText(d=>d.name).labelSize(d=>d.isCity?0.34:0.62).labelDotRadius(0)
-  .polygonsData([]).polygonGeoJsonGeometry(f=>f.geometry)
-  .polygonAltitude(0.002)
-  .polygonCapColor(()=>"rgba(75,190,177,0.018)")
-  .polygonSideColor(()=>"rgba(8,127,115,0.025)")
-  .polygonStrokeColor(()=>"rgba(235,252,255,0.98)")
-  .polygonLabel(f=>{const p=f.properties||{};return '<div style="padding:7px 10px;border:1px solid rgba(141,241,220,.5);border-radius:9px;background:rgba(3,20,36,.92);color:#f4fbff;font:700 12px Arial;box-shadow:0 5px 18px #0005">'+escapeHtml(p.ADMIN||p.NAME_EN||p.name||p.NAME||"Country")+'</div>';})
   .pointsData([]).pointLat(d=>d.latitude).pointLng(d=>d.longitude)
   .pointAltitude(d=>0.012+Math.min(0.085,Math.log10(Number(d.points||1)+1)*0.028)).pointRadius(d=>0.14+Math.min(1.05,Math.log10(Number(d.points||1)+1)*0.34)).pointColor(d=>d.user_id===session?.user?.id?"#27e58b":"#ff4b55")
-  .pointsMerge(false)
+  .pointsMerge(false).onPointClick(d=>selectLocation(d.latitude,d.longitude,d))
   .htmlElementsData([]).htmlLat(d=>d.latitude).htmlLng(d=>d.longitude).htmlAltitude(0.018)
   .htmlElement(d=>{
    const el=document.createElement("div");
@@ -548,18 +506,12 @@ function drawGlobe(){
   })
   .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();})
   .onPointClick(d=>selectLocation(d.latitude,d.longitude,d));
- loadEarthGeography();
+ loadCountryBorders();
  const controls=globe.controls();
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));globe.renderer().setClearColor(0x000000,0);
  globe.pointOfView({lat:15,lng:12,altitude:4.2},0);
- // Country borders and names stay visible; city names appear when zoomed in.
- const geographyZoomCheck=()=>{
-  if(!globe)return;
-  if(globe.pointOfView().altitude<2.8)loadEarthCities();
- };
- controls.addEventListener("change",geographyZoomCheck);
  const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(1.15,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},450)};
  $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
  const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
@@ -665,9 +617,8 @@ async function refreshGameData(){
 }
 function renderGlobeData(){if(globe){globe.pointsData(claims);renderEarthTags();$("mapCount").textContent=claims.length+" claimed locations";}renderClaimsList();}
 async function init(){
- // Keep the public Earth map visible even before sign-in or when Supabase fails.
+ // Keep the public Earth map visible even before sign-in.
  drawGlobe();
- if(!db){setStatus("Game services could not load. Earth is still available; check your connection and reload.", "error");return;}
  const {data:{session:active},error}=await db.auth.getSession();
  if(error)throw error;
  session=active;
@@ -728,39 +679,7 @@ $("tapButton").addEventListener("click",addTap);
 $("retryButton").addEventListener("click",submitTapBatch);
 $("placeButton").addEventListener("click",placePoints);
 $("placePoints").addEventListener("input",()=>{if(selected&&selected.claim){const n=Number($("placePoints").value);$("placeButton").disabled=!session||!Number.isInteger(n)||n<=Number(selected.claim.points);}});
-async function loadGameScript(urls,label){
- let lastError=null;
- for(const url of urls){
-  try{
-   await new Promise((resolve,reject)=>{
-    const script=document.createElement("script");
-    const timeout=setTimeout(()=>{script.remove();reject(new Error(label+" load timed out"));},15000);
-    script.src=url;script.async=true;
-    script.onload=()=>{clearTimeout(timeout);resolve();};
-    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error(label+" could not load"));};
-    document.head.appendChild(script);
-   });
-   return true;
-  }catch(error){lastError=error;console.warn(label+" load failed:",url,error);}
- }
- throw lastError||new Error(label+" could not load");
-}
-async function startGame(){
- const results=await Promise.allSettled([
-  loadGameScript(["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"],"Supabase"),
-  loadGameScript(["https://unpkg.com/globe.gl","https://cdn.jsdelivr.net/npm/globe.gl"],"Earth map")
- ]);
- if(results[0].status==="fulfilled"&&window.supabase?.createClient){
-  try{db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);}
-  catch(error){console.error("Supabase client initialization failed:",error);}
- }else{
-  console.error("Supabase library unavailable:",results[0].reason);
- }
- if(results[1].status==="rejected")console.error("Earth map library unavailable:",results[1].reason);
- try{await init();}
- catch(error){console.error("Game initialization failed:",error);setStatus(error.message||"Game could not connect. Please reload.","error");}
-}
-startGame();
+init().catch(error=>setStatus(error.message||"Game could not connect. Please reload.","error"));
 </script>
 <script src="./js/theme.js" defer></script>
 </body>

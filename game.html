@@ -396,7 +396,7 @@ function renderProgress(){
  $("tapProgress").style.width=remainder+"%";
  $("retryButton").hidden=pendingTaps<100;
  $("retryButton").disabled=submitting;
- $("tapButton").disabled=!session||submitting;
+ $("tapButton").disabled=!session;
 }
 function updateStats(){
  $("availablePoints").textContent=player?Number(player.available_points||0).toLocaleString():"0";
@@ -570,8 +570,8 @@ async function submitTapBatch(){
   if(error)throw error;
   pendingTaps-=100;savePending();player=data;updateStats();renderProgress();
   setStatus("You earned 1 Earth point. Choose a location to place it.","good");
-  try{await refreshGameData();}
-  catch(refreshError){console.warn("Game data refresh after saved taps:",refreshError);setStatus("Your point was saved. The display could not refresh yet; it will retry automatically.","error");}
+  // The tap RPC returns the authoritative player row; do not block the next tap batch on leaderboard/map reads.
+  refreshGameData().catch(refreshError=>console.warn("Background game refresh after saved taps:",refreshError));
   if(pendingTaps>=100)submitTapBatch();
  }catch(error){setStatus(error.message||"Could not save taps. Your taps are still waiting; try again.","error");}
  finally{submitting=false;renderProgress();if(pendingTaps>=100)window.setTimeout(submitTapBatch,250);}
@@ -585,9 +585,14 @@ async function placePoints(){
  try{
   const {data,error}=await db.rpc("p2p_game_place_points",{p_latitude:selected.latitude,p_longitude:selected.longitude,p_points:amount});
   if(error)throw error;
+  const savedClaim={...data,cell_key:data.cell_key||cellKey(data.latitude,data.longitude)};
+  claims=claims.filter(c=>c.cell_key!==savedClaim.cell_key);
+  claims.push(savedClaim);
+  renderGlobeData();
+  selectLocation(data.latitude,data.longitude,savedClaim);
   setStatus("@"+data.username+" now holds this location with "+data.points+" points.","good");
-  await refreshGameData();
-  selectLocation(data.latitude,data.longitude,claims.find(c=>c.cell_key===data.cell_key)||data);
+  // Refresh balances, leaderboard and the complete claim list without delaying the successful placement.
+  refreshGameData().catch(refreshError=>console.warn("Background refresh after placing points:",refreshError));
  }catch(error){setStatus(error.message||"Could not place points.","error");}
  finally{$("placeButton").disabled=!selected||!session;}
 }

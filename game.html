@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#087f73">
 <title>P2P Social Game</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://unpkg.com/globe.gl"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="https://unpkg.com/globe.gl"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f4f7f8;color:#172033}body{padding-bottom:28px;min-height:100vh;background:radial-gradient(ellipse at 50% 45%,#10253c 0%,#071321 52%,#020711 100%)}
 header{position:relative;z-index:2;background:rgba(5,14,27,.56);backdrop-filter:blur(12px);color:#fff;padding:7px 12px 9px;border-radius:0 0 16px 16px;border-bottom:1px solid rgba(170,205,230,.16)}
@@ -379,12 +379,13 @@ header.game-topbar{
 </div>
 <footer>P2P Social · Earth Game</footer>
 <script>
+document.addEventListener("DOMContentLoaded",()=>{
 const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[];
-let refreshTimer=null;
+let refreshTimer=null,refreshDebounce=null,refreshInFlight=false;
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const setStatus=(message,type="")=>{$("gameStatus").textContent=message;$("gameStatus").className="status"+(type?" "+type:"")};
 const cellKey=(lat,lng)=>Number(lat).toFixed(1)+":"+Number(lng).toFixed(1);
@@ -499,13 +500,12 @@ function drawGlobe(){
    }
    return el;
   })
-  .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();})
-  .onPointClick(d=>selectLocation(d.latitude,d.longitude,d));
+  .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();});
  loadCountryBorders();
  const controls=globe.controls();
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
- globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));globe.renderer().setClearColor(0x000000,0);
+ globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1));globe.renderer().setClearColor(0x000000,0);
  globe.pointOfView({lat:15,lng:12,altitude:4.2},0);
  const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(1.15,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},450)};
  $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
@@ -675,6 +675,7 @@ $("retryButton").addEventListener("click",submitTapBatch);
 $("placeButton").addEventListener("click",placePoints);
 $("placePoints").addEventListener("input",()=>{if(selected&&selected.claim){const n=Number($("placePoints").value);$("placeButton").disabled=!session||!Number.isInteger(n)||n<=Number(selected.claim.points);}});
 init().catch(error=>setStatus(error.message||"Game could not connect. Please reload.","error"));
+});
 </script>
 <script src="./js/theme.js" defer></script>
 </body>

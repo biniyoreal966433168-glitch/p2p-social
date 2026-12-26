@@ -411,21 +411,38 @@ function applyEarthBoundaries(){
  if(!globe)return;
  globe.polygonsData([...countryFeatures,...regionFeatures]);
 }
+async function fetchGeoJson(urls,label){
+ let lastError=null;
+ for(const url of urls){
+  try{
+   const controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),25000);
+   let response;
+   try{response=await fetch(url,{cache:"force-cache",signal:controller.signal});}
+   finally{clearTimeout(timeout);}
+   if(!response.ok)throw new Error(label+" source returned HTTP "+response.status);
+   const data=await response.json();
+   if(!data||!Array.isArray(data.features))throw new Error(label+" source returned invalid GeoJSON");
+   return data;
+  }catch(error){lastError=error;console.warn(label+" source failed:",url,error);}
+ }
+ throw lastError||new Error(label+" data could not be downloaded");
+}
 async function loadEarthGeography(){
  if(!globe||geographyLoaded)return countryLoadPromise;
  if(countryLoadPromise)return countryLoadPromise;
  countryLoadPromise=(async()=>{
   try{
-   const response=await fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson",{cache:"force-cache"});
-   if(!response.ok)throw new Error("Country boundary request failed ("+response.status+")");
-   const data=await response.json();
-   countryFeatures=(data.features||[]).filter(f=>f&&f.geometry).map(f=>({...f,properties:{...(f.properties||{}),_mapKind:"country"}}));
+   const data=await fetchGeoJson([
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson",
+    "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson"
+   ],"Country boundaries");
+   countryFeatures=data.features.filter(f=>f&&f.geometry).map(f=>({...f,properties:{...(f.properties||{}),_mapKind:"country"}}));
    geographyLoaded=true;
    applyEarthBoundaries();
-  }catch(error){
-   geographyLoaded=false;
-   console.warn("Country borders unavailable:",error);
-  }finally{countryLoadPromise=null;}
+   console.info("Earth country boundaries loaded:",countryFeatures.length);
+  }catch(error){geographyLoaded=false;console.error("Country boundaries failed to load:",error);}
+  finally{countryLoadPromise=null;}
  })();
  return countryLoadPromise;
 }
@@ -434,19 +451,19 @@ async function loadEarthCities(){
  if(cityLoadPromise)return cityLoadPromise;
  cityLoadPromise=(async()=>{
   try{
-   const response=await fetch("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_populated_places.geojson",{cache:"force-cache"});
-   if(!response.ok)throw new Error("City labels request failed ("+response.status+")");
-   const data=await response.json();
-   cityLabels=(data.features||[]).filter(f=>f&&f.geometry&&f.geometry.type==="Point").map(f=>{
+   const data=await fetchGeoJson([
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_populated_places.geojson"
+   ],"City labels");
+   cityLabels=data.features.filter(f=>f&&f.geometry&&f.geometry.type==="Point").map(f=>{
     const p=f.properties||{};
     return {latitude:Number(f.geometry.coordinates[1]),longitude:Number(f.geometry.coordinates[0]),name:p.NAME||p.NAMEASCII||p.name||"City",isCity:true};
    }).filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&p.name);
+   if(!cityLabels.length)throw new Error("No city labels were found in the downloaded data");
    cityLayerLoaded=true;
    if(globe)globe.labelsData(cityLabels);
-  }catch(error){
-   cityLayerLoaded=false;
-   console.warn("City labels unavailable:",error);
-  }finally{cityLoadPromise=null;}
+   console.info("Earth city labels loaded:",cityLabels.length);
+  }catch(error){cityLayerLoaded=false;console.error("City labels failed to load:",error);}
+  finally{cityLoadPromise=null;}
  })();
  return cityLoadPromise;
 }
@@ -455,16 +472,17 @@ async function loadEarthRegions(){
  if(regionLoadPromise)return regionLoadPromise;
  regionLoadPromise=(async()=>{
   try{
-   const response=await fetch("https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_admin_1_states_provinces.geojson",{cache:"force-cache"});
-   if(!response.ok)throw new Error("Region boundary request failed ("+response.status+")");
-   const data=await response.json();
-   regionFeatures=(data.features||[]).filter(f=>f&&f.geometry).map(f=>({...f,properties:{...(f.properties||{}),_mapKind:"region",_countryName:f.properties?.admin||f.properties?.admin_name||f.properties?.geonunit||""}}));
+   const data=await fetchGeoJson([
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson",
+    "https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/ne_10m_admin_1_states_provinces.geojson"
+   ],"Region boundaries");
+   regionFeatures=data.features.filter(f=>f&&f.geometry).map(f=>({...f,properties:{...(f.properties||{}),_mapKind:"region",_countryName:f.properties?.admin||f.properties?.admin_name||f.properties?.geonunit||""}}));
+   if(!regionFeatures.length)throw new Error("No region boundaries were found in the downloaded data");
    regionLayerLoaded=true;
    applyEarthBoundaries();
-  }catch(error){
-   regionLayerLoaded=false;
-   console.warn("Region boundaries unavailable:",error);
-  }finally{regionLoadPromise=null;}
+   console.info("Earth region boundaries loaded:",regionFeatures.length);
+  }catch(error){regionLayerLoaded=false;console.error("Region boundaries failed to load:",error);}
+  finally{regionLoadPromise=null;}
  })();
  return regionLoadPromise;
 }

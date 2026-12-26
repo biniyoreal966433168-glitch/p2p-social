@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#087f73">
 <title>P2P Social Game</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script async src="https://unpkg.com/globe.gl"></script>
+<script defer src="https://unpkg.com/globe.gl"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f4f7f8;color:#172033}body{padding-bottom:28px;min-height:100vh;background:radial-gradient(ellipse at 50% 45%,#10253c 0%,#071321 52%,#020711 100%)}
 header{position:relative;z-index:2;background:rgba(5,14,27,.56);backdrop-filter:blur(12px);color:#fff;padding:7px 12px 9px;border-radius:0 0 16px 16px;border-bottom:1px solid rgba(170,205,230,.16)}
@@ -458,7 +458,7 @@ async function loadCountryBorders(){
 }
 function drawGlobe(){
  if(globe)return;
- if(typeof Globe!=="function"){window.addEventListener("load",()=>{if(typeof Globe==="function"&&!globe)drawGlobe();},{once:true});return;}
+ if(typeof Globe!=="function"){if(!window.__earthGlobeRetry){window.__earthGlobeRetry=true;let attempts=0;const retry=()=>{if(globe)return;if(typeof Globe==="function"){drawGlobe();return;}if(++attempts<40)window.setTimeout(retry,250);else setStatus("Earth map library did not load. Check your connection and reload.","error");};window.setTimeout(retry,100);}return;}
  const width=Math.max(1,document.getElementById("globeViz").clientWidth||window.innerWidth);
  globe=Globe()(document.getElementById("globeViz"))
   .width(width).height(window.innerHeight)
@@ -515,7 +515,7 @@ function drawGlobe(){
  $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
  const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
  new MutationObserver(syncEarthTheme).observe(document.body,{attributes:true,attributeFilter:["class"]});
- window.addEventListener("resize",()=>{if(globe)globe.width(window.innerWidth).height(window.innerHeight);},{passive:true});
+ let resizeFrame=0;window.addEventListener("resize",()=>{if(!globe)return;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const el=$("globeViz");if(el&&globe)globe.width(Math.max(1,el.clientWidth||window.innerWidth)).height(Math.max(1,el.clientHeight||window.innerHeight));});},{passive:true});
  renderClaimsOnGlobe();
 }
 function renderClaimsOnGlobe(){

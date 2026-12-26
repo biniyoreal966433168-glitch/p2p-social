@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#087f73">
 <title>P2P Social Game</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://unpkg.com/globe.gl"></script>
+<!-- Game libraries are loaded with timeout and fallback URLs before game initialization. -->
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f4f7f8;color:#172033}body{padding-bottom:28px;min-height:100vh;background:radial-gradient(ellipse at 50% 45%,#10253c 0%,#071321 52%,#020711 100%)}
 header{position:relative;z-index:2;background:rgba(5,14,27,.56);backdrop-filter:blur(12px);color:#fff;padding:7px 12px 9px;border-radius:0 0 16px 16px;border-bottom:1px solid rgba(170,205,230,.16)}
@@ -381,7 +380,7 @@ header.game-topbar{
 <script>
 const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
-const db=window.supabase?.createClient?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+let db=null;
 const $=id=>document.getElementById(id);
 let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[];
 let refreshTimer=null;
@@ -729,7 +728,39 @@ $("tapButton").addEventListener("click",addTap);
 $("retryButton").addEventListener("click",submitTapBatch);
 $("placeButton").addEventListener("click",placePoints);
 $("placePoints").addEventListener("input",()=>{if(selected&&selected.claim){const n=Number($("placePoints").value);$("placeButton").disabled=!session||!Number.isInteger(n)||n<=Number(selected.claim.points);}});
-init().catch(error=>setStatus(error.message||"Game could not connect. Please reload.","error"));
+async function loadGameScript(urls,label){
+ let lastError=null;
+ for(const url of urls){
+  try{
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    const timeout=setTimeout(()=>{script.remove();reject(new Error(label+" load timed out"));},15000);
+    script.src=url;script.async=true;
+    script.onload=()=>{clearTimeout(timeout);resolve();};
+    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error(label+" could not load"));};
+    document.head.appendChild(script);
+   });
+   return true;
+  }catch(error){lastError=error;console.warn(label+" load failed:",url,error);}
+ }
+ throw lastError||new Error(label+" could not load");
+}
+async function startGame(){
+ const results=await Promise.allSettled([
+  loadGameScript(["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"],"Supabase"),
+  loadGameScript(["https://unpkg.com/globe.gl","https://cdn.jsdelivr.net/npm/globe.gl"],"Earth map")
+ ]);
+ if(results[0].status==="fulfilled"&&window.supabase?.createClient){
+  try{db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);}
+  catch(error){console.error("Supabase client initialization failed:",error);}
+ }else{
+  console.error("Supabase library unavailable:",results[0].reason);
+ }
+ if(results[1].status==="rejected")console.error("Earth map library unavailable:",results[1].reason);
+ try{await init();}
+ catch(error){console.error("Game initialization failed:",error);setStatus(error.message||"Game could not connect. Please reload.","error");}
+}
+startGame();
 </script>
 <script src="./js/theme.js" defer></script>
 </body>

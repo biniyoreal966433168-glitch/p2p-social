@@ -347,6 +347,7 @@ header.game-topbar{
   <div class="controls">
    <button class="buy-point-btn" id="adminAddPlayerButton" type="button" hidden>＋ Add game username</button>
    <select id="adminPlayerSelect" aria-label="Choose game username" hidden style="min-width:120px;max-width:100%;padding:7px;border-radius:8px;background:rgba(3,20,36,.9);color:#fff;border:1px solid rgba(141,241,220,.5);font-size:10px"><option value="">Play as admin</option></select>
+   <button class="buy-point-btn" id="adminDeletePlayerButton" type="button" hidden style="background:rgba(125,30,42,.82);border-color:rgba(255,150,160,.45)">Delete username</button>
    <button class="tap-btn" id="tapButton" type="button">Tap Earth · +1 tap</button>
    <button class="buy-point-btn" id="buyPointButton" type="button">Buy point</button>
    <button class="place-btn" id="retryButton" type="button" hidden>Submit 100 taps</button>
@@ -542,6 +543,34 @@ function renderEarthTags(){
 }
 function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
 function renderAdminPlayerSelect(){if(!$("adminPlayerSelect"))return;const current=activeCustom?.id||"";$("adminPlayerSelect").innerHTML='<option value="">Play as admin · '+escapeHtml(profile?.username||"admin")+'</option>'+customPlayers.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.username)+'</option>').join("");$("adminPlayerSelect").value=current;}
+function openAdminDeletePlayers(){
+ if(!adminMode){setStatus("Admin permission required to delete game usernames.","error");return;}
+ if(!customPlayers.length){setStatus("There are no added game usernames to delete.","error");return;}
+ const rows=customPlayers.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid rgba(190,231,255,.14);font-size:12px"><input class="delete-game-player" type="checkbox" value="'+escapeHtml(p.id)+'" style="width:17px;height:17px;accent-color:#087f73"><span>'+escapeHtml(p.username)+'</span><small style="margin-left:auto;color:#a9c4d7">'+Number(p.total_points||0).toLocaleString()+' pts</small></label>').join("");
+ openGameModal("Delete game usernames",'<p class="modal-note">Select one username or select all. This removes game usernames from the admin list only. Existing Earth claims and their displayed names remain on Earth.</p><label style="display:flex;align-items:center;gap:9px;padding:10px 2px;font-size:12px;font-weight:800"><input id="deleteAllGamePlayers" type="checkbox" style="width:17px;height:17px;accent-color:#087f73"> Select all usernames ('+customPlayers.length+')</label><div id="deleteGamePlayerList" style="max-height:38vh;overflow:auto">'+rows+'</div><p id="deleteGamePlayerError" class="modal-note" style="color:#ffb6bd"></p><button class="modal-action" id="confirmDeleteGamePlayers" type="button" style="background:#8f2636">Delete selected usernames</button>');
+ $("deleteAllGamePlayers").addEventListener("change",e=>{$(".delete-game-player").forEach(box=>box.checked=e.target.checked);});
+ $("confirmDeleteGamePlayers").addEventListener("click",async()=>{
+  const all=$("deleteAllGamePlayers").checked;
+  const ids=$(".delete-game-player:checked").map(box=>box.value);
+  if(!all&&!ids.length){$("deleteGamePlayerError").textContent="Select one username or choose Select all.";return;}
+  const count=all?customPlayers.length:ids.length;
+  if(!window.confirm("Delete "+count+" game username"+(count===1?"":"s")+"? Earth claims will remain unchanged."))return;
+  const button=$("confirmDeleteGamePlayers");button.disabled=true;button.textContent="Deleting…";
+  try{
+   const {data,error}=await db.rpc("p2p_game_admin_delete_custom_players",{p_player_ids:all?null:ids,p_delete_all:all});
+   if(error)throw error;
+   const deletedIds=all?customPlayers.map(p=>p.id):ids;
+   if(activeCustom&&deletedIds.includes(activeCustom.id)){activeCustom=null;player=null;playerRank=null;}
+   await refreshGameData();
+   renderAdminPlayerSelect();closeGameModal();
+   setStatus((data?.deleted_count??count)+" game username(s) deleted. Existing Earth claims were preserved.","good");
+  }catch(error){
+   $("deleteGamePlayerError").textContent=error.message||"Could not delete usernames.";
+   button.disabled=false;button.textContent="Delete selected usernames";
+  }
+ });
+}
+function $(selector){return Array.from(document.querySelectorAll(selector));}
 function openAdminAddPlayer(){openGameModal("Add game username",'<p class="modal-note">Create a game character. It can earn points and claim Earth locations independently. This does not create a P2P Social login account.</p><input id="newGameUsername" maxlength="24" autocomplete="off" placeholder="Enter username" style="width:100%;padding:11px;border-radius:9px;border:1px solid #547080;background:#10283a;color:#fff"><button class="modal-action" id="saveGameUsername" type="button">Add username</button>');$("saveGameUsername").addEventListener("click",async()=>{const name=$("newGameUsername").value.trim();$("saveGameUsername").disabled=true;try{const {data,error}=await db.rpc("p2p_game_admin_add_custom_player",{p_username:name});if(error)throw error;await refreshGameData();activeCustom=customPlayers.find(p=>p.id===data.id)||data;player=activeCustom;playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>0).length+1;updateStats();renderAdminPlayerSelect();closeGameModal();setStatus("@"+data.username+" added. You can now play as this username.","good");}catch(e){$("saveGameUsername").disabled=false;setStatus(e.message||"Could not add username.","error");}});}
 function renderLeaderboard(rows){
  leaderboardRows=rows||[];
@@ -653,7 +682,7 @@ async function init(){
  setStatus("Earth map ready. Connecting your game data…");
  try{
   adminMode=!!(profileData.is_admin||["admin","owner"].includes(profileData.role));
-  $("adminAddPlayerButton").hidden=!adminMode;$("adminPlayerSelect").hidden=!adminMode;
+  $("adminAddPlayerButton").hidden=!adminMode;$("adminPlayerSelect").hidden=!adminMode;$("adminDeletePlayerButton").hidden=!adminMode;
   await refreshGameData();
   if(adminMode)renderAdminPlayerSelect();
   setStatus("Welcome, @"+(profile.username||profile.display_name)+". Tap Earth 100 times to earn your first point.","good");
@@ -696,6 +725,7 @@ $("adminAddPlayerButton").addEventListener("click",()=>{
  if(!adminMode){setStatus("Admin permission required to add game usernames.","error");return;}
  openAdminAddPlayer();
 });
+$("adminDeletePlayerButton").addEventListener("click",openAdminDeletePlayers);
 $("adminPlayerSelect").addEventListener("change",async()=>{
  if(!adminMode)return;
  const id=$("adminPlayerSelect").value;

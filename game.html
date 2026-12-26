@@ -345,6 +345,8 @@ header.game-topbar{
   <div class="map-head"><strong>Earth map</strong><small id="mapCount">0 claimed locations</small></div>
   <div class="map-tip">Tap Earth to earn points · Tap a dot to view a claim.</div>
   <div class="controls">
+   <button class="buy-point-btn" id="adminAddPlayerButton" type="button" hidden>＋ Add game username</button>
+   <select id="adminPlayerSelect" aria-label="Choose game username" hidden style="min-width:120px;max-width:100%;padding:7px;border-radius:8px;background:rgba(3,20,36,.9);color:#fff;border:1px solid rgba(141,241,220,.5);font-size:10px"><option value="">Play as admin</option></select>
    <button class="tap-btn" id="tapButton" type="button">Tap Earth · +1 tap</button>
    <button class="buy-point-btn" id="buyPointButton" type="button">Buy point</button>
    <button class="place-btn" id="retryButton" type="button" hidden>Submit 100 taps</button>
@@ -384,7 +386,7 @@ const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[];
+let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[],customPlayers=[],activeCustom=null,adminMode=false;
 
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const setStatus=(message,type="")=>{$("gameStatus").textContent=message;$("gameStatus").className="status"+(type?" "+type:"")};
@@ -397,6 +399,7 @@ function renderProgress(){
  $("retryButton").hidden=pendingTaps<100;
  $("retryButton").disabled=submitting;
  $("tapButton").disabled=!session;
+ if($("adminPlayerSelect"))$("tapButton").textContent=activeCustom?"Tap Earth · @"+activeCustom.username:"Tap Earth · +1 tap";
 }
 function updateStats(){
  $("availablePoints").textContent=player?Number(player.available_points||0).toLocaleString():"0";
@@ -530,6 +533,8 @@ function renderEarthTags(){
  globe.htmlElementsData(tags);
 }
 function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
+function renderAdminPlayerSelect(){if(!$("adminPlayerSelect"))return;const current=activeCustom?.id||"";$("adminPlayerSelect").innerHTML='<option value="">Play as admin · '+escapeHtml(profile?.username||"admin")+'</option>'+customPlayers.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.username)+'</option>').join("");$("adminPlayerSelect").value=current;}
+function openAdminAddPlayer(){openGameModal("Add game username",'<p class="modal-note">Create a game character. It can earn points and claim Earth locations independently. This does not create a P2P Social login account.</p><input id="newGameUsername" maxlength="24" autocomplete="off" placeholder="Enter username" style="width:100%;padding:11px;border-radius:9px;border:1px solid #547080;background:#10283a;color:#fff"><button class="modal-action" id="saveGameUsername" type="button">Add username</button>');$("saveGameUsername").addEventListener("click",async()=>{const name=$("newGameUsername").value.trim();$("saveGameUsername").disabled=true;try{const {data,error}=await db.rpc("p2p_game_admin_add_custom_player",{p_username:name});if(error)throw error;await refreshGameData();activeCustom=customPlayers.find(p=>p.id===data.id)||data;player=activeCustom;playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>0).length+1;updateStats();renderAdminPlayerSelect();closeGameModal();setStatus("@"+data.username+" added. You can now play as this username.","good");}catch(e){$("saveGameUsername").disabled=false;setStatus(e.message||"Could not add username.","error");}});}
 function renderLeaderboard(rows){
  leaderboardRows=rows||[];
  $("leaderboard").innerHTML=leaderboardRows.length?leaderboardRows.slice(0,3).map((r,i)=>'<div class="row-item"><span><b class="rank">#'+(i+1)+'</b> '+escapeHtml(r.username)+'</span><strong>'+Number(r.total_points).toLocaleString()+' pts</strong></div>').join(''):'<div class="muted">No players yet. Be the first.</div>';
@@ -566,9 +571,9 @@ async function submitTapBatch(){
  if(submitting||pendingTaps<100||!session)return;
  submitting=true;renderProgress();setStatus("Saving your 100 Earth taps…");
  try{
-  const {data,error}=await db.rpc("p2p_game_record_taps",{p_taps:100});
+  const {data,error}=activeCustom?await db.rpc("p2p_game_admin_custom_taps",{p_player_id:activeCustom.id,p_taps:100}):await db.rpc("p2p_game_record_taps",{p_taps:100});
   if(error)throw error;
-  pendingTaps-=100;savePending();player=data;updateStats();renderProgress();
+  pendingTaps-=100;savePending();player=data;if(activeCustom)activeCustom=data;updateStats();renderProgress();
   setStatus("You earned 1 Earth point. Choose a location to place it.","good");
   // The tap RPC returns the authoritative player row; do not block the next tap batch on leaderboard/map reads.
   refreshGameData().catch(refreshError=>console.warn("Background game refresh after saved taps:",refreshError));
@@ -583,7 +588,7 @@ async function placePoints(){
  if(!Number.isInteger(amount)||amount<minimum){setStatus("Enter at least "+minimum+" whole point"+(minimum===1?"":"s")+" for this location.","error");return;}
  $("placeButton").disabled=true;setStatus("Placing points on Earth…");
  try{
-  const {data,error}=await db.rpc("p2p_game_place_points",{p_latitude:selected.latitude,p_longitude:selected.longitude,p_points:amount});
+  const {data,error}=activeCustom?await db.rpc("p2p_game_admin_custom_place",{p_player_id:activeCustom.id,p_latitude:selected.latitude,p_longitude:selected.longitude,p_points:amount}):await db.rpc("p2p_game_place_points",{p_latitude:selected.latitude,p_longitude:selected.longitude,p_points:amount});
   if(error)throw error;
   const savedClaim={...data,cell_key:data.cell_key||cellKey(data.latitude,data.longitude)};
   claims=claims.filter(c=>c.cell_key!==savedClaim.cell_key);
@@ -600,14 +605,17 @@ async function refreshGameData(){
  const [playerRes,claimsRes,leadersRes]=await Promise.all([
   db.from("p2p_game_players").select("user_id,username,total_taps,total_points,available_points").eq("user_id",session.user.id).maybeSingle(),
   db.from("p2p_game_earth_claims").select("cell_key,latitude,longitude,user_id,username,points").order("updated_at",{ascending:false}).limit(500),
-  db.from("p2p_game_players").select("user_id,username,total_points,available_points").order("total_points",{ascending:false}).limit(10)
+  db.from("p2p_game_players").select("user_id,username,total_points,available_points").order("total_points",{ascending:false}).limit(20),
+  db.from("p2p_game_custom_players").select("id,username,total_taps,total_points,available_points").order("created_at",{ascending:true})
  ]);
  if(playerRes.error)throw playerRes.error;
  if(claimsRes.error)throw claimsRes.error;
  if(leadersRes.error)throw leadersRes.error;
- player=playerRes.data;claims=claimsRes.data||[];
- leaderboardRows=leadersRes.data||[];
- if(player){
+ if(customRes.error&&adminMode)throw customRes.error;
+ player=playerRes.data;claims=claimsRes.data||[];customPlayers=customRes.data||[];
+ leaderboardRows=[...(leadersRes.data||[]),...customPlayers].sort((a,b)=>Number(b.total_points||0)-Number(a.total_points||0)).slice(0,20);
+ if(activeCustom){player=customPlayers.find(p=>p.id===activeCustom.id)||activeCustom;activeCustom=player;playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>Number(player.total_points||0)).length+1;}
+ else if(player){
   const {count:playersAhead,error:rankError}=await db.from("p2p_game_players").select("user_id",{count:"exact",head:true}).gt("total_points",Number(player.total_points||0));
   if(rankError)throw rankError;
   playerRank=(playersAhead||0)+1;
@@ -623,7 +631,7 @@ async function init(){
  if(error)throw error;
  session=active;
  if(!session){setStatus("Sign in to P2P Social to play the Earth Game.","error");$("tapButton").disabled=true;return;}
- const {data:profileData,error:profileError}=await db.from("profiles").select("username,display_name").eq("id",session.user.id).maybeSingle();
+ const {data:profileData,error:profileError}=await db.from("profiles").select("username,display_name,is_admin,role").eq("id",session.user.id).maybeSingle();
  if(profileError)throw profileError;
  profile=profileData;
  if(!profile||!(profile.username||profile.display_name)){setStatus("Set your P2P Social username before playing.","error");$("tapButton").disabled=true;return;}
@@ -632,7 +640,10 @@ async function init(){
  // Earth is already visible; game data loads independently.
  setStatus("Earth map ready. Connecting your game data…");
  try{
+  adminMode=!!(profileData.is_admin||["admin","owner"].includes(profileData.role));
+  $("adminAddPlayerButton").hidden=!adminMode;$("adminPlayerSelect").hidden=!adminMode;
   await refreshGameData();
+  if(adminMode)renderAdminPlayerSelect();
   setStatus("Welcome, @"+(profile.username||profile.display_name)+". Tap Earth 100 times to earn your first point.","good");
  }catch(dataError){
   console.error("Earth game data:",dataError);

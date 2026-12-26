@@ -692,6 +692,28 @@ $("statsModalButton3").addEventListener("click",openStatsModal);
 $("statsModalButton4").addEventListener("click",openStatsModal);
 $("leaderboardModalButton").addEventListener("click",openLeaderboardModal);
 $("buyPointButton").addEventListener("click",openBuyPointModal);
+$("adminAddPlayerButton").addEventListener("click",()=>{
+ if(!adminMode){setStatus("Admin permission required to add game usernames.","error");return;}
+ openAdminAddPlayer();
+});
+$("adminPlayerSelect").addEventListener("change",async()=>{
+ if(!adminMode)return;
+ const id=$("adminPlayerSelect").value;
+ if(id){
+  const chosen=customPlayers.find(p=>p.id===id);
+  if(!chosen){setStatus("That game username could not be found. Refresh and try again.","error");return;}
+  activeCustom=chosen;
+  player=chosen;
+  playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>Number(chosen.total_points||0)).length+1;
+  updateStats();renderProgress();
+  setStatus("Playing as @"+chosen.username+". Earn taps and claim Earth locations.","good");
+ }else{
+  activeCustom=null;
+  await refreshGameData();
+  renderProgress();
+  setStatus("Playing as admin @"+(profile?.username||"admin")+".","good");
+ }
+});
 $("gameModalClose").addEventListener("click",closeGameModal);
 $("gameModal").addEventListener("click",e=>{if(e.target.dataset.modalClose==="true")closeGameModal();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&& !$("gameModal").hidden)closeGameModal();});

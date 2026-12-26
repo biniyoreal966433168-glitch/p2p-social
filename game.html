@@ -387,7 +387,7 @@ const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
-let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[],customPlayers=[],activeCustom=null,adminMode=false;
+let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[],customPlayers=[],activeCustom=null,adminMode=false,selectionMarkerEl=null;
 
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const setStatus=(message,type="")=>{$("gameStatus").textContent=message;$("gameStatus").className="status"+(type?" "+type:"")};
@@ -514,7 +514,13 @@ function drawGlobe(){
  const startCountryBorders=()=>loadCountryBorders();
  if("requestIdleCallback" in window)requestIdleCallback(startCountryBorders,{timeout:1800});
  else window.setTimeout(startCountryBorders,700);
+ selectionMarkerEl=document.createElement("div");
+ selectionMarkerEl.className="earth-selection-marker add";
+ selectionMarkerEl.innerHTML='<i class="claim-dot"></i><span>ADD</span>';
+ selectionMarkerEl.hidden=true;
+ document.getElementById("globeViz").appendChild(selectionMarkerEl);
  const controls=globe.controls();
+ controls.addEventListener("change",updateSelectionMarker);
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
  controls.minDistance=globe.getGlobeRadius()*1.005;controls.maxDistance=globe.getGlobeRadius()*12;
  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1));globe.renderer().setClearColor(0x000000,0);
@@ -523,7 +529,7 @@ function drawGlobe(){
  $("zoomIn").addEventListener("click",()=>zoomEarth(.52));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
  const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
  new MutationObserver(syncEarthTheme).observe(document.body,{attributes:true,attributeFilter:["class"]});
- let resizeFrame=0;window.addEventListener("resize",()=>{if(!globe)return;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const el=$("globeViz");if(el&&globe)globe.width(Math.max(1,el.clientWidth||window.innerWidth)).height(Math.max(1,el.clientHeight||window.innerHeight));});},{passive:true});
+ let resizeFrame=0;window.addEventListener("resize",()=>{if(!globe)return;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const el=$("globeViz");if(el&&globe)globe.width(Math.max(1,el.clientWidth||window.innerWidth)).height(Math.max(1,el.clientHeight||window.innerHeight));updateSelectionMarker();});},{passive:true});
  renderClaimsOnGlobe();
 }
 function renderClaimsOnGlobe(){
@@ -624,6 +630,13 @@ function searchEarthCoordinates(){
  if(globe)globe.pointOfView({lat:lat,lng:lng,altitude:1.65},900);
  setStatus("Location found. Choose how many points to place, then press Place points here.","good");
 }
+function updateSelectionMarker(){
+ if(!globe||!selected||!selectionMarkerEl)return;
+ const point=globe.getScreenCoords(selected.latitude,selected.longitude,0.035);
+ if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y)){selectionMarkerEl.hidden=true;return;}
+ selectionMarkerEl.style.transform="translate("+point.x+"px,"+point.y+"px) translate(-50%,-50%)";
+ selectionMarkerEl.hidden=false;
+}
 function selectLocation(lat,lng,claim){
  const key=cellKey(lat,lng);
  selected={latitude:Number(lat),longitude:Number(lng),cell_key:key,claim:claim||claims.find(c=>c.cell_key===key)||null};
@@ -635,6 +648,8 @@ function selectLocation(lat,lng,claim){
  $("placeButton").disabled=!session;
  $("claimRule").textContent=c?"To replace @"+c.username+", place at least "+minimum+" points.":"This location is open. Place at least 1 point here.";
  // Keep existing claim-label DOM nodes intact while the user changes selection.
+ if(selectionMarkerEl){selectionMarkerEl.className="earth-selection-marker "+(c?"replace":"add");selectionMarkerEl.innerHTML='<i class="claim-dot"></i><span>'+(c?"REPLACE":"ADD")+'</span>';}
+ updateSelectionMarker();
 }
 function savePending(){try{localStorage.setItem("p2p-earth-pending-"+session.user.id,String(pendingTaps));}catch(e){}}
 function addTap(){

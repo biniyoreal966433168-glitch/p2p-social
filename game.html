@@ -404,7 +404,7 @@ function updateStats(){
  $("playerRank").textContent=playerRank?("#"+playerRank):"—";
 }
 
-let geographyLoaded=false,regionLayerLoaded=false;
+let geographyLoaded=false,regionLayerLoaded=false,cityLayerLoaded=false;
 async function loadEarthGeography(){
  if(!globe||geographyLoaded)return;
  geographyLoaded=true;
@@ -416,6 +416,20 @@ async function loadEarthGeography(){
   const countries=(data.features||[]).filter(f=>f&&f.geometry).map(f=>({...f,properties:{...(f.properties||{}),_mapKind:"country"}}));
   if(globe)globe.polygonsData(countries);
  }catch(error){geographyLoaded=false;console.warn("Country borders unavailable:",error);}
+}
+async function loadEarthCities(){
+ if(!globe||cityLayerLoaded)return;
+ cityLayerLoaded=true;
+ try{
+  const response=await fetch("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_populated_places.geojson",{cache:"force-cache"});
+  if(!response.ok)throw new Error("City labels request failed");
+  const data=await response.json();
+  const cities=(data.features||[]).filter(f=>f&&f.geometry&&f.geometry.type==="Point").map(f=>{
+   const p=f.properties||{};
+   return {latitude:Number(f.geometry.coordinates[1]),longitude:Number(f.geometry.coordinates[0]),name:p.NAME||p.NAMEASCII||p.name||"City",isCity:true};
+  }).filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&p.name);
+  if(globe)globe.labelsData(cities);
+ }catch(error){cityLayerLoaded=false;console.warn("City labels unavailable:",error);}
 }
 async function loadEarthRegions(){
  if(!globe||regionLayerLoaded)return;
@@ -438,6 +452,7 @@ function drawGlobe(){
   .globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
   .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
   .showAtmosphere(true).atmosphereColor("#42c9b0").atmosphereAltitude(0.16)
+  .labelsData([]).labelLat(d=>d.latitude).labelLng(d=>d.longitude).labelText(d=>d.name).labelSize(d=>d.isCity?0.42:0.65).labelDotRadius(0)
   .polygonsData([]).polygonGeoJsonGeometry(f=>f.geometry)
   .polygonAltitude(f=>f.properties?._mapKind==="region"?0.004:0.002)
   .polygonCapColor(f=>f.properties?._mapKind==="region"?"rgba(8,127,115,0.015)":"rgba(75,190,177,0.018)")
@@ -489,7 +504,7 @@ function drawGlobe(){
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));globe.renderer().setClearColor(0x000000,0);
  globe.pointOfView({lat:15,lng:12,altitude:4.2},0);
- let regionZoomLoaded=false;const geographyZoomCheck=()=>{if(!globe)return;const altitude=globe.pointOfView().altitude;if(altitude<2.65&&!regionZoomLoaded){regionZoomLoaded=true;loadEarthRegions();}};controls.addEventListener("change",geographyZoomCheck);
+ let regionZoomLoaded=false;const geographyZoomCheck=()=>{if(!globe)return;const altitude=globe.pointOfView().altitude;if(altitude<2.65&&!regionZoomLoaded){regionZoomLoaded=true;loadEarthRegions();}if(altitude<1.75)loadEarthCities();};controls.addEventListener("change",geographyZoomCheck);
  const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(1.15,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},450)};
  $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
  const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");

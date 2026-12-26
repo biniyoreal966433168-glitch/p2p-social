@@ -405,8 +405,8 @@ function updateStats(){
 }
 
 let geographyLoaded=false;
-let countryFeatures=[],countryLabels=[];
-let countryLoadPromise=null;
+let countryFeatures=[],countryLabels=[],cityLabels=[];
+let countryLoadPromise=null,cityLoadPromise=null,cityLayerLoaded=false;
 function applyEarthBoundaries(){
  if(!globe)return;
  globe.polygonsData(countryFeatures);
@@ -430,7 +430,7 @@ function getCountryLabel(feature){
   visit(feature.geometry?.coordinates);
   longitude=(minLng+maxLng)/2;latitude=(minLat+maxLat)/2;
  }
- const name=p.ADMIN||p.NAME_EN||p.name||p.NAME||p.name_long;
+ const name=p.ADMIN||p.NAME_EN||p.NAME||p.name||p.name_long||p.NAME_LONG||p.NAMEASCII;
  return Number.isFinite(latitude)&&Number.isFinite(longitude)&&name?{latitude,longitude,name:String(name),isCountry:true}:null;
 }
 async function fetchGeoJson(urls,label){
@@ -470,6 +470,29 @@ async function loadEarthGeography(){
  })();
  return countryLoadPromise;
 }
+
+async function loadEarthCities(){
+ if(!globe||cityLayerLoaded)return cityLoadPromise;
+ if(cityLoadPromise)return cityLoadPromise;
+ cityLoadPromise=(async()=>{
+  try{
+   const data=await fetchGeoJson([
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_populated_places.geojson",
+    "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson"
+   ],"City names");
+   cityLabels=data.features.filter(f=>f&&f.geometry&&f.geometry.type==="Point").map(f=>{
+    const p=f.properties||{},coords=f.geometry.coordinates||[];
+    return {latitude:Number(coords[1]),longitude:Number(coords[0]),name:p.NAME||p.NAMEASCII||p.name||p.NAME_EN||p.NAME_LONG,isCity:true};
+   }).filter(d=>Number.isFinite(d.latitude)&&Number.isFinite(d.longitude)&&d.name);
+   if(!cityLabels.length)throw new Error("No city names were found in the city data");
+   cityLayerLoaded=true;
+   if(globe)globe.labelsData([...countryLabels,...cityLabels]);
+   console.info("Earth city names loaded:",cityLabels.length);
+  }catch(error){cityLayerLoaded=false;console.error("City names failed to load:",error);}
+  finally{cityLoadPromise=null;}
+ })();
+ return cityLoadPromise;
+}
 function drawGlobe(){
  if(globe)return;
  if(typeof Globe!=="function"){$("globeViz").innerHTML='<div class="status error">Earth map library could not load. Check your connection and reload.</div>';return;}
@@ -480,12 +503,12 @@ function drawGlobe(){
   .globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
   .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
   .showAtmosphere(true).atmosphereColor("#42c9b0").atmosphereAltitude(0.16)
-  .labelsData([]).labelLat(d=>d.latitude).labelLng(d=>d.longitude).labelText(d=>d.name).labelSize(d=>d.isCountry?0.58:0.65).labelDotRadius(0)
+  .labelsData([]).labelLat(d=>d.latitude).labelLng(d=>d.longitude).labelText(d=>d.name).labelSize(d=>d.isCity?0.34:0.62).labelDotRadius(0)
   .polygonsData([]).polygonGeoJsonGeometry(f=>f.geometry)
   .polygonAltitude(0.002)
   .polygonCapColor(()=>"rgba(75,190,177,0.018)")
   .polygonSideColor(()=>"rgba(8,127,115,0.025)")
-  .polygonStrokeColor(()=>"rgba(226,249,255,0.88)")
+  .polygonStrokeColor(()=>"rgba(235,252,255,0.98)")
   .polygonLabel(f=>{const p=f.properties||{};return '<div style="padding:7px 10px;border:1px solid rgba(141,241,220,.5);border-radius:9px;background:rgba(3,20,36,.92);color:#f4fbff;font:700 12px Arial;box-shadow:0 5px 18px #0005">'+escapeHtml(p.ADMIN||p.NAME_EN||p.name||p.NAME||"Country")+'</div>';})
   .pointsData([]).pointLat(d=>d.latitude).pointLng(d=>d.longitude)
   .pointAltitude(d=>0.012+Math.min(0.085,Math.log10(Number(d.points||1)+1)*0.028)).pointRadius(d=>0.14+Math.min(1.05,Math.log10(Number(d.points||1)+1)*0.34)).pointColor(d=>d.user_id===session?.user?.id?"#27e58b":"#ff4b55")
@@ -532,7 +555,12 @@ function drawGlobe(){
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));globe.renderer().setClearColor(0x000000,0);
  globe.pointOfView({lat:15,lng:12,altitude:4.2},0);
- // Only country borders and country names are loaded on this Earth map.
+ // Country borders and names stay visible; city names appear when zoomed in.
+ const geographyZoomCheck=()=>{
+  if(!globe)return;
+  if(globe.pointOfView().altitude<2.8)loadEarthCities();
+ };
+ controls.addEventListener("change",geographyZoomCheck);
  const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(1.15,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},450)};
  $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
  const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");

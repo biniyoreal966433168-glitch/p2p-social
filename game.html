@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#087f73">
 <title>P2P Social Game</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script defer src="https://unpkg.com/globe.gl"></script>
+<script async src="https://unpkg.com/globe.gl"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f4f7f8;color:#172033}body{padding-bottom:28px;min-height:100vh;background:radial-gradient(ellipse at 50% 45%,#10253c 0%,#071321 52%,#020711 100%)}
 header{position:relative;z-index:2;background:rgba(5,14,27,.56);backdrop-filter:blur(12px);color:#fff;padding:7px 12px 9px;border-radius:0 0 16px 16px;border-bottom:1px solid rgba(170,205,230,.16)}
@@ -458,13 +458,12 @@ async function loadCountryBorders(){
 }
 function drawGlobe(){
  if(globe)return;
- if(typeof Globe!=="function"){$("globeViz").innerHTML='<div class="status error">Earth map library could not load. Check your connection and reload.</div>';return;}
+ if(typeof Globe!=="function"){window.addEventListener("load",()=>{if(typeof Globe==="function"&&!globe)drawGlobe();},{once:true});return;}
  const width=Math.max(1,document.getElementById("globeViz").clientWidth||window.innerWidth);
  globe=Globe()(document.getElementById("globeViz"))
   .width(width).height(window.innerHeight)
   .backgroundColor("rgba(0,0,0,0)")
   .globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
-  .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
   .showAtmosphere(true).atmosphereColor("#42c9b0").atmosphereAltitude(0.16)
   .pointsData([]).pointLat(d=>d.latitude).pointLng(d=>d.longitude)
   .pointAltitude(d=>0.012+Math.min(0.085,Math.log10(Number(d.points||1)+1)*0.028)).pointRadius(d=>0.14+Math.min(1.05,Math.log10(Number(d.points||1)+1)*0.34)).pointColor(d=>d.user_id===session?.user?.id?"#27e58b":"#ff4b55")
@@ -504,7 +503,9 @@ function drawGlobe(){
    return el;
   })
   .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();});
- loadCountryBorders();
+ const startCountryBorders=()=>loadCountryBorders();
+ if("requestIdleCallback" in window)requestIdleCallback(startCountryBorders,{timeout:1800});
+ else window.setTimeout(startCountryBorders,700);
  const controls=globe.controls();
  controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
  controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
@@ -602,11 +603,12 @@ async function placePoints(){
  finally{$("placeButton").disabled=!selected||!session;}
 }
 async function refreshGameData(){
+ const customQuery=adminMode?db.from("p2p_game_custom_players").select("id,username,total_taps,total_points,available_points").order("created_at",{ascending:true}):Promise.resolve({data:[],error:null});
  const [playerRes,claimsRes,leadersRes,customRes]=await Promise.all([
   db.from("p2p_game_players").select("user_id,username,total_taps,total_points,available_points").eq("user_id",session.user.id).maybeSingle(),
   db.from("p2p_game_earth_claims").select("cell_key,latitude,longitude,user_id,username,points").order("updated_at",{ascending:false}).limit(500),
   db.from("p2p_game_players").select("user_id,username,total_points,available_points").order("total_points",{ascending:false}).limit(20),
-  db.from("p2p_game_custom_players").select("id,username,total_taps,total_points,available_points").order("created_at",{ascending:true})
+  customQuery
  ]);
  if(playerRes.error)throw playerRes.error;
  if(claimsRes.error)throw claimsRes.error;
@@ -615,13 +617,16 @@ async function refreshGameData(){
  player=playerRes.data;claims=claimsRes.data||[];customPlayers=customRes.data||[];
  leaderboardRows=[...(leadersRes.data||[]),...customPlayers].sort((a,b)=>Number(b.total_points||0)-Number(a.total_points||0)).slice(0,20);
  if(activeCustom){player=customPlayers.find(p=>p.id===activeCustom.id)||activeCustom;activeCustom=player;playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>Number(player.total_points||0)).length+1;}
- else if(player){
-  const {count:playersAhead,error:rankError}=await db.from("p2p_game_players").select("user_id",{count:"exact",head:true}).gt("total_points",Number(player.total_points||0));
-  if(rankError)throw rankError;
-  playerRank=(playersAhead||0)+1;
- }else{playerRank=null;}
+ else if(player){playerRank=null;}else{playerRank=null;}
  updateStats();renderLeaderboard(leaderboardRows);renderGlobeData();
  if(selected){const match=claims.find(c=>c.cell_key===selected.cell_key);if(match)selected.claim=match;}
+ if(!activeCustom&&player){
+  const rankedPlayer=player;
+  db.from("p2p_game_players").select("user_id",{count:"exact",head:true}).gt("total_points",Number(rankedPlayer.total_points||0)).then(({count,error})=>{
+   if(error){console.warn("Game rank lookup:",error);return;}
+   if(player===rankedPlayer&&!activeCustom){playerRank=(count||0)+1;updateStats();}
+  });
+ }
 }
 function renderGlobeData(){if(globe){globe.pointsData(claims);renderEarthTags();$("mapCount").textContent=claims.length+" claimed locations";}renderClaimsList();}
 async function init(){

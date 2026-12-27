@@ -70,10 +70,14 @@ function applyTransferLock(){
  let screen=$("assetTransferLockScreen");
  if(locked){
   box.classList.add("asset-transfer-lock");
-  box.querySelectorAll("input,select,textarea,button").forEach(el=>{if(el.id!=="assetTransferLockScreen"){el.disabled=true;el.setAttribute("data-asset-transfer-disabled","true")}});
+  box.querySelectorAll("input,select,textarea,button").forEach(el=>{if(!el.closest("#assetTransferLockScreen")){el.disabled=true;el.setAttribute("data-asset-transfer-disabled","true")}});
   if(!screen){
    screen=document.createElement("div");screen.id="assetTransferLockScreen";screen.className="asset-transfer-lock-screen";
-   screen.innerHTML='<span class="asset-lock-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10V7a7 7 0 0 1 14 0v3"/><rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M12 14v3"/></svg></span><strong>ACCESS LIMITED</strong><small>Wallet address and transfers are locked.</small><span class="asset-lock-level">LEVEL 7 REQUIRED</span><button type="button" class="asset-transfer-lock-back" onclick="closeTransfer()">← Back to Wallet</button>';
+   screen.innerHTML='<span class="asset-lock-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10V7a7 7 0 0 1 14 0v3"/><rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M12 14v3"/></svg></span><strong>ACCESS LIMITED</strong><small>Wallet address and transfers are locked.</small><span class="asset-lock-level">LEVEL 7 REQUIRED</span><button type="button" class="asset-transfer-lock-back">← Back to Wallet</button>';
+   const backButton=screen.querySelector(".asset-transfer-lock-back");
+   backButton.disabled=false;
+   backButton.removeAttribute("data-asset-transfer-disabled");
+   backButton.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const modal=$("transferModal");if(modal)modal.classList.remove("show")});
    box.appendChild(screen);
   }
  }else{

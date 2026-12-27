@@ -55,11 +55,14 @@ function applyProfile(){
  const addressLocked=state[key]===true||state[asset+"_balance"]===true;
  if(address){
   if(addressLocked){
-   address.textContent="";
-   address.setAttribute("aria-hidden","true");
-   address.classList.add("asset-address-lock");
-   lockElement(address,asset.toUpperCase()+" ADDRESS");
-   const overlay=address.querySelector(":scope > .asset-lock-overlay");
+   let overlay=address.querySelector(":scope > .asset-lock-overlay");
+   if(!overlay){
+    address.textContent="";
+    address.setAttribute("aria-hidden","true");
+    address.classList.add("asset-address-lock");
+    lockElement(address,asset.toUpperCase()+" ADDRESS");
+    overlay=address.querySelector(":scope > .asset-lock-overlay");
+   }
    if(overlay)overlay.innerHTML='<span class="asset-lock-symbol" aria-hidden="true">🔒</span><span class="asset-lock-heading">ACCESS LIMITED</span><span class="asset-lock-detail">LEVEL 7 REQUIRED</span>';
    if(qr){qr.replaceChildren();qr.hidden=true}
    if(copy){copy.disabled=true;copy.hidden=true;copy.setAttribute("aria-disabled","true")}

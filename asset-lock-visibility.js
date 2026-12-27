@@ -12,6 +12,12 @@ function style(){
  .asset-lock-overlay .asset-lock-symbol{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(147,231,218,.55);border-radius:13px;background:linear-gradient(145deg,rgba(9,127,115,.42),rgba(7,40,58,.78));color:#a8f1e5}
  .asset-lock-overlay .asset-lock-heading{font-size:11px;font-weight:900;letter-spacing:.13em;color:#b9fff0}
  .asset-lock-overlay .asset-lock-detail{max-width:230px;color:rgba(240,252,250,.90);font-size:10px;font-weight:600;letter-spacing:.025em;line-height:1.55}
+ .asset-transfer-lock{position:relative!important;overflow:hidden!important;isolation:isolate}
+ .asset-transfer-lock-screen{position:absolute;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;border:1px solid rgba(111,231,213,.5);border-radius:inherit;background:radial-gradient(circle at 50% 0%,rgba(20,184,166,.28),transparent 48%),linear-gradient(145deg,rgba(3,15,31,.96),rgba(5,48,61,.94) 55%,rgba(3,24,43,.97));backdrop-filter:blur(17px) saturate(160%);-webkit-backdrop-filter:blur(17px) saturate(160%);color:#f4fffd;text-align:center}
+ .asset-transfer-lock-screen .asset-lock-symbol{width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(147,231,218,.55);border-radius:14px;background:linear-gradient(145deg,rgba(9,127,115,.42),rgba(7,40,58,.78));color:#a8f1e5}
+ .asset-transfer-lock-screen strong{font-size:12px;font-weight:900;letter-spacing:.13em;color:#b9fff0}
+ .asset-transfer-lock-screen small{font-size:11px;font-weight:650;color:rgba(240,252,250,.92)}
+ .asset-transfer-lock-screen .asset-lock-level{margin-top:4px;padding:9px 14px;border:1px solid rgba(255,213,102,.78);border-radius:999px;background:linear-gradient(110deg,rgba(119,78,8,.55),rgba(8,127,115,.4));color:#ffe49a;font-size:12px;font-weight:950;letter-spacing:.1em}
  .asset-market-lock-screen{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at 50% 15%,rgba(8,127,115,.24),transparent 58%),linear-gradient(135deg,rgba(2,12,27,.72),rgba(3,35,49,.68));backdrop-filter:blur(16px) saturate(145%);-webkit-backdrop-filter:blur(16px) saturate(145%);border:1px solid rgba(161,222,216,.32);border-radius:16px;color:#f5fffe;text-align:center;pointer-events:auto}
  .asset-market-lock-card{position:relative;overflow:hidden;width:min(100%,390px);padding:24px 22px 22px;border:1px solid rgba(163,229,219,.48);border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(20,184,166,.22),transparent 42%),linear-gradient(145deg,rgba(3,18,36,.98),rgba(4,55,61,.97) 58%,rgba(3,23,42,.99));box-shadow:0 28px 76px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.16)}
  .asset-market-lock-card:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,#79e0d0,#b7f5e9,transparent)}
@@ -39,11 +45,13 @@ function applyProfile(){
  if(state.ton_balance&&tb)lockElement(tb.parentElement,"TON BALANCE");else if(tb)clearLock(tb.parentElement);
  const address=$("depositAddress");
  const currency=String(window.currentDepositCurrency||$("depositNetworkLabel")?.textContent||"TON").toUpperCase();
- const key=currency.includes("USDT")?"usdt_address":"ton_address";
- if(state[key]&&address){
-  const box=address.parentElement;lockElement(box,currency.includes("USDT")?"USDT ADDRESS":"TON ADDRESS");
-  const copy=$("copyDepositAddressButton");if(copy)copy.disabled=true;
- }else if(address){clearLock(address.parentElement);const copy=$("copyDepositAddressButton");if(copy)copy.disabled=false}
+ const asset=currency.includes("USDT")?"usdt":"ton",key=asset+"_address";
+ const addressLocked=state[key]||state[asset+"_balance"];
+ if(addressLocked&&address){
+  const box=address.parentElement;lockElement(box,asset.toUpperCase()+" ADDRESS");
+  const copy=$("copyDepositAddressButton");if(copy){copy.disabled=true;copy.setAttribute("aria-disabled","true")}
+ }else if(address){clearLock(address.parentElement);const copy=$("copyDepositAddressButton");if(copy){copy.disabled=false;copy.removeAttribute("aria-disabled")}}
+ applyTransferLock();
 }
 function activeMarketAsset(){
  const active=document.querySelector(".market-tab.active");
@@ -51,6 +59,26 @@ function activeMarketAsset(){
  if(pair){const base=pair.split("_")[0];if(base==="TON"||base==="USDT")return base}
  try{if(typeof window.currency==="function"){const value=String(window.currency()).toUpperCase();if(value==="TON"||value==="USDT")return value}}catch{}
  return "USDT";
+}
+function applyTransferLock(){
+ const modal=$("transferModal"),box=modal?.querySelector(".modal-box");
+ if(!box)return;
+ const asset=String($("transferTitle")?.textContent||"USDT").toUpperCase().includes("TON")?"ton":"usdt";
+ const locked=state[asset+"_balance"]===true;
+ let screen=$("assetTransferLockScreen");
+ if(locked){
+  box.classList.add("asset-transfer-lock");
+  box.querySelectorAll("input,select,textarea,button").forEach(el=>{if(el.id!=="assetTransferLockScreen"){el.disabled=true;el.setAttribute("data-asset-transfer-disabled","true")}});
+  if(!screen){
+   screen=document.createElement("div");screen.id="assetTransferLockScreen";screen.className="asset-transfer-lock-screen";
+   screen.innerHTML='<span class="asset-lock-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10V7a7 7 0 0 1 14 0v3"/><rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M12 14v3"/></svg></span><strong>ACCESS LIMITED</strong><small>Wallet address and transfers are locked.</small><span class="asset-lock-level">LEVEL 7 REQUIRED</span>';
+   box.appendChild(screen);
+  }
+ }else{
+  if(screen)screen.remove();
+  box.classList.remove("asset-transfer-lock");
+  box.querySelectorAll("[data-asset-transfer-disabled]").forEach(el=>{el.disabled=false;el.removeAttribute("data-asset-transfer-disabled")});
+ }
 }
 function applyMarket(){
  const asset=activeMarketAsset(),key=asset==="TON"?"ton_market":asset==="USDT"?"usdt_market":null;
@@ -117,10 +145,11 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(e.target.closest(".market-tab"))setTimeout(applyMarket,0);
   if(e.target.closest(".create-order-button"))setTimeout(applyProfileOrderLock,0);
   const asset=activeMarketAsset();
+  if(e.target.closest("#transferSubmitButton")&&state[(String($("transferTitle")?.textContent||"USDT").toLowerCase().includes("ton")?"ton":"usdt")+"_balance"]===true){e.preventDefault();e.stopImmediatePropagation();applyTransferLock();return}
   if(e.target.closest("#tradeSubmitButton,#tradeConfirmOk,#createOrderButton,.offer-trade")&&state[asset.toLowerCase()+"_market"]===true){e.preventDefault();e.stopImmediatePropagation()}
  },true);
  document.addEventListener("change",e=>{if(e.target?.id==="orderCurrency")applyProfileOrderLock()});
 });
 window.addEventListener("load",()=>{refresh();setTimeout(applyProfile,500);setTimeout(applyMarket,500);setTimeout(applyMarket,1800)});
-window.P2PAssetLocks={refresh,get state(){return {...state}}};
+window.P2PAssetLocks={refresh,get state(){return {...state}},isBalanceLocked(currency){return state[String(currency||"USDT").toLowerCase()+"_balance"]===true}};
 })();

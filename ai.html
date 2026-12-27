@@ -151,6 +151,7 @@ header{padding:6px 9px;border-radius:10px;background:rgba(2,18,31,.54);border-co
  .brand strong{font-size:10px}.head-status{font-size:7px}
 }
 
+.voice-toggle{height:32px;white-space:nowrap;padding:0 8px!important;font-size:8px!important;color:#8defff!important;border-color:#62eaff66!important}.voice-toggle[aria-pressed="true"]{color:#8af5c5!important;border-color:#62edbd!important;box-shadow:0 0 10px #32eebc33}
 </style>
 </head>
 <body>
@@ -160,7 +161,7 @@ header{padding:6px 9px;border-radius:10px;background:rgba(2,18,31,.54);border-co
  <section class="chat-shell" aria-label="P2P Social AI chat">
   <div class="chat-top"><div><div class="chat-title">AI Assistant</div></div><div class="top-actions"><button class="small-btn" id="menuBtn" type="button" aria-expanded="false">Menu ▾</button><button class="small-btn" id="newChat" type="button">＋ New chat</button><div class="ai-menu" id="aiMenu" hidden><button type="button" id="teachMenuItem" hidden>AI Teaching Center</button></div></div></div>
   <div class="messages" id="messages" aria-live="polite"><div class="welcome" id="welcome"><img class="welcome-logo" src="./p2p-logo.svg" alt="P2P Social logo"><h2>Ask P2P Social AI</h2><p>Type a question below to get an answer.</p></div></div>
-  <div class="composer-wrap"><form class="composer" id="chatForm"><textarea id="prompt" rows="1" maxlength="6000" placeholder="Ask a question…" autocomplete="off"></textarea><button class="send" id="send" type="submit" aria-label="Send message">↑</button></form><div class="status" id="status">Sign in to start chatting.</div></div>
+  <div class="composer-wrap"><form class="composer" id="chatForm"><textarea id="prompt" rows="1" maxlength="6000" placeholder="Ask a question…" autocomplete="off"></textarea><button class="small-btn voice-toggle" id="voiceToggle" type="button" aria-pressed="false">VOICE OFF</button><button class="send" id="send" type="submit" aria-label="Send message">↑</button></form><div class="status" id="status">Sign in to start chatting.</div></div>
  </section>
 </main>
 <script>
@@ -200,12 +201,27 @@ function drawEarth(){
  globe.pointOfView({lat:12,lng:24,altitude:2.15},700);
  window.addEventListener("resize",()=>globe&&globe.width(window.innerWidth).height(window.innerHeight),{passive:true});
 }
+let voiceReplyEnabled=false;
+function speakReply(content){
+ if(!voiceReplyEnabled||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(String(content).slice(0,1200));
+ utterance.lang=navigator.language||"en-US";utterance.rate=1;utterance.pitch=1;
+ window.speechSynthesis.speak(utterance);
+}
+$("voiceToggle").addEventListener("click",()=>{
+ voiceReplyEnabled=!voiceReplyEnabled;
+ $("voiceToggle").textContent=voiceReplyEnabled?"VOICE ON":"VOICE OFF";
+ $("voiceToggle").setAttribute("aria-pressed",String(voiceReplyEnabled));
+ if(!voiceReplyEnabled&&"speechSynthesis" in window)window.speechSynthesis.cancel();
+});
 function addMessage(role,content){
  $("welcome")?.remove();
  const item=document.createElement("div");item.className="message "+role;
  const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=content;
  const meta=document.createElement("div");meta.className="message-meta";meta.textContent=role==="user"?"You":"P2P Social AI";
  item.append(bubble,meta);$("messages").append(item);$("messages").scrollTop=$("messages").scrollHeight;
+ if(role==="assistant")speakReply(content);
  return item;
 }
 function typingMessage(){

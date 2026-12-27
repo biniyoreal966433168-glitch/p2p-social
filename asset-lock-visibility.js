@@ -7,10 +7,10 @@ const $=id=>document.getElementById(id);
 function style(){
  if(document.getElementById("assetLockVisibilityStyle"))return;
  const s=document.createElement("style");s.id="assetLockVisibilityStyle";s.textContent=`
- .asset-lock-overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(12,24,29,.32);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.25);border-radius:inherit;color:#fff;font:800 12px Arial,sans-serif;letter-spacing:.08em;text-shadow:0 1px 4px #000}
+ .asset-lock-overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px;background:rgba(12,24,29,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid rgba(255,255,255,.28);border-radius:inherit;color:#fff;font:800 11px/1.4 Arial,sans-serif;letter-spacing:.04em;text-align:center;text-shadow:0 1px 4px #000}
  .asset-lock-wrap{position:relative!important;overflow:hidden!important}
  .asset-market-lock-screen{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(9,20,25,.24);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.24);border-radius:16px;color:#fff;text-align:center;pointer-events:auto}
- .asset-market-lock-card{max-width:340px;padding:22px 26px;border:1px solid rgba(255,255,255,.28);border-radius:16px;background:rgba(15,29,35,.82);box-shadow:0 14px 44px rgba(0,0,0,.22)}
+ .asset-market-lock-card{max-width:340px;padding:22px 26px;border:1px solid rgba(255,255,255,.28);border-radius:16px;background:rgba(15,29,35,.88);box-shadow:0 14px 44px rgba(0,0,0,.22)}
  .asset-market-lock-icon{display:block;font-size:30px;line-height:1.2;margin-bottom:9px}
  .asset-market-lock-title{font:800 13px/1.4 Arial,sans-serif;letter-spacing:.09em}
  .asset-market-lock-copy{margin-top:7px;color:rgba(255,255,255,.82);font:500 12px/1.6 Arial,sans-serif}
@@ -21,7 +21,7 @@ function style(){
 function lockElement(el,label){
  if(!el||el.dataset.assetLockApplied==="1")return;
  el.dataset.assetLockApplied="1";el.classList.add("asset-lock-wrap");
- const overlay=document.createElement("div");overlay.className="asset-lock-overlay";overlay.textContent="🔒 LOCKED · "+label;el.appendChild(overlay);
+ const overlay=document.createElement("div");overlay.className="asset-lock-overlay";overlay.textContent="🔒 ACCESS RESTRICTED · LEVEL 7+";el.appendChild(overlay);
  el.querySelectorAll("button").forEach(b=>{b.disabled=true;b.setAttribute("aria-disabled","true")});
 }
 function clearLock(el){
@@ -62,7 +62,7 @@ function applyMarket(){
   offers.querySelectorAll("button").forEach(b=>{b.disabled=true;b.setAttribute("data-asset-lock-disabled","true")});
   if(!screen){
    screen=document.createElement("div");screen.id="assetMarketLockScreen";screen.className="asset-market-lock-screen";
-   screen.innerHTML='<div class="asset-market-lock-card"><span class="asset-market-lock-icon" aria-hidden="true">🔒</span><div class="asset-market-lock-title">'+asset+' P2P MARKET · LOCKED</div><div class="asset-market-lock-copy">Trading in this market is temporarily unavailable. Access will return when the administrator unlocks this market.</div></div>';
+   screen.innerHTML='<div class="asset-market-lock-card"><span class="asset-market-lock-icon" aria-hidden="true">🔒</span><div class="asset-market-lock-title">ACCESS RESTRICTED · LEVEL 7+</div><div class="asset-market-lock-copy">'+asset+' P2P trading is currently restricted by the administrator. Access is designated for eligible members at Level 7 and above.</div></div>';
    offers.appendChild(screen);
   }else{
    const title=screen.querySelector(".asset-market-lock-title");if(title)title.textContent=asset+" P2P MARKET · LOCKED";

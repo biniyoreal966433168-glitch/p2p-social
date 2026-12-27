@@ -18,6 +18,8 @@ function style(){
  .asset-transfer-lock-screen strong{font-size:12px;font-weight:900;letter-spacing:.13em;color:#b9fff0}
  .asset-transfer-lock-screen small{font-size:11px;font-weight:650;color:rgba(240,252,250,.92)}
  .asset-transfer-lock-screen .asset-lock-level{margin-top:4px;padding:9px 14px;border:1px solid rgba(255,213,102,.78);border-radius:999px;background:linear-gradient(110deg,rgba(119,78,8,.55),rgba(8,127,115,.4));color:#ffe49a;font-size:12px;font-weight:950;letter-spacing:.1em}
+ .asset-transfer-lock-back{margin-top:8px;min-width:132px;padding:10px 18px;border:1px solid rgba(168,241,229,.55);border-radius:11px;background:linear-gradient(135deg,#087f73,#064e46);color:#fff;font:800 12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.04em;box-shadow:0 7px 18px rgba(0,0,0,.25);cursor:pointer}
+ .asset-transfer-lock-back:active{transform:translateY(1px);filter:brightness(.94)}
  .asset-market-lock-screen{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at 50% 15%,rgba(8,127,115,.24),transparent 58%),linear-gradient(135deg,rgba(2,12,27,.72),rgba(3,35,49,.68));backdrop-filter:blur(16px) saturate(145%);-webkit-backdrop-filter:blur(16px) saturate(145%);border:1px solid rgba(161,222,216,.32);border-radius:16px;color:#f5fffe;text-align:center;pointer-events:auto}
  .asset-market-lock-card{position:relative;overflow:hidden;width:min(100%,390px);padding:24px 22px 22px;border:1px solid rgba(163,229,219,.48);border-radius:20px;background:radial-gradient(circle at 50% 0%,rgba(20,184,166,.22),transparent 42%),linear-gradient(145deg,rgba(3,18,36,.98),rgba(4,55,61,.97) 58%,rgba(3,23,42,.99));box-shadow:0 28px 76px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.16)}
  .asset-market-lock-card:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,#79e0d0,#b7f5e9,transparent)}
@@ -71,7 +73,7 @@ function applyTransferLock(){
   box.querySelectorAll("input,select,textarea,button").forEach(el=>{if(el.id!=="assetTransferLockScreen"){el.disabled=true;el.setAttribute("data-asset-transfer-disabled","true")}});
   if(!screen){
    screen=document.createElement("div");screen.id="assetTransferLockScreen";screen.className="asset-transfer-lock-screen";
-   screen.innerHTML='<span class="asset-lock-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10V7a7 7 0 0 1 14 0v3"/><rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M12 14v3"/></svg></span><strong>ACCESS LIMITED</strong><small>Wallet address and transfers are locked.</small><span class="asset-lock-level">LEVEL 7 REQUIRED</span>';
+   screen.innerHTML='<span class="asset-lock-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10V7a7 7 0 0 1 14 0v3"/><rect x="3.5" y="10" width="17" height="11" rx="2.5"/><path d="M12 14v3"/></svg></span><strong>ACCESS LIMITED</strong><small>Wallet address and transfers are locked.</small><span class="asset-lock-level">LEVEL 7 REQUIRED</span><button type="button" class="asset-transfer-lock-back" onclick="closeTransfer()">← Back to Wallet</button>';
    box.appendChild(screen);
   }
  }else{

@@ -136,6 +136,8 @@ async function refresh(){
 }
 document.addEventListener("DOMContentLoaded",()=>{
  refresh();setInterval(refresh,15000);
+ const transferModal=$("transferModal");
+ if(transferModal&&window.MutationObserver){const transferObserver=new MutationObserver(()=>{if(transferModal.classList.contains("show"))applyTransferLock()});transferObserver.observe(transferModal,{attributes:true,attributeFilter:["class"]});}
  const offers=$("offers")||document.querySelector(".offer-list");
  if(offers&&window.MutationObserver){
   const observer=new MutationObserver(()=>applyMarket());

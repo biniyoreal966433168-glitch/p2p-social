@@ -12,6 +12,10 @@ function style(){
  .asset-lock-overlay .asset-lock-symbol{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(147,231,218,.55);border-radius:13px;background:linear-gradient(145deg,rgba(9,127,115,.42),rgba(7,40,58,.78));color:#a8f1e5}
  .asset-lock-overlay .asset-lock-heading{font-size:11px;font-weight:900;letter-spacing:.13em;color:#b9fff0}
  .asset-lock-overlay .asset-lock-detail{max-width:230px;color:rgba(240,252,250,.90);font-size:10px;font-weight:600;letter-spacing:.025em;line-height:1.55}
+ .asset-address-lock{min-height:112px!important;display:flex!important;align-items:center;justify-content:center;overflow:hidden!important}
+ .asset-address-lock .asset-lock-overlay{position:absolute;inset:0;min-height:100%;border:0;border-radius:inherit}
+ .asset-address-lock .asset-lock-heading{display:block}
+ .asset-address-lock .asset-lock-detail{display:block}
  .asset-transfer-lock{position:relative!important;overflow:hidden!important;isolation:isolate}
  .asset-transfer-lock-screen{position:absolute;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;border:1px solid rgba(111,231,213,.5);border-radius:inherit;background:radial-gradient(circle at 50% 0%,rgba(20,184,166,.28),transparent 48%),linear-gradient(145deg,rgba(3,15,31,.96),rgba(5,48,61,.94) 55%,rgba(3,24,43,.97));backdrop-filter:blur(17px) saturate(160%);-webkit-backdrop-filter:blur(17px) saturate(160%);color:#f4fffd;text-align:center}
  .asset-transfer-lock-screen .asset-lock-symbol{width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(147,231,218,.55);border-radius:14px;background:linear-gradient(145deg,rgba(9,127,115,.42),rgba(7,40,58,.78));color:#a8f1e5}
@@ -45,14 +49,28 @@ function applyProfile(){
  const ub=$("usdtBalance"),tb=$("tonBalance");
  if(state.usdt_balance&&ub)lockElement(ub.parentElement,"USDT BALANCE");else if(ub)clearLock(ub.parentElement);
  if(state.ton_balance&&tb)lockElement(tb.parentElement,"TON BALANCE");else if(tb)clearLock(tb.parentElement);
- const address=$("depositAddress");
+ const address=$("depositAddress"),qr=$("depositQR"),copy=$("copyDepositAddressButton");
  const currency=String(window.currentDepositCurrency||$("depositNetworkLabel")?.textContent||"TON").toUpperCase();
  const asset=currency.includes("USDT")?"usdt":"ton",key=asset+"_address";
- const addressLocked=state[key]||state[asset+"_balance"];
- if(addressLocked&&address){
-  const box=address.parentElement;lockElement(box,asset.toUpperCase()+" ADDRESS");
-  const copy=$("copyDepositAddressButton");if(copy){copy.disabled=true;copy.setAttribute("aria-disabled","true")}
- }else if(address){clearLock(address.parentElement);const copy=$("copyDepositAddressButton");if(copy){copy.disabled=false;copy.removeAttribute("aria-disabled")}}
+ const addressLocked=state[key]===true||state[asset+"_balance"]===true;
+ if(address){
+  if(addressLocked){
+   address.textContent="";
+   address.setAttribute("aria-hidden","true");
+   address.classList.add("asset-address-lock");
+   lockElement(address,asset.toUpperCase()+" ADDRESS");
+   const overlay=address.querySelector(":scope > .asset-lock-overlay");
+   if(overlay)overlay.innerHTML='<span class="asset-lock-symbol" aria-hidden="true">🔒</span><span class="asset-lock-heading">ACCESS LIMITED</span><span class="asset-lock-detail">LEVEL 7 REQUIRED</span>';
+   if(qr){qr.replaceChildren();qr.hidden=true}
+   if(copy){copy.disabled=true;copy.hidden=true;copy.setAttribute("aria-disabled","true")}
+  }else{
+   clearLock(address);
+   address.classList.remove("asset-address-lock");
+   address.removeAttribute("aria-hidden");
+   if(qr)qr.hidden=false;
+   if(copy){copy.hidden=false;copy.disabled=false;copy.removeAttribute("aria-disabled")}
+  }
+ }
  applyTransferLock();
 }
 function activeMarketAsset(){

@@ -52,7 +52,7 @@ function applyProfile(){
  const address=$("depositAddress"),qr=$("depositQR"),copy=$("copyDepositAddressButton");
  const currency=String(window.currentDepositCurrency||$("depositNetworkLabel")?.textContent||"TON").toUpperCase();
  const asset=currency.includes("USDT")?"usdt":"ton",key=asset+"_address";
- const addressLocked=state[key]===true||state[asset+"_balance"]===true;
+ const addressLocked=state.usdt_address===true||state.ton_address===true||state.usdt_balance===true||state.ton_balance===true;
  if(address){
   if(addressLocked){
    let overlay=address.querySelector(":scope > .asset-lock-overlay");

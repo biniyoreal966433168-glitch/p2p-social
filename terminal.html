@@ -94,6 +94,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
 
 /* Hide the global day/night control on the terminal page only. */
 #p2p-global-theme-toggle,#p2p-world-transition{display:none!important}
+#voiceToggle{border:1px solid rgba(85,244,255,.3);background:rgba(1,15,27,.8);color:#78dce9;padding:9px 10px;font:8px ui-monospace,monospace;letter-spacing:1px;white-space:nowrap}#voiceToggle[aria-pressed="true"]{color:#72f5c1;border-color:#42dca8;box-shadow:0 0 9px #42dca833}
 </style>
 </head>
 <body>
@@ -124,7 +125,7 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
   <div class="line system">P2P SOCIAL TERMINAL</div>
   <div class="line dim">Secure interface ready. Type help to view available commands.</div>
  </div>
- <div class="command-row"><span class="prompt" id="terminalPrompt">P2P/ANDROID&gt;</span><input id="commandInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a command..." aria-label="Terminal command"><button id="runButton" type="button">RUN</button></div>
+ <div class="command-row"><span class="prompt" id="terminalPrompt">P2P/ANDROID&gt;</span><input id="commandInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type a command..." aria-label="Terminal command"><button id="voiceToggle" type="button" aria-pressed="false">VOICE OFF</button><button id="runButton" type="button">RUN</button></div>
  <div class="quick"><button data-command="help">HELP</button><button data-command="network">NETWORK</button><button data-command="device">DEVICE</button><button data-command="status">STATUS</button><button data-command="inspect">INSPECT</button><button data-command="postgres">POSTGRES</button><button data-command="cloudflared">TUNNEL</button><button data-command="bicycle">BICYCLE</button><button data-command="start-all">START ALL</button><button data-command="clear">CLEAR</button></div>
 </main>
 <script>
@@ -217,7 +218,23 @@ body{background:radial-gradient(ellipse at 50% 45%,#102b42 0%,#061525 54%,#02071
  const state=document.getElementById("runtimeState");
  const nativeRuntime=!!(window.P2PTermux&&typeof window.P2PTermux.run==="function");
  if(state) state.textContent=nativeRuntime?"ANDROID APP RUNTIME":(navigator.onLine?"BROWSER ONLY":"OFFLINE");
- const print=(text,kind="line")=>{const el=document.createElement("div");el.className="line "+kind;el.textContent=text;output.appendChild(el);output.scrollTop=output.scrollHeight;};
+ let voiceReplyEnabled=false;
+ const voiceToggle=document.getElementById("voiceToggle");
+ const speak=(message)=>{
+  if(!voiceReplyEnabled||!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(String(message).slice(0,450));
+  utterance.lang=navigator.language||"en-US";utterance.rate=1;utterance.pitch=1;
+  window.speechSynthesis.speak(utterance);
+ };
+ if(voiceToggle)voiceToggle.addEventListener("click",()=>{
+  voiceReplyEnabled=!voiceReplyEnabled;
+  voiceToggle.textContent=voiceReplyEnabled?"VOICE ON":"VOICE OFF";
+  voiceToggle.setAttribute("aria-pressed",String(voiceReplyEnabled));
+  if(!voiceReplyEnabled&&"speechSynthesis" in window)window.speechSynthesis.cancel();
+  else speak("Voice replies enabled.");
+ });
+ const print=(text,kind="line")=>{const el=document.createElement("div");el.className="line "+kind;el.textContent=text;output.appendChild(el);output.scrollTop=output.scrollHeight;if(kind!=="dim"&&kind!=="system")speak(text);};
  const platformName=()=>({android:"ANDROID",ios:"iOS / REMOTE VPS",vps:"VPS / LINUX",desktop:"DESKTOP"}[window.__p2pTerminalPlatform||"android"]||"ANDROID");
  const promptName=()=>({android:"P2P/ANDROID>",ios:"P2P/IOS>",vps:"P2P/VPS>",desktop:"P2P/DESKTOP>"}[window.__p2pTerminalPlatform||"android"]||"P2P/ANDROID>");
  const run=async(raw)=>{

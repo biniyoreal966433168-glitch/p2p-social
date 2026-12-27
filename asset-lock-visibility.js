@@ -21,7 +21,7 @@ function style(){
 function lockElement(el,label){
  if(!el||el.dataset.assetLockApplied==="1")return;
  el.dataset.assetLockApplied="1";el.classList.add("asset-lock-wrap");
- const overlay=document.createElement("div");overlay.className="asset-lock-overlay";overlay.textContent="🔒 ACCESS RESTRICTED · LEVEL 7+";el.appendChild(overlay);
+ const overlay=document.createElement("div");overlay.className="asset-lock-overlay";overlay.textContent="🔒 RESTRICTED ACCESS · LEVEL 7+";el.appendChild(overlay);
  el.querySelectorAll("button").forEach(b=>{b.disabled=true;b.setAttribute("aria-disabled","true")});
 }
 function clearLock(el){
@@ -62,7 +62,7 @@ function applyMarket(){
   offers.querySelectorAll("button").forEach(b=>{b.disabled=true;b.setAttribute("data-asset-lock-disabled","true")});
   if(!screen){
    screen=document.createElement("div");screen.id="assetMarketLockScreen";screen.className="asset-market-lock-screen";
-   screen.innerHTML='<div class="asset-market-lock-card"><span class="asset-market-lock-icon" aria-hidden="true">🔒</span><div class="asset-market-lock-title">ACCESS RESTRICTED · LEVEL 7+</div><div class="asset-market-lock-copy">'+asset+' P2P trading is currently restricted by the administrator. Access is designated for eligible members at Level 7 and above.</div></div>';
+   screen.innerHTML='<div class="asset-market-lock-card"><span class="asset-market-lock-icon" aria-hidden="true">🔒</span><div class="asset-market-lock-title">RESTRICTED ACCESS · LEVEL 7+</div><div class="asset-market-lock-copy">'+asset+' P2P trading is temporarily restricted by the P2P Social administrator. This service is designated for eligible members at Level 7 and above. Please contact support if you need assistance.</div></div>';
    offers.appendChild(screen);
   }else{
    const title=screen.querySelector(".asset-market-lock-title");if(title)title.textContent=asset+" P2P MARKET · LOCKED";

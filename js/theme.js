@@ -8,7 +8,7 @@ body.night-mode :is(header,main,section,article,aside,nav,footer,.card,.containe
 body.night-mode :is(input,select,textarea){background-color:#273449!important;color:#f3f4f6!important;border-color:#4b5563!important;color-scheme:dark}
 body.night-mode :is(.muted,.subtitle,.description,.hint,.text-muted){color:#cbd5e1!important}
 #p2p-global-theme-toggle{position:fixed;right:12px;bottom:78px;z-index:2100;width:42px;height:42px;padding:0;display:grid;place-items:center;border:1px solid rgba(8,127,115,.55);border-radius:50%;background:rgba(5,28,39,.82);color:#fff;box-shadow:0 3px 14px #0003;cursor:pointer;touch-action:manipulation;user-select:none;backdrop-filter:blur(8px)}
-#p2p-global-theme-toggle .p2p-theme-earth{display:block;font:24px/1 system-ui,sans-serif;animation:p2pEarthSpin 12s linear infinite;filter:drop-shadow(0 0 5px rgba(45,211,232,.5))}
+#p2p-global-theme-toggle .p2p-theme-earth{display:block;width:32px;height:32px;object-fit:cover;border-radius:50%;animation:p2pEarthSpin 12s linear infinite;filter:drop-shadow(0 0 5px rgba(45,211,232,.5))}
 #p2p-global-theme-toggle .p2p-theme-mode{position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;display:grid;place-items:center;border:1px solid #fff9;border-radius:50%;background:#087f73;color:#fff;font:11px/1 system-ui,sans-serif}
 @keyframes p2pEarthSpin{to{transform:rotate(360deg)}}
 body.night-mode #p2p-global-theme-toggle{background:rgba(19,35,53,.9);border-color:#4f8e87}
@@ -116,7 +116,7 @@ function init(){
  if(!document.getElementById("p2p-global-theme-css")){const style=document.createElement("style");style.id="p2p-global-theme-css";style.textContent=css;document.head.appendChild(style)}
  let saved="day";try{saved=localStorage.getItem(KEY)||"day"}catch{}document.body.classList.toggle("night-mode",saved==="night");document.documentElement.style.colorScheme=saved==="night"?"dark":"light";
  button=document.getElementById("p2p-global-theme-toggle");if(!button){button=document.createElement("button");button.id="p2p-global-theme-toggle";button.type="button";document.body.appendChild(button)}
- button.innerHTML='<span class="p2p-theme-earth" aria-hidden="true">🌍</span><span class="p2p-theme-mode" aria-hidden="true">'+(saved==="night"?"☾":"☀")+'</span>';button.setAttribute("aria-label","Press and hold for five seconds to switch day and night mode");button.title="Press and hold for 5 seconds";
+ button.innerHTML='<img class="p2p-theme-earth" src="/assets/theme-control.jpg" alt="" aria-hidden="true"><span class="p2p-theme-mode" aria-hidden="true">'+(saved==="night"?"☾":"☀")+'</span>';button.setAttribute("aria-label","Press and hold for five seconds to switch day and night mode");button.title="Press and hold for 5 seconds";
  button.addEventListener("pointerdown",startHold);window.addEventListener("pointerup",endHold,true);window.addEventListener("pointercancel",endHold,true);window.addEventListener("blur",()=>endHold(),true);document.addEventListener("visibilitychange",()=>{if(document.hidden)endHold()},true);button.addEventListener("lostpointercapture",()=>{if(holdTimer)endHold()},true);button.addEventListener("contextmenu",e=>e.preventDefault());button.addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat)startHold(e)});button.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")endHold(e)});
  window.p2pSetTheme=apply;window.p2pToggleTheme=()=>apply(currentMode()==="night"?"day":"night");
 }

@@ -7,8 +7,12 @@ body.night-mode{background:#111827!important;color:#e5e7eb!important;color-schem
 body.night-mode :is(header,main,section,article,aside,nav,footer,.card,.container,.modal,.modal-content,.box,.panel,.form-container,.auth-container,.message-list,.chat-container,.order-card,.market-card,.profile-card,.settings-card,.content,.wrapper,.chat-list,.sidebar,.settings-item,.modal-box,.history-box,.order-box,.create-box,.post-card,.feedback-summary,.feedback-item){background-color:#1f2937!important;color:#e5e7eb!important}
 body.night-mode :is(input,select,textarea){background-color:#273449!important;color:#f3f4f6!important;border-color:#4b5563!important;color-scheme:dark}
 body.night-mode :is(.muted,.subtitle,.description,.hint,.text-muted){color:#cbd5e1!important}
-#p2p-global-theme-toggle{position:fixed;right:12px;bottom:78px;z-index:2100;border:1px solid #087f73;border-radius:999px;background:#087f73;color:#fff;font:600 13px/1.2 system-ui,sans-serif;padding:10px 13px;box-shadow:0 2px 10px #0002;cursor:pointer;touch-action:manipulation;user-select:none}
-body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-color:#4f8e87}
+#p2p-global-theme-toggle{position:fixed;right:12px;bottom:78px;z-index:2100;width:42px;height:42px;padding:0;display:grid;place-items:center;border:1px solid rgba(8,127,115,.55);border-radius:50%;background:rgba(5,28,39,.82);color:#fff;box-shadow:0 3px 14px #0003;cursor:pointer;touch-action:manipulation;user-select:none;backdrop-filter:blur(8px)}
+#p2p-global-theme-toggle .p2p-theme-earth{display:block;font:24px/1 system-ui,sans-serif;animation:p2pEarthSpin 12s linear infinite;filter:drop-shadow(0 0 5px rgba(45,211,232,.5))}
+#p2p-global-theme-toggle .p2p-theme-mode{position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;display:grid;place-items:center;border:1px solid #fff9;border-radius:50%;background:#087f73;color:#fff;font:11px/1 system-ui,sans-serif}
+@keyframes p2pEarthSpin{to{transform:rotate(360deg)}}
+body.night-mode #p2p-global-theme-toggle{background:rgba(19,35,53,.9);border-color:#4f8e87}
+body.night-mode #p2p-global-theme-toggle .p2p-theme-mode{background:#334155}
 #p2p-world-transition{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:2147483000;display:none;align-items:center;justify-content:center;padding:0;background:radial-gradient(ellipse at 50% 48%,rgba(8,127,115,.18),transparent 58%),linear-gradient(145deg,#04151f,#082b35 55%,#061923);color:#fff;font-family:system-ui,sans-serif;text-align:center;touch-action:none;overflow:hidden}
 #p2p-world-transition.p2p-world-active{display:flex}
 #p2p-world-transition .world-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100vw;height:100vh;height:100dvh;max-width:none;padding:24px 16px;background:transparent;border:0;border-radius:0}
@@ -30,7 +34,7 @@ body.night-mode #p2p-global-theme-toggle{background:#263746;color:#fff;border-co
 `;
 let overlay=null,button=null,canvas=null,ctx=null,stateLabel=null,bar=null,holdTimer=null,raf=0,startAt=0,completed=false,activePointer=null,earthImage=null,earthPixels=null,texturePromise=null,angle=0,modeAtStart="day";
 function currentMode(){return document.body.classList.contains("night-mode")?"night":"day"}
-function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}document.documentElement.style.colorScheme=night?"dark":"light";if(button)button.textContent="▌│█║▌║▌║"}
+function apply(mode){const night=mode==="night";document.body.classList.toggle("night-mode",night);try{localStorage.setItem(KEY,night?"night":"day")}catch{}document.documentElement.style.colorScheme=night?"dark":"light";if(button){const modeIcon=button.querySelector(".p2p-theme-mode");if(modeIcon)modeIcon.textContent=night?"☾":"☀";button.setAttribute("aria-label","Press and hold for five seconds to switch "+(night?"to day":"to night")+" mode")}}
 function ensureOverlay(){
  if(overlay)return overlay;
  overlay=document.createElement("div");overlay.id="p2p-world-transition";
@@ -112,7 +116,7 @@ function init(){
  if(!document.getElementById("p2p-global-theme-css")){const style=document.createElement("style");style.id="p2p-global-theme-css";style.textContent=css;document.head.appendChild(style)}
  let saved="day";try{saved=localStorage.getItem(KEY)||"day"}catch{}document.body.classList.toggle("night-mode",saved==="night");document.documentElement.style.colorScheme=saved==="night"?"dark":"light";
  button=document.getElementById("p2p-global-theme-toggle");if(!button){button=document.createElement("button");button.id="p2p-global-theme-toggle";button.type="button";document.body.appendChild(button)}
- button.textContent="▌│█║▌║▌║";button.setAttribute("aria-label","Press and hold for five seconds to switch day and night mode");button.title="Press and hold for 5 seconds";
+ button.innerHTML='<span class="p2p-theme-earth" aria-hidden="true">🌍</span><span class="p2p-theme-mode" aria-hidden="true">'+(saved==="night"?"☾":"☀")+'</span>';button.setAttribute("aria-label","Press and hold for five seconds to switch day and night mode");button.title="Press and hold for 5 seconds";
  button.addEventListener("pointerdown",startHold);window.addEventListener("pointerup",endHold,true);window.addEventListener("pointercancel",endHold,true);window.addEventListener("blur",()=>endHold(),true);document.addEventListener("visibilitychange",()=>{if(document.hidden)endHold()},true);button.addEventListener("lostpointercapture",()=>{if(holdTimer)endHold()},true);button.addEventListener("contextmenu",e=>e.preventDefault());button.addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat)startHold(e)});button.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")endHold(e)});
  window.p2pSetTheme=apply;window.p2pToggleTheme=()=>apply(currentMode()==="night"?"day":"night");
 }

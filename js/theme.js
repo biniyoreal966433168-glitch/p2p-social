@@ -14,6 +14,18 @@ body.night-mode :is(.muted,.subtitle,.description,.hint,.text-muted){color:#cbd5
 body.night-mode #p2p-global-theme-toggle{background:rgba(19,35,53,.9);border-color:#4f8e87}
 body.night-mode #p2p-global-theme-toggle .p2p-theme-mode{background:#334155}
 
+
+/* Non-auth pages: align the theme globe directly beside the logo block. */
+body:not(.auth-page) #p2p-global-theme-toggle{
+ position:relative!important;inset:auto!important;transform:none!important;
+ display:inline-grid!important;vertical-align:middle!important;flex:0 0 48px!important;
+ width:48px!important;height:48px!important;margin:0 0 0 12px!important;padding:0!important;
+}
+body:not(.auth-page) header:has(#p2p-global-theme-toggle),
+body:not(.auth-page) .game-topbar .header-row:has(#p2p-global-theme-toggle){
+ display:flex;align-items:center;gap:0;
+}
+
 /* Keep the theme control beside the brand/logo on every page, including auth pages. */
 body.auth-page #p2p-global-theme-toggle{
  position:relative!important;inset:auto!important;top:auto!important;right:auto!important;
@@ -126,7 +138,7 @@ function endHold(e){
 function init(){
  if(!document.getElementById("p2p-global-theme-css")){const style=document.createElement("style");style.id="p2p-global-theme-css";style.textContent=css;document.head.appendChild(style)}
  let saved="day";try{saved=localStorage.getItem(KEY)||"day"}catch{}document.body.classList.toggle("night-mode",saved==="night");document.documentElement.style.colorScheme=saved==="night"?"dark":"light";
- button=document.getElementById("p2p-global-theme-toggle");if(!button){button=document.createElement("button");button.id="p2p-global-theme-toggle";button.type="button"}const logoHost=document.querySelector(".logo-area")||document.querySelector(".brand:has(.icon)")||document.querySelector(".brand-header");if(logoHost&&!logoHost.contains(button)){logoHost.appendChild(button)}else if(!button.isConnected){document.body.appendChild(button)}
+ button=document.getElementById("p2p-global-theme-toggle");if(!button){button=document.createElement("button");button.id="p2p-global-theme-toggle";button.type="button"}const logoHost=document.querySelector("header .p2p-brand")||document.querySelector("header .logo-area")||document.querySelector(".game-topbar .brand")||document.querySelector("header .brand-header")||document.querySelector(".brand:has(.icon)");if(logoHost&&!logoHost.parentElement.contains(button)){logoHost.insertAdjacentElement("afterend",button)}else if(!button.isConnected){document.body.appendChild(button)}
  button.innerHTML='<img class="p2p-theme-earth" src="/assets/theme-control.jpg" alt="" aria-hidden="true"><span class="p2p-theme-mode" aria-hidden="true">'+(saved==="night"?"☾":"☀")+'</span>';button.setAttribute("aria-label","Switch day/night mode");button.title="Switch day/night mode";
  button.addEventListener("click",()=>apply(currentMode()==="night"?"day":"night"));button.setAttribute("title","Switch day/night mode");
  window.p2pSetTheme=apply;window.p2pToggleTheme=()=>apply(currentMode()==="night"?"day":"night");

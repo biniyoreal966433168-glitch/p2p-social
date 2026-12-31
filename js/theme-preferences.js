@@ -1,7 +1,7 @@
 /* P2P Social theme preferences: nine colorful app themes and independent chat themes. */
 (()=>{"use strict";
 const appThemes=[
-{id:"current",label:"Current — Cyan HUD",color:"#087f73",bg:'url("/assets/cyan-hud-background.svg") center/cover fixed'},
+{id:"current",label:"Clean Teal",color:"#087f73",bg:"#f4f7f8"},
 {id:"ocean",label:"Ocean Blue",color:"#0e7490",bg:"radial-gradient(ellipse at 20% 15%,#48d8e8aa,transparent 42%),linear-gradient(135deg,#075985,#0e7490 48%,#164e63)"},
 {id:"emerald",label:"Emerald Garden",color:"#047857",bg:"radial-gradient(circle at 80% 18%,#a7f3d055,transparent 34%),linear-gradient(135deg,#064e3b,#047857 55%,#14532d)"},
 {id:"aurora",label:"Aurora Glass",color:"#34d399",bg:"radial-gradient(ellipse at 15% 20%,#34d399aa,transparent 38%),radial-gradient(ellipse at 85% 65%,#818cf8aa,transparent 42%),linear-gradient(145deg,#164e63,#155e75 55%,#312e81)"},
@@ -9,10 +9,16 @@ const appThemes=[
 {id:"sunset",label:"Sunset Coral",color:"#ea580c",bg:"radial-gradient(ellipse at 70% 15%,#fde68a99,transparent 38%),linear-gradient(140deg,#9a3412,#ea580c 52%,#be123c)"},
 {id:"rose",label:"Rose Quartz",color:"#db2777",bg:"radial-gradient(ellipse at 20% 15%,#fbcfe8aa,transparent 40%),linear-gradient(135deg,#9d174d,#db2777 55%,#7e22ce)"},
 {id:"gold",label:"Golden Luxe",color:"#ca8a04",bg:"radial-gradient(ellipse at 50% 10%,#fde68a99,transparent 40%),linear-gradient(135deg,#854d0e,#ca8a04 55%,#92400e)"},
-{id:"christmas",label:"Christmas Celebration",color:"#b91c1c",bg:"radial-gradient(circle at 12% 18%,#fff7d6 0 2px,transparent 4px),radial-gradient(circle at 82% 27%,#fff7d6 0 2px,transparent 4px),radial-gradient(circle at 45% 78%,#fff7d6 0 2px,transparent 4px),radial-gradient(ellipse at 50% 0%,#22c55e99,transparent 55%),linear-gradient(135deg,#991b1b,#166534 55%,#14532d)"}
+{id:"christmas",label:"Christmas Celebration",color:"#b91c1c",bg:"linear-gradient(135deg,#991b1b,#166534 55%,#14532d)"},
+{id:"blue",label:"Royal Blue",color:"#2563eb",bg:"#2563eb"},
+{id:"midnight",label:"Midnight Navy",color:"#0f172a",bg:"#0f172a"},
+{id:"slate",label:"Soft Slate",color:"#64748b",bg:"#64748b"},
+{id:"forest",label:"Forest Green",color:"#16a34a",bg:"#16a34a"},
+{id:"crimson",label:"Crimson",color:"#e11d48",bg:"#e11d48"},
+{id:"orange",label:"Bright Orange",color:"#f97316",bg:"#f97316"}
 ];
 const chatThemes=[
-{id:"chat-current",label:"Current — Cyan HUD",color:"#087f73",bg:'url("/assets/cyan-hud-background.svg") center/cover fixed'},
+{id:"chat-current",label:"Clean Teal",color:"#087f73",bg:"#f4f7f8"},
 {id:"chat-ocean",label:"Ocean Blue",color:"#0e7490",bg:"linear-gradient(135deg,#0e7490,#164e63)"},
 {id:"chat-emerald",label:"Emerald Garden",color:"#047857",bg:"linear-gradient(135deg,#047857,#14532d)"},
 {id:"chat-aurora",label:"Aurora Glass",color:"#34d399",bg:"radial-gradient(ellipse at 20% 20%,#34d39988,transparent 45%),linear-gradient(135deg,#155e75,#312e81)"},
@@ -20,7 +26,13 @@ const chatThemes=[
 {id:"chat-sunset",label:"Sunset Coral",color:"#ea580c",bg:"linear-gradient(135deg,#ea580c,#be123c)"},
 {id:"chat-rose",label:"Rose Quartz",color:"#db2777",bg:"linear-gradient(135deg,#db2777,#7e22ce)"},
 {id:"chat-gold",label:"Golden Luxe",color:"#ca8a04",bg:"linear-gradient(135deg,#ca8a04,#92400e)"},
-{id:"chat-christmas",label:"Christmas Celebration",color:"#b91c1c",bg:"radial-gradient(circle at 18% 20%,#fff7d6 0 2px,transparent 4px),radial-gradient(circle at 78% 70%,#fff7d6 0 2px,transparent 4px),linear-gradient(135deg,#991b1b,#166534)"}
+{id:"chat-christmas",label:"Christmas Celebration",color:"#b91c1c",bg:"linear-gradient(135deg,#991b1b,#166534)"},
+{id:"chat-blue",label:"Royal Blue",color:"#2563eb",bg:"#2563eb"},
+{id:"chat-midnight",label:"Midnight Navy",color:"#0f172a",bg:"#0f172a"},
+{id:"chat-slate",label:"Soft Slate",color:"#64748b",bg:"#64748b"},
+{id:"chat-forest",label:"Forest Green",color:"#16a34a",bg:"#16a34a"},
+{id:"chat-crimson",label:"Crimson",color:"#e11d48",bg:"#e11d48"},
+{id:"chat-orange",label:"Bright Orange",color:"#f97316",bg:"#f97316"}
 ];
 const get=(k,d)=>{try{return localStorage.getItem(k)||d}catch(_){return d}};
 function applyApp(id){let t=appThemes.find(x=>x.id===id)||appThemes[0];if(id==="custom"){const color=get("p2p-app-custom-color","#087f73");t={id:"custom",color,bg:color}}try{localStorage.setItem("p2p-app-theme",t.id)}catch(_){}let layer=document.getElementById("p2pGlobalEarthBackdrop");if(layer){layer.style.setProperty("background",t.bg,"important")}else{document.body.style.setProperty("background",t.bg,"important")}document.documentElement.dataset.p2pTheme=t.id;}

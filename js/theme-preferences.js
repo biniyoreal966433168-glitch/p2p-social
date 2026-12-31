@@ -42,7 +42,7 @@ if(settings){
 }
 else{
  const logout=[...document.querySelectorAll("button,a")].find(x=>/log\s*out/i.test(x.textContent||""));
- if(logout&&logout.parentElement){const host=logout.parentElement;addButton(host,"p2pAppThemeButton","🎨 App Background","app");addButton(host,"p2pChatThemeMenuButton","🖼️ Message Background","chat");host.insertBefore(document.getElementById("p2pAppThemeButton"),logout);host.insertBefore(document.getElementById("p2pChatThemeMenuButton"),logout);}
+ if(logout&&logout.parentElement){const host=logout.parentElement;addButton(host,"p2pAppThemeButton","App Background","app");addButton(host,"p2pChatThemeMenuButton","Message Background","chat");host.insertBefore(document.getElementById("p2pAppThemeButton"),logout);host.insertBefore(document.getElementById("p2pChatThemeMenuButton"),logout);}
 }const chatMenu=document.getElementById("chatMenu");if(chatMenu&&!document.getElementById("p2pChatThemeButton")){const b=document.createElement("button");b.id="p2pChatThemeButton";b.type="button";b.className="settings-item";b.style.cssText="display:flex;align-items:center;gap:11px;width:100%;padding:12px 14px;margin:5px 0;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff;color:#172033;text-align:left;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(15,23,42,.05)";const icon=svgIcon("image","#087f73");icon.style.flex="0 0 20px";b.append(icon,document.createTextNode("Message Background"));b.addEventListener("click",()=>openPicker("chat"));chatMenu.insertBefore(b,chatMenu.firstChild)}}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();

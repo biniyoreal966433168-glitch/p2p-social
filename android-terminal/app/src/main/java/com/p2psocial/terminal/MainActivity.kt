@@ -5,6 +5,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.PermissionRequest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -21,9 +24,13 @@ class MainActivity : Activity() {
     companion object {
         private const val MEDIA_PERMISSION_REQUEST = 4201
         private const val RUNTIME_PERMISSION_REQUEST = 4202
+        private const val FILE_CHOOSER_REQUEST = 4203
+        private const val WEB_MEDIA_PERMISSION_REQUEST = 4204
     }
 
     private lateinit var webView: WebView
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private var pendingWebPermission: PermissionRequest? = null
     private val appUrl = BuildConfig.APP_URL
 
     private fun mediaPermissions(): Array<String> {
@@ -54,8 +61,76 @@ class MainActivity : Activity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = false
-        webView.settings.allowContentAccess = false
+        webView.settings.allowContentAccess = true
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams
+            ): Boolean {
+                pendingFileChooser?.onReceiveValue(null)
+                pendingFileChooser = filePathCallback
+                return try {
+                    val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                        val accepted = fileChooserParams.acceptTypes
+                            .flatMap { it.split(",") }
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() && it != "*/*" }
+                            .distinct()
+                        if (accepted.isNotEmpty()) putExtra(Intent.EXTRA_MIME_TYPES, accepted.toTypedArray())
+                    }
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(Intent.createChooser(picker, "Choose image, audio or video"), FILE_CHOOSER_REQUEST)
+                    true
+                } catch (e: Exception) {
+                    pendingFileChooser = null
+                    filePathCallback.onReceiveValue(null)
+                    Toast.makeText(this@MainActivity, "Unable to open media picker: ${e.message}", Toast.LENGTH_LONG).show()
+                    true
+                }
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val requested = request.resources
+                val allowed = requested.all { resource ->
+                    when (resource) {
+                        PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
+                            checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                        else -> false
+                    }
+                }
+                runOnUiThread {
+                    if (allowed) request.grant(requested)
+                    else {
+                        pendingWebPermission?.deny()
+                        pendingWebPermission = request
+                        val missing = mutableListOf<String>()
+                        if (requested.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                            missing += Manifest.permission.RECORD_AUDIO
+                        }
+                        if (requested.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) &&
+                            checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                            missing += Manifest.permission.CAMERA
+                        }
+                        if (missing.isEmpty()) {
+                            pendingWebPermission = null
+                            request.deny()
+                        } else requestPermissions(missing.distinct().toTypedArray(), WEB_MEDIA_PERMISSION_REQUEST)
+                    }
+                }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (pendingWebPermission == request) pendingWebPermission = null
+            }
+        }
         // Keep the existing JavaScript bridge name so terminal.html remains compatible.
         webView.addJavascriptInterface(NativeBridge(), "P2PTermux")
         webView.addJavascriptInterface(NativeBridge(), "P2PRuntime")
@@ -63,7 +138,21 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
-                return !(uri.scheme == "https" && uri.host == "p2p-social.vercel.app")
+                if (uri.scheme == "https" && uri.host == "p2p-social.vercel.app") return false
+                val host = uri.host.orEmpty().lowercase()
+                val isGoogleOAuth = uri.scheme == "https" &&
+                    (host == "accounts.google.com" || host == "google.com" ||
+                     host.endsWith(".google.com") || host == "mbsvuwrgigqfporxwpfr.supabase.co")
+                if (isGoogleOAuth) {
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        true
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "No browser is available to continue Google sign-in.", Toast.LENGTH_LONG).show()
+                        true
+                    }
+                }
+                return true
             }
         }
         setContentView(webView, FrameLayout.LayoutParams(
@@ -201,12 +290,41 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            val callback = pendingFileChooser
+            pendingFileChooser = null
+            val results = if (resultCode == Activity.RESULT_OK && callback != null) {
+                val clip = data?.clipData
+                when {
+                    clip != null -> Array(clip.itemCount) { index -> clip.getItemAt(index).uri }
+                    data?.data != null -> arrayOf(data.data!!)
+                    else -> null
+                }
+            } else null
+            callback?.onReceiveValue(results)
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == WEB_MEDIA_PERMISSION_REQUEST) {
+            val request = pendingWebPermission
+            pendingWebPermission = null
+            if (request != null) {
+                val allGranted = permissions.indices.all { index ->
+                    grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
+                }
+                if (allGranted) request.grant(request.resources) else request.deny()
+            }
+            return
+        }
         if (requestCode == MEDIA_PERMISSION_REQUEST || requestCode == RUNTIME_PERMISSION_REQUEST) {
             val granted = grantResults.count { it == PackageManager.PERMISSION_GRANTED }
             val message = if (granted > 0) {

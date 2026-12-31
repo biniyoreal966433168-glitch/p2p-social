@@ -1,7 +1,7 @@
 /* P2P Social theme preferences: nine colorful app themes and independent chat themes. */
 (()=>{"use strict";
 const appThemes=[
-{id:"current",label:"🌐 Current — Cyan HUD",bg:'url("./assets/cyan-hud-background.svg") center/cover fixed'},
+{id:"current",label:"🌐 Current — Cyan HUD",bg:'url("/assets/cyan-hud-background.svg") center/cover fixed'},
 {id:"ocean",label:"🌊 Ocean Blue",bg:"radial-gradient(ellipse at 20% 15%,#48d8e8aa,transparent 42%),linear-gradient(135deg,#075985,#0e7490 48%,#164e63)"},
 {id:"emerald",label:"🌿 Emerald Garden",bg:"radial-gradient(circle at 80% 18%,#a7f3d055,transparent 34%),linear-gradient(135deg,#064e3b,#047857 55%,#14532d)"},
 {id:"aurora",label:"✨ Aurora Glass",bg:"radial-gradient(ellipse at 15% 20%,#34d399aa,transparent 38%),radial-gradient(ellipse at 85% 65%,#818cf8aa,transparent 42%),linear-gradient(145deg,#164e63,#155e75 55%,#312e81)"},
@@ -12,7 +12,7 @@ const appThemes=[
 {id:"christmas",label:"🎅 Christmas Celebration",bg:"radial-gradient(circle at 12% 18%,#fff7d6 0 2px,transparent 4px),radial-gradient(circle at 82% 27%,#fff7d6 0 2px,transparent 4px),radial-gradient(circle at 45% 78%,#fff7d6 0 2px,transparent 4px),radial-gradient(ellipse at 50% 0%,#22c55e99,transparent 55%),linear-gradient(135deg,#991b1b,#166534 55%,#14532d)"}
 ];
 const chatThemes=[
-{id:"chat-current",label:"🌐 Current — Cyan HUD",bg:'url("./assets/cyan-hud-background.svg") center/cover fixed'},
+{id:"chat-current",label:"🌐 Current — Cyan HUD",bg:'url("/assets/cyan-hud-background.svg") center/cover fixed'},
 {id:"chat-ocean",label:"🌊 Ocean Blue",bg:"linear-gradient(135deg,#0e7490,#164e63)"},
 {id:"chat-emerald",label:"🌿 Emerald Garden",bg:"linear-gradient(135deg,#047857,#14532d)"},
 {id:"chat-aurora",label:"✨ Aurora Glass",bg:"radial-gradient(ellipse at 20% 20%,#34d39988,transparent 45%),linear-gradient(135deg,#155e75,#312e81)"},

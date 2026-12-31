@@ -195,7 +195,8 @@ class MainActivity : Activity() {
             if (index != 0 && index != 30) return "ERROR: Only launcher icons 01 and SANTA are available."
             return try {
                 val pm = packageManager
-                val selectedNumber = if (index == 30) 31 else 1\n                val selected = ComponentName(this@MainActivity, "com.p2psocial.terminal.Icon${selectedNumber.toString().padStart(2, '0')}")
+                val selectedNumber = if (index == 30) 31 else 1
+                val selected = ComponentName(this@MainActivity, "com.p2psocial.terminal.Icon${selectedNumber.toString().padStart(2, '0')}")
                 val aliases = (1..35).map { number ->
                     ComponentName(this@MainActivity, "com.p2psocial.terminal.Icon${number.toString().padStart(2, '0')}")
                 }

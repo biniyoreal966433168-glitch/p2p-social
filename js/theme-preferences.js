@@ -29,14 +29,19 @@ function openPicker(kind){const isChat=kind==="chat",items=isChat?chatThemes:app
 function addButton(box,id,label,kind){if(!box||document.getElementById(id))return;const b=document.createElement("button");b.id=id;b.type="button";b.className="settings-item";b.textContent=label;b.style.cssText="display:block;width:100%;padding:12px 14px;margin:5px 0;border:1px solid #b8e7f4;border-radius:12px;background:linear-gradient(120deg,#e8fbff,#dff7f0);color:#075e65;text-align:left;font-weight:800;cursor:pointer";b.addEventListener("click",()=>openPicker(kind));box.append(b);}
 function init(){applyApp(get("p2p-app-theme","current"));applyChat(get("p2p-chat-theme","chat-current"));const settings=document.querySelector("#settingsModal .settings-list");
 if(settings){
- addButton(settings,"p2pAppThemeButton","🎨 Background type · 9 themes","app");
- addButton(settings,"p2pChatThemeMenuButton","💬 Chat background · 9 themes","chat");
+ addButton(settings,"p2pAppThemeButton","🎨 App Background","app");
+ addButton(settings,"p2pChatThemeMenuButton","💬 Message Background","chat");
+ const logoPicker=settings.querySelector('button[onclick*="openAppLogoPicker"]');
  const logoutInSettings=[...settings.querySelectorAll("button,a")].find(x=>/log\\s*out/i.test(x.textContent||""));
- if(logoutInSettings){settings.insertBefore(document.getElementById("p2pAppThemeButton"),logoutInSettings);settings.insertBefore(document.getElementById("p2pChatThemeMenuButton"),logoutInSettings);}
+ const anchor=logoPicker||logoutInSettings;
+ if(anchor){
+  settings.insertBefore(document.getElementById("p2pAppThemeButton"),anchor);
+  settings.insertBefore(document.getElementById("p2pChatThemeMenuButton"),anchor);
+ }
 }
 else{
  const logout=[...document.querySelectorAll("button,a")].find(x=>/log\s*out/i.test(x.textContent||""));
- if(logout&&logout.parentElement){const host=logout.parentElement;addButton(host,"p2pAppThemeButton","🎨 Background type · 9 themes","app");addButton(host,"p2pChatThemeMenuButton","💬 Chat background · 9 themes","chat");host.insertBefore(document.getElementById("p2pAppThemeButton"),logout);host.insertBefore(document.getElementById("p2pChatThemeMenuButton"),logout);}
+ if(logout&&logout.parentElement){const host=logout.parentElement;addButton(host,"p2pAppThemeButton","🎨 App Background","app");addButton(host,"p2pChatThemeMenuButton","💬 Message Background","chat");host.insertBefore(document.getElementById("p2pAppThemeButton"),logout);host.insertBefore(document.getElementById("p2pChatThemeMenuButton"),logout);}
 }const chatMenu=document.getElementById("chatMenu");if(chatMenu&&!document.getElementById("p2pChatThemeButton")){const b=document.createElement("button");b.id="p2pChatThemeButton";b.type="button";b.textContent="🎨 Message background";b.addEventListener("click",()=>openPicker("chat"));chatMenu.insertBefore(b,chatMenu.firstChild)}}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();

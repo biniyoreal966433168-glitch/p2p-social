@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, error: "Account deletion service is not configured." }, 500);
   }
 
-  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\\s+/i, "").trim();
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return json({ success: false, error: "Sign in again and verify your email." }, 401);
 
   const authClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {

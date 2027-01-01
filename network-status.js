@@ -9,7 +9,7 @@
     if(statusNode&&statusNode.isConnected)return statusNode;
     var style=document.createElement('style');
     style.id='p2p-network-status-style';
-    style.textContent='#p2pNetworkStatus{position:fixed!important;top:max(6px,env(safe-area-inset-top))!important;right:8px!important;z-index:2147483646!important;display:none;align-items:center;max-width:calc(100vw - 16px);padding:4px 9px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(105,35,28,.92);color:#fff;font:600 10px/1.25 Arial,sans-serif;letter-spacing:.15px;white-space:nowrap;box-shadow:0 2px 9px rgba(0,0,0,.16);pointer-events:none!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}#p2pNetworkStatus[data-state="offline"]{background:rgba(75,30,30,.94)}#p2pNetworkStatus[data-state="restricted"]{background:rgba(105,75,18,.94)}';
+    style.textContent='#p2pNetworkStatus{position:fixed!important;top:max(6px,env(safe-area-inset-top))!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;z-index:2147483646!important;display:none;align-items:center;max-width:calc(100vw - 16px);padding:4px 9px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(105,35,28,.92);color:#fff;font:600 10px/1.25 Arial,sans-serif;letter-spacing:.15px;white-space:nowrap;box-shadow:0 2px 9px rgba(0,0,0,.16);pointer-events:none!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}#p2pNetworkStatus[data-state="offline"]{background:rgba(75,30,30,.94)}#p2pNetworkStatus[data-state="restricted"]{background:rgba(105,75,18,.94)}';
     document.head.appendChild(style);
     statusNode=document.createElement('div');
     statusNode.id='p2pNetworkStatus';

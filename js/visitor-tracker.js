@@ -70,7 +70,7 @@
       if (document.getElementById("p2p-analytics-notice")) return;
       const box = document.createElement("div");
       box.id = "p2p-analytics-notice";
-      box.innerHTML = '<span>P2P Social analytics records IP address, approximate city/country and visit or download events for security and service analytics.</span><button type="button" aria-label="Close analytics notice">×</button>';
+      box.innerHTML = '<span>P2P Social records IP address and visit/download activity. IPWho.is estimates city and country from the IP; location is approximate.</span><button type="button" aria-label="Close analytics notice">×</button>';
       box.style.cssText = "position:fixed;z-index:2147483000;left:10px;bottom:10px;max-width:min(440px,calc(100vw - 20px));display:flex;align-items:center;gap:12px;padding:9px 11px;border:1px solid rgba(141,241,220,.32);border-radius:12px;background:rgba(3,18,32,.92);color:#eaf8ff;box-shadow:0 8px 28px #0005;backdrop-filter:blur(14px);font:11px/1.45 Arial,sans-serif";
       const button = box.querySelector("button");
       button.style.cssText = "flex:0 0 24px;width:24px;height:24px;border:0;border-radius:7px;background:rgba(255,255,255,.12);color:#fff;font-size:18px;cursor:pointer";

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#087f73">
 <title>P2P Social Visitor Analytics</title>
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script defer src="https://unpkg.com/globe.gl"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/globe.gl"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;color:#edf7ff;background:#020711}body{min-height:100vh;overflow-x:hidden}
 #globeWrap{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 50% 48%,#173d54 0%,#0a1c30 47%,#020711 100%);overflow:hidden}
@@ -82,7 +82,7 @@ function renderList(target,rows,empty){const el=$(target);el.className=rows.leng
 function uniqueIps(rows){const map=new Map();for(const r of rows){const old=map.get(r.ip_address);if(!old||new Date(r.first_seen_at)<new Date(old.first_seen_at))map.set(r.ip_address,r);}return [...map.values()].sort((a,b)=>new Date(a.first_seen_at)-new Date(b.first_seen_at));}
 function renderIps(rows){const el=$("ipList");const ips=uniqueIps(rows);el.className=ips.length?"":"empty";el.innerHTML=ips.length?ips.map(r=>'<div class="ip-row"><i class="dot '+dotClass(r)+'"></i><div><strong>'+esc(r.ip_address)+'</strong><small>'+esc(loc(r))+' · '+esc(fmt(r.first_seen_at))+'</small></div></div>').join(""):"No IP records yet.";}
 function renderMap(rows){
- const points=rows.filter(r=>Number.isFinite(Number(r.latitude))&&Number.isFinite(Number(r.longitude))).map(r=>({...r,lat:Number(r.latitude),lng:Number(r.longitude),color:({yellow:"#ffd54a",green:"#20d98a",white:"#ffffff",purple:"#c58bff"})[dotClass(r)]}));
+ const points=rows.filter(r=>r.latitude!==null&&r.longitude!==null&&r.latitude!==undefined&&r.longitude!==undefined&&Number.isFinite(Number(r.latitude))&&Number.isFinite(Number(r.longitude))).map(r=>({...r,lat:Number(r.latitude),lng:Number(r.longitude),color:({yellow:"#ffd54a",green:"#20d98a",white:"#ffffff",purple:"#c58bff"})[dotClass(r)]}));
  if(!globe&&typeof Globe==="function"){
   globe=Globe()(document.getElementById("globeViz")).backgroundColor("rgba(0,0,0,0)").globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg").bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png").showAtmosphere(true).atmosphereColor("#42c9d8").atmosphereAltitude(.16).pointOfView({lat:15,lng:12,altitude:2.15}).pointsData(points).pointLat("lat").pointLng("lng").pointColor("color").pointRadius(.22).pointAltitude(.012).pointLabel(r=>esc(label(r)+" · "+r.ip_address+" · "+loc(r))).pointsMerge(false);
   const controls=globe.controls();controls.autoRotate=true;controls.autoRotateSpeed=.28;controls.enableRotate=true;controls.enableZoom=true;controls.minDistance=130;controls.maxDistance=550;
@@ -108,7 +108,7 @@ async function loadData(){
   renderList("downloadList",downloads,"No app download events recorded yet.");
   renderIps(activityRecords);
   renderMap(activityRecords);
-  setStatus(activityRecords.length?"Live records loaded · "+fmt(new Date().toISOString()):"No activity recorded yet. New visits will appear here.");
+  setStatus("");
  }catch(error){
   console.error("Visitor analytics:",error);
   setStatus(error?.message||"Could not load visitor analytics.",true);

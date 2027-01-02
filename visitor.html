@@ -4,781 +4,119 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#087f73">
-<title>P2P Social Game</title>
+<title>P2P Social Visitor Analytics</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="https://unpkg.com/globe.gl"></script>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f4f7f8;color:#172033}body{padding-bottom:28px;min-height:100vh;background:radial-gradient(ellipse at 50% 45%,#10253c 0%,#071321 52%,#020711 100%)}
-header{position:relative;z-index:2;background:rgba(5,14,27,.56);backdrop-filter:blur(12px);color:#fff;padding:7px 12px 9px;border-radius:0 0 16px 16px;border-bottom:1px solid rgba(170,205,230,.16)}
-.header-row{display:flex;align-items:center;gap:12px}.back{width:40px;height:40px;border:0;border-radius:12px;background:#ffffff22;color:#fff;font-size:25px}
-.brand{display:flex;align-items:center;gap:10px}.brand img{width:30px;height:30px;object-fit:contain}.brand strong{font-size:15px}.brand strong span{color:#b9fff1}.brand small{display:none}
-.hero{max-width:1000px;margin:7px auto 0;padding:0 16px}.hero h1{font-size:18px;margin:0}.hero p{font-size:10px;color:#e3fffa;line-height:1.25;margin:3px 0 0}
-main{position:relative;z-index:2;max-width:1100px;margin:7px auto;padding:0 8px;pointer-events:none}main>*{pointer-events:auto}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:7px}.stat{background:rgba(8,21,36,.56);backdrop-filter:blur(10px);border:1px solid rgba(180,215,235,.2);border-radius:10px;padding:7px 8px;box-shadow:0 4px 14px #0002;min-width:0;color:#edf6ff}.stat small{display:block;color:#7a8793;font-size:8px;font-weight:700}.stat strong{display:block;color:#087f73;font-size:17px;margin-top:2px;overflow-wrap:anywhere}
-.game-card{background:rgba(8,21,36,.48);backdrop-filter:blur(9px);border:1px solid rgba(180,215,235,.2);border-radius:13px;overflow:hidden;box-shadow:0 7px 24px #0003;color:#edf6ff;pointer-events:none}.game-card>*{pointer-events:auto}
-.map-head{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px 6px}.map-head strong{font-size:12px}.map-head small{font-size:9px;color:#b8cbd7}
-#globeWrap{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;min-height:0;max-height:none;background:radial-gradient(ellipse at 50% 48%,#173d54 0%,#0a1c30 47%,#020711 100%);overflow:hidden;touch-action:none;z-index:0}#globeWrap:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 8% 14%,#fff 50%,transparent 100%),radial-gradient(1px 1px at 21% 72%,#ffffffbb 50%,transparent 100%),radial-gradient(1px 1px at 47% 19%,#ffffffbb 50%,transparent 100%),radial-gradient(1px 1px at 73% 61%,#ffffffaa 50%,transparent 100%),radial-gradient(1px 1px at 89% 28%,#ffffffcc 50%,transparent 100%)}
-#globeViz{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}#globeViz canvas{display:block;outline:none;touch-action:none}.earth-zoom{position:fixed;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:5;display:flex;flex-direction:column;gap:7px;pointer-events:auto}.earth-zoom button{width:42px;height:42px;border:1px solid rgba(180,215,235,.35);border-radius:12px;background:rgba(8,21,36,.86);backdrop-filter:blur(12px);color:#fff;font-size:24px;font-weight:700;box-shadow:0 5px 16px #0004;touch-action:manipulation}.earth-zoom button:active{transform:scale(.96)}
-.map-tip{position:relative;z-index:2;padding:4px 10px;background:rgba(8,21,36,.38);color:#c5e2e2;font-size:9px;line-height:1.2}
-.controls{position:relative;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:8px}
-.tap-btn,.place-btn,.secondary-btn{border:0;border-radius:12px;padding:13px 12px;font-size:13px;font-weight:800;cursor:pointer}
-.tap-btn{background:linear-gradient(135deg,#075e54,#087f73);color:#fff;box-shadow:0 5px 13px #087f7330}.place-btn{background:#e6f5f1;color:#087f73;border:1px solid #cce8e0}
-.tap-btn:disabled,.place-btn:disabled{opacity:.5;cursor:not-allowed}
-.tap-progress{position:relative;z-index:2;padding:0 9px 8px}.progress-top{display:flex;justify-content:space-between;gap:8px;font-size:9px;color:#63716f;margin-bottom:4px}.progress{height:9px;border-radius:20px;background:#e8efed;overflow:hidden}.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#087f73,#29c6a2);border-radius:20px;transition:width .15s}
-.location-box{position:relative;z-index:2;margin:0 8px 8px;padding:7px;border-radius:9px;background:rgba(8,21,36,.88);backdrop-filter:blur(14px);border:1px solid rgba(180,215,235,.2);color:#edf6ff}.location-title{font-size:12px;font-weight:800}.coordinate-search{display:flex;gap:6px;margin-top:5px}.coordinate-search input{flex:1;min-width:0;width:100%;border:1px solid rgba(180,215,235,.35);border-radius:8px;padding:8px 9px;background:rgba(255,255,255,.08);color:#fff;font-size:12px;outline:none}.coordinate-search input::placeholder{color:#a9bdcb}.coordinate-search-btn{border:1px solid rgba(141,241,220,.45);border-radius:8px;padding:7px 12px;background:rgba(8,127,115,.75);color:#fff;font-weight:700;font-size:11px;white-space:nowrap}.location-detail{font-size:11px;color:#b8cbd7;margin-top:5px;line-height:1.5}.place-row{display:flex;align-items:center;gap:8px;margin-top:10px}.place-row input{width:100px;min-width:0;border:1px solid #d9e3e2;border-radius:9px;padding:10px;font-size:13px}.place-row label{font-size:11px;color:#63716f}.place-row .place-btn{margin-left:auto;padding:10px 12px}
-.columns{position:relative;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}.panel{background:rgba(8,21,36,.56);backdrop-filter:blur(10px);border:1px solid rgba(180,215,235,.2);border-radius:11px;padding:8px;min-width:0;color:#edf6ff}.panel h2{font-size:15px;margin:0 0 11px}.row-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(180,215,235,.16);font-size:12px}.row-item:last-child{border-bottom:0}.row-item strong{overflow-wrap:anywhere}.rank{color:#087f73;font-weight:800;min-width:22px}.muted{color:#7d8993;font-size:11px}.notice{margin:12px 0 0;padding:11px 12px;border-radius:11px;background:#f1f8f6;color:#3d665d;font-size:11px;line-height:1.5}.status{padding:12px 14px;font-size:12px;color:#66747c}.status.error{color:#b42318;background:#fff1f1}.status.good{color:#087f73}
-footer{position:relative;z-index:2;text-align:center;padding:18px;color:#b8cbd7;font-size:10px}
-body.night-mode{background:#0e1720;color:#e5edf0}body.night-mode .stat,body.night-mode .game-card,body.night-mode .panel{background:rgba(10,20,30,.78);border-color:rgba(180,215,235,.2);color:#e5edf0}body.night-mode .stat small,body.night-mode .map-head small,body.night-mode .location-detail,body.night-mode .muted{color:#a9b8c0}body.night-mode .location-box{background:rgba(10,20,30,.9);border-color:rgba(180,215,235,.2)}body.night-mode .map-tip,body.night-mode .notice{background:#123a34;color:#b9e8dc}body.night-mode .row-item{border-color:#2b3d46}body.night-mode .place-row input{background:#14212a;border-color:#40515a;color:#fff}body.night-mode .coordinate-search input{background:#14212a;border-color:#40515a;color:#fff}
-@media(max-width:620px){.coordinate-search input{padding:7px;font-size:11px}.coordinate-search-btn{padding:7px 9px}main{padding:0 10px}.stats{gap:7px}.stat{padding:11px 8px}.stat strong{font-size:19px}.columns{grid-template-columns:1fr}.hero{padding:0 12px}.hero h1{font-size:21px}.controls{gap:8px;padding:11px}.tap-btn,.place-btn{padding:12px 8px;font-size:12px}.place-row{flex-wrap:wrap}.place-row .place-btn{margin-left:0}}
-/* Admin Control Center-inspired glass dashboard */
-header{position:relative;z-index:4;margin:10px 10px 0;border:1px solid rgba(190,231,255,.30);border-radius:18px;background:rgba(3,22,40,.62)!important;box-shadow:0 12px 32px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%)}
-main{z-index:3;max-width:1180px;margin:12px auto;padding:0 10px 18px}
-.stat,.game-card,.panel,.location-box{background:rgba(3,22,40,.66)!important;color:#f1f8ff!important;border:1px solid rgba(177,220,255,.30)!important;box-shadow:0 10px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.09)!important;backdrop-filter:blur(20px) saturate(150%)!important;-webkit-backdrop-filter:blur(20px) saturate(150%)!important}
-.stat small,.map-head small,.location-detail,.muted,.progress-top{color:#c6dced!important}.stat strong{color:#8df1dc!important}
-.game-card{overflow:hidden}.map-head{padding:15px 16px 12px;border-bottom:1px solid rgba(190,220,245,.13)}
-.map-tip{background:rgba(1,15,29,.48)!important;color:#d9edff!important;border-bottom:1px solid rgba(190,220,245,.12)}
-.controls{padding:15px}.tap-btn,.place-btn,.secondary-btn{min-height:43px;border:1px solid rgba(190,231,255,.25);box-shadow:0 5px 16px rgba(0,0,0,.16)}
-.tap-btn{background:linear-gradient(135deg,rgba(5,94,84,.96),rgba(8,127,115,.92))}.place-btn{background:rgba(205,247,238,.94);color:#075e54}
-.progress{background:rgba(225,242,247,.20)}.progress>i{background:linear-gradient(90deg,#087f73,#63e6c2)}
-.panel{padding:15px}.panel h2{color:#fff}.row-item{border-bottom-color:rgba(190,220,245,.14);color:#edf7ff}.rank{color:#8df1dc}
-.status{color:#d9edff}.status.error{background:rgba(115,25,35,.70);color:#fff0f0}.status.good{background:rgba(14,105,75,.46);color:#eafff4}
-.notice{background:rgba(3,22,40,.70)!important;color:#d9edff!important;border:1px solid rgba(177,220,255,.25);backdrop-filter:blur(16px)}footer{color:#d9edff}
-@media(max-width:620px){header{margin:6px 6px 0;border-radius:15px;padding:12px 12px 15px}main{padding:0 6px 14px;margin-top:9px}.stat{border-radius:12px}.stat small{font-size:9px}.stat strong{font-size:18px}.game-card,.panel{border-radius:15px}.columns{gap:9px}}
-/* Keep leaderboard readable over the visible Earth; remove the latest-places panel. */
-.columns{grid-template-columns:1fr;max-width:520px;margin:7px auto 0}.columns .panel{background:rgba(3,22,40,.38)!important;border-color:rgba(177,220,255,.24)!important;backdrop-filter:blur(5px)!important;-webkit-backdrop-filter:blur(5px)!important}.columns .panel h2,.columns .row-item,.columns .muted{color:#f1f8ff!important}.columns .row-item{background:rgba(2,12,24,.16);text-shadow:0 1px 3px #001}
-/* Earth sits above informational text: labels/panels stay behind the globe, not over its surface. */
-#globeWrap{z-index:1!important;pointer-events:auto}
-header,footer{z-index:0!important}
-main{position:relative;z-index:auto!important}
-.columns{position:relative;z-index:0!important}
-.controls,.location-box{position:relative;z-index:3!important}
-.columns .panel{background:rgba(3,22,40,.42)!important;border-color:rgba(177,220,255,.24)!important;backdrop-filter:blur(4px)!important;-webkit-backdrop-filter:blur(4px)!important}
-.earth-zoom{z-index:5!important}
-
-/* Floating glass controls: keep text in the surrounding space and leave Earth's center clear. */
-#globeWrap{z-index:0!important;pointer-events:auto}
-header{position:fixed!important;top:6px;left:6px;width:min(205px,48vw);margin:0!important;padding:7px 9px!important;z-index:10!important;border-radius:13px!important;background:rgba(3,18,32,.24)!important;border:1px solid rgba(190,231,255,.18)!important;box-shadow:0 5px 18px rgba(0,0,0,.12)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important}
-.header-row{gap:7px}.back{width:29px;height:29px;border-radius:9px;font-size:20px}.brand{gap:6px}.brand img{width:24px;height:24px}.brand strong{font-size:12px}.hero{margin:3px 0 0;padding:0}.hero h1{font-size:12px}.hero p{font-size:8px;line-height:1.2;margin-top:2px}
-main{position:static!important;z-index:auto!important;max-width:none;margin:0;padding:0;pointer-events:none}
-main>*{pointer-events:auto}
-.stats{position:fixed;top:7px;right:7px;width:min(190px,48vw);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:0;z-index:9}
-.stat{padding:5px 4px!important;border-radius:8px!important;background:rgba(3,18,32,.22)!important;border:1px solid rgba(190,231,255,.16)!important;box-shadow:none!important;backdrop-filter:blur(6px)!important;-webkit-backdrop-filter:blur(6px)!important}
-.stat small{font-size:6px!important;line-height:1.1}.stat strong{font-size:12px!important;margin-top:2px!important}
-.game-card{position:fixed;left:7px;bottom:7px;width:min(290px,calc(100vw - 150px));max-height:42vh;overflow:auto;z-index:8;border-radius:12px!important;background:rgba(3,18,32,.25)!important;border:1px solid rgba(190,231,255,.20)!important;box-shadow:0 6px 20px rgba(0,0,0,.12)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;pointer-events:auto}
-.map-head{padding:5px 7px!important}.map-head strong{font-size:10px}.map-head small{font-size:8px}.map-tip{display:none!important}
-.controls{padding:5px!important;gap:5px}.tap-btn,.place-btn{min-height:30px!important;padding:6px 7px!important;font-size:9px!important;border-radius:8px!important}
-.tap-progress{padding:0 7px 5px!important}.progress-top{font-size:8px!important;margin-bottom:3px}.progress{height:5px}
-.location-box{margin:0 5px 5px!important;padding:5px!important;background:rgba(3,18,32,.24)!important;border-color:rgba(190,231,255,.16)!important;backdrop-filter:blur(6px)!important}
-.location-title{font-size:9px}.location-detail{font-size:8px!important;line-height:1.25!important;margin-top:3px!important}.place-row{gap:4px;margin-top:5px}.place-row label{font-size:8px}.place-row input{width:48px;padding:5px;font-size:10px}.place-row .place-btn{margin-left:auto;padding:5px 6px!important}
-.game-card .status{padding:5px 7px;font-size:8px;line-height:1.2}
-.columns{position:fixed!important;right:7px;bottom:7px;left:auto;top:auto;width:135px;max-width:36vw;margin:0!important;z-index:8!important;display:block}
-.columns .panel{padding:6px!important;max-height:25vh;overflow:auto;border-radius:10px!important;background:rgba(3,18,32,.22)!important;border:1px solid rgba(190,231,255,.16)!important;box-shadow:none!important;backdrop-filter:blur(6px)!important;-webkit-backdrop-filter:blur(6px)!important}
-.columns .panel h2{font-size:9px!important;margin:0 0 4px!important}.columns .row-item{font-size:8px!important;padding:4px 0!important;gap:3px}.columns .row-item strong{font-size:8px}.columns .muted{font-size:8px!important}
-.notice,footer{display:none!important}
-.earth-zoom{z-index:12!important;right:7px;bottom:calc(48% - 62px);gap:4px}.earth-zoom button{width:30px;height:30px;border-radius:9px;font-size:17px;background:rgba(3,18,32,.25);border-color:rgba(190,231,255,.22);box-shadow:none;backdrop-filter:blur(6px)}
-@media(max-width:620px){
- header{width:min(176px,45vw);padding:6px 7px!important}
- .stats{top:7px;right:6px;width:min(175px,47vw)}
- .game-card{width:calc(100vw - 145px);max-height:43vh;left:5px;bottom:5px}
- .columns{right:5px;bottom:5px;width:128px;max-width:34vw}
- .earth-zoom{right:5px;bottom:calc(50% - 55px)}
-}
-
-/* Compact glass labels for occupied claims and selected Earth locations. */
-.earth-claim-tag{display:flex;align-items:center;gap:5px;max-width:142px;padding:3px 6px;border:1px solid rgba(205,235,255,.34);border-radius:7px;background:rgba(3,20,36,.58);color:#f4fbff;box-shadow:0 3px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);font:700 9px/1.1 Arial,sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);user-select:none}
-.earth-claim-tag .claim-dot,.earth-selection-marker .claim-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;box-shadow:0 0 7px currentColor}
-.earth-claim-tag .claim-dot{background:#ff4b55;color:#ff4b55}.earth-claim-tag.own .claim-dot{background:#27e58b;color:#27e58b}
-.earth-claim-tag .claim-name{max-width:78px;overflow:hidden;text-overflow:ellipsis}
-.earth-claim-tag .claim-points{padding-left:4px;border-left:1px solid rgba(255,255,255,.24);color:#bfeee4;font-size:8px}
-.earth-selection-marker{display:flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid rgba(255,255,255,.42);border-radius:8px;background:rgba(3,20,36,.72);color:#fff;box-shadow:0 4px 14px #0005;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:800 8px/1 Arial,sans-serif;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)}
-.earth-selection-marker.add .claim-dot{background:#27e58b;color:#27e58b}
-.earth-selection-marker.replace .claim-dot{background:#ff4b55;color:#ff4b55}
-/* Match the exact logo and wordmark structure used on login.html. */
-header .brand{display:flex;align-items:center;gap:0;min-width:0;margin:0}
-header .brand .text{min-width:0}
-header .brand .text h1{margin:0;color:#fff;font-size:15px;line-height:1.1;font-weight:800;white-space:nowrap}
-header .brand .text h1 span{color:#087f73}
-header .brand .text p{margin:3px 0 0;color:#d9fff7;font-size:7px;line-height:1.1;letter-spacing:.55px;white-space:nowrap}
-
-/* Rank, statistics and compact modal actions */
-.stats{width:min(260px,62vw)!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:3px!important}
-.stat-action{appearance:none;-webkit-appearance:none;text-align:left;cursor:pointer;color:inherit;font-family:inherit;min-width:0}
-.stat-action:active,.buy-point-btn:active{transform:scale(.97)}
-.stat-action:focus-visible,.leaderboard-open:focus-visible,.buy-point-btn:focus-visible{outline:2px solid #8df1dc;outline-offset:2px}
-.stat small{font-size:6px!important;overflow-wrap:anywhere}
-.stat strong{font-size:12px!important}
-.controls{display:flex;align-items:center;flex-wrap:wrap}
-.controls .tap-btn{flex:1 1 112px}
-.buy-point-btn{min-height:30px;padding:6px 8px;border:1px solid rgba(141,241,220,.5);border-radius:8px;background:rgba(8,127,115,.82);color:#fff;font-size:9px;font-weight:800;cursor:pointer}
-.leaderboard-open{display:flex;width:100%;align-items:center;justify-content:space-between;gap:4px;padding:0;margin:0 0 4px;border:0;background:transparent;color:#fff;text-align:left;font-family:inherit;font-size:10px;font-weight:800;cursor:pointer}
-.leaderboard-open span{font-size:8px;color:#a8e9dc;white-space:nowrap}
-.game-modal[hidden]{display:none!important}
-.game-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px}
-.game-modal-backdrop{position:absolute;inset:0;background:rgba(0,8,18,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.game-modal-card{position:relative;width:min(420px,94vw);max-height:min(78vh,650px);overflow:auto;padding:18px;border:1px solid rgba(190,231,255,.28);border-radius:17px;background:rgba(3,20,36,.94);box-shadow:0 18px 60px rgba(0,0,0,.45);color:#f1f8ff}
-.game-modal-card h2{margin:0 32px 13px 0;font-size:16px;color:#fff}
-.game-modal-close{position:absolute;right:10px;top:8px;width:30px;height:30px;border:1px solid rgba(190,231,255,.25);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font-size:22px;cursor:pointer}
-.modal-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.modal-stat{padding:11px;border:1px solid rgba(190,231,255,.16);border-radius:11px;background:rgba(255,255,255,.055)}
-.modal-stat small{display:block;color:#a9c4d7;font-size:10px}
-.modal-stat strong{display:block;margin-top:5px;color:#8df1dc;font-size:20px}
-.modal-leader-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid rgba(190,231,255,.14);font-size:12px}
-.modal-leader-row:last-child{border-bottom:0}
-.modal-leader-row .rank{min-width:28px;display:inline-block}
-.modal-note{font-size:12px;line-height:1.5;color:#c6d8e7}
-.modal-action{margin-top:12px;padding:9px 12px;border:1px solid rgba(141,241,220,.4);border-radius:9px;background:#087f73;color:white;font-weight:700;cursor:pointer}
-@media(max-width:620px){.stats{width:min(230px,59vw)!important}.stat{padding:5px 3px!important}.stat small{font-size:5.5px!important}.stat strong{font-size:11px!important}.game-modal-card{padding:15px}.buy-point-btn{flex:0 0 auto}}
-
-
-/* Full-width game header styled like the Admin Control Center. */
-header.game-topbar{position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:100%!important;max-width:none!important;margin:0!important;padding:11px max(12px,calc((100% - 1120px)/2)) 12px!important;border:0!important;border-radius:0!important;background:linear-gradient(120deg,#075e54,#087f73)!important;color:#fff!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;z-index:10!important}
-.game-topbar .header-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
-.game-topbar .brand{display:flex;align-items:center;gap:8px;min-width:0}
-.game-topbar .brand img{display:block;width:31px;height:31px;object-fit:contain;flex:0 0 31px}
-.game-topbar .brand .text h1{margin:0;color:#fff;font-size:13px;line-height:1.1;font-weight:800;white-space:nowrap}
-.game-topbar .brand .text h1 span{color:#fff}
-.game-topbar .back{width:auto;height:36px;min-width:36px;padding:0 10px;border:1px solid #ffffff55;border-radius:8px;background:#ffffff20;color:#fff;font-size:22px}
-.game-topbar .hero{max-width:1120px;margin:8px auto 0;padding:0;color:#fff}
-.game-topbar .hero h1{margin:0;color:#fff;font-size:19px}
-.game-topbar .hero p{margin:3px 0 0;color:#e5fffa;font-size:10px;line-height:1.3}
-@media(max-width:620px){header.game-topbar{padding:10px 12px!important}.game-topbar .brand img{width:31px;height:31px}.game-topbar .hero h1{font-size:17px}}
-
-/* Login.html logo treatment + reveal compactly hidden game information. */
-.game-topbar{padding-top:6px!important;padding-bottom:7px!important}
-.game-topbar .header-row{min-height:54px}
-.game-topbar .brand{gap:12px!important;align-items:center}
-.game-topbar .brand img{
- width:68px!important;height:68px!important;flex:0 0 68px!important;
- border-radius:22px!important;object-fit:contain!important;display:block!important;
- box-shadow:0 10px 25px rgba(0,0,0,.16)!important;
-}
-.game-topbar .brand .text h1{font-size:16px!important;line-height:1.12!important}
-.game-topbar .hero{margin-top:4px!important}
-.game-topbar .hero h1{font-size:16px!important}
-.game-topbar .hero p{font-size:9px!important;margin-top:2px!important}
-
-/* These informational sections were hidden to save room; show them in compact form. */
-.map-tip{display:block!important;padding:4px 7px!important;font-size:8px!important;line-height:1.2!important}
-.notice{
- display:block!important;position:fixed!important;left:50%!important;bottom:7px!important;
- transform:translateX(-50%)!important;width:max-content!important;max-width:min(390px,42vw)!important;
- margin:0!important;padding:5px 8px!important;border-radius:8px!important;
- font-size:8px!important;line-height:1.25!important;text-align:center!important;
- z-index:7!important;background:rgba(3,18,32,.72)!important;color:#e4f6ff!important;
- border:1px solid rgba(190,231,255,.18)!important;backdrop-filter:blur(7px)!important;
-}
-footer{
- display:block!important;position:fixed!important;left:50%!important;bottom:0!important;
- transform:translateX(-50%)!important;padding:2px 5px!important;font-size:7px!important;
- line-height:1!important;white-space:nowrap!important;z-index:6!important;color:#d9edff!important;
-}
-.game-card{max-height:48vh!important}
-.columns .panel{max-height:29vh!important}
-@media(max-width:620px){
- .game-topbar{padding:5px 8px 6px!important}
- .game-topbar .header-row{min-height:52px}
- .game-topbar .brand{gap:9px!important}
- .game-topbar .brand img{width:58px!important;height:58px!important;flex-basis:58px!important;border-radius:19px!important}
- .game-topbar .brand .text h1{font-size:14px!important}
- .game-topbar .hero{margin-top:3px!important}
- .game-topbar .hero h1{font-size:14px!important}
- .game-topbar .hero p{font-size:8px!important}
- .map-tip{font-size:7px!important;padding:3px 6px!important}
- .game-card{max-height:50vh!important}
- .columns .panel{max-height:28vh!important}
- .notice{bottom:7px!important;max-width:calc(100vw - 155px)!important;width:auto!important;left:auto!important;right:138px!important;transform:none!important;font-size:7px!important;padding:4px 5px!important}
- footer{bottom:0!important;font-size:6px!important}
-}
-
-
-/* Keep player stats beside the game title in the header. */
-.game-heading-row{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.7fr);align-items:center;gap:12px;max-width:1120px;margin:7px auto 0}
-.game-heading-row .hero{min-width:0;margin:0!important;padding:0!important}
-.game-heading-row .stats{position:static!important;inset:auto!important;transform:none!important;width:100%!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;margin:0!important;z-index:auto!important}
-.game-heading-row .stat{min-width:0;padding:7px 6px!important;border-radius:9px!important;background:rgba(0,45,40,.28)!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)!important}
-.game-heading-row .stat:first-child{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.55)!important}
-.game-heading-row .stat small{display:block;font-size:7px!important;line-height:1.15;color:#e5fff9!important;white-space:normal;overflow-wrap:anywhere}
-.game-heading-row .stat strong{display:block;font-size:15px!important;line-height:1.15;margin-top:4px!important;color:#fff!important}
-@media(max-width:620px){
- .game-heading-row{grid-template-columns:minmax(0,.8fr) minmax(0,1.45fr);gap:6px;margin-top:6px}
- .game-heading-row .hero h1{font-size:13px!important;line-height:1.15}
- .game-heading-row .hero p{font-size:7px!important;line-height:1.2}
- .game-heading-row .stats{gap:3px!important}
- .game-heading-row .stat{padding:5px 3px!important;border-radius:7px!important}
- .game-heading-row .stat small{font-size:5.5px!important;line-height:1.05}
- .game-heading-row .stat strong{font-size:11px!important;margin-top:3px!important}
-}
-
-</style>
-<style>
-/* Reliable, readable glass header and player statistics layout */
-header.game-topbar{
- position:relative!important;inset:auto!important;width:100%!important;
- padding:12px clamp(12px,3vw,28px) 14px!important;
- background:rgba(4,24,42,.76)!important;
- border:1px solid rgba(190,231,255,.28)!important;
- border-top:0!important;border-radius:0 0 18px 18px!important;
- box-shadow:0 12px 34px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.14)!important;
- backdrop-filter:blur(22px) saturate(160%)!important;
- -webkit-backdrop-filter:blur(22px) saturate(160%)!important;
-}
-.game-heading-row{
- display:grid!important;grid-template-columns:minmax(180px,.8fr) minmax(0,1.7fr)!important;
- align-items:stretch!important;gap:14px!important;width:100%!important;
- max-width:1120px!important;margin:10px auto 0!important;
-}
-.game-heading-row .hero{display:flex;flex-direction:column;justify-content:center;min-width:0}
-.game-heading-row .hero h1{font-size:clamp(16px,2vw,21px)!important}
-.game-heading-row .hero p{font-size:clamp(9px,1vw,11px)!important}
-.game-heading-row .stats{
- position:static!important;display:grid!important;visibility:visible!important;
- opacity:1!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
- width:100%!important;min-width:0!important;gap:7px!important;margin:0!important;
-}
-.game-heading-row .stat{
- display:block!important;visibility:visible!important;opacity:1!important;
- min-width:0!important;min-height:58px!important;padding:10px 9px!important;
- border-radius:12px!important;background:rgba(225,246,255,.13)!important;
- border:1px solid rgba(210,239,255,.38)!important;
- box-shadow:0 7px 18px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.18)!important;
- backdrop-filter:blur(16px) saturate(150%)!important;
- -webkit-backdrop-filter:blur(16px) saturate(150%)!important;
- text-align:left!important;color:#fff!important;
-}
-.game-heading-row .stat:first-child{
- background:rgba(8,127,115,.40)!important;border-color:rgba(141,241,220,.72)!important;
- box-shadow:0 0 0 1px rgba(141,241,220,.12),0 7px 20px rgba(0,0,0,.18)!important;
-}
-.game-heading-row .stat small{
- display:block!important;color:#e5f8ff!important;font-size:clamp(7px,.75vw,9px)!important;
- line-height:1.2!important;font-weight:800!important;letter-spacing:.25px!important;
- white-space:normal!important;overflow-wrap:anywhere!important;
-}
-.game-heading-row .stat strong{
- display:block!important;color:#fff!important;font-size:clamp(14px,1.5vw,19px)!important;
- line-height:1.2!important;margin-top:7px!important;font-weight:800!important;
-}
-@media(max-width:620px){
- header.game-topbar{padding:9px 10px 12px!important;border-radius:0 0 15px 15px!important}
- .game-topbar .brand img{width:48px!important;height:48px!important;flex-basis:48px!important;border-radius:15px!important}
- .game-heading-row{
-  grid-template-columns:minmax(0,1fr)!important;gap:9px!important;
-  margin-top:9px!important;
- }
- .game-heading-row .hero h1{font-size:16px!important}
- .game-heading-row .hero p{font-size:9px!important}
- .game-heading-row .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
- .game-heading-row .stat{min-height:54px!important;padding:8px 9px!important;border-radius:10px!important}
- .game-heading-row .stat small{font-size:8px!important}
- .game-heading-row .stat strong{font-size:16px!important;margin-top:5px!important}
-}
-</style>
-
-
-<style>
-/* Ultra-compact four-stat glass square beside the logo; globe dimensions stay untouched. */
-.game-topbar .header-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:5px!important}
-.game-topbar .brand{flex:0 0 auto!important;gap:5px!important}
-.game-topbar .brand img{width:34px!important;height:34px!important;flex-basis:34px!important;border-radius:10px!important}
-.game-topbar .brand .text h1{font-size:12px!important}
-.game-topbar .back{flex:0 0 30px!important;width:30px!important;min-width:30px!important;height:30px!important;padding:0!important}
-.game-topbar .game-heading-row{
- display:flex!important;align-items:center!important;gap:6px!important;
- width:auto!important;max-width:none!important;margin:0!important;
-}
-.game-topbar .game-heading-row .hero{display:none!important}
-.game-topbar .game-heading-row .stats{
- display:grid!important;visibility:visible!important;opacity:1!important;
- position:static!important;inset:auto!important;transform:none!important;
- width:112px!important;height:48px!important;flex:0 0 112px!important;
- grid-template-columns:repeat(2,minmax(0,1fr))!important;
- grid-template-rows:repeat(2,minmax(0,1fr))!important;gap:3px!important;margin:0!important;
-}
-.game-topbar .game-heading-row .stat{
- display:flex!important;flex-direction:column!important;justify-content:center!important;
- min-width:0!important;min-height:0!important;padding:3px 4px!important;
- border-radius:6px!important;background:rgba(225,246,255,.15)!important;
- border:1px solid rgba(210,239,255,.38)!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;
- backdrop-filter:blur(14px) saturate(150%)!important;
- -webkit-backdrop-filter:blur(14px) saturate(150%)!important;
- text-align:left!important;
-}
-.game-topbar .game-heading-row .stat:first-child{background:rgba(8,127,115,.42)!important;border-color:rgba(141,241,220,.7)!important}
-.game-topbar .game-heading-row .stat small{font-size:5px!important;line-height:1.05!important;letter-spacing:0!important;color:#e8f8ff!important}
-.game-topbar .game-heading-row .stat strong{font-size:10px!important;line-height:1!important;margin-top:2px!important;color:#fff!important}
-@media(max-width:620px){
- header.game-topbar{padding:5px 7px!important}
- .game-topbar .header-row{min-height:36px!important}
- .game-topbar .brand{gap:4px!important}
- .game-topbar .brand img{width:29px!important;height:29px!important;flex-basis:29px!important;border-radius:8px!important}
- .game-topbar .brand .text h1{font-size:10px!important}
- .game-topbar .back{width:25px!important;min-width:25px!important;height:25px!important;flex-basis:25px!important;font-size:17px!important}
- .game-topbar .game-heading-row .stats{width:100px!important;height:43px!important;flex-basis:100px!important;gap:2px!important}
- .game-topbar .game-heading-row .stat{padding:2px 3px!important;border-radius:5px!important}
- .game-topbar .game-heading-row .stat small{font-size:4.5px!important}
- .game-topbar .game-heading-row .stat strong{font-size:9px!important;margin-top:1px!important}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;color:#edf7ff;background:#020711}body{min-height:100vh;overflow-x:hidden}
+#globeWrap{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 50% 48%,#173d54 0%,#0a1c30 47%,#020711 100%);overflow:hidden}
+#globeWrap:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(2,8,18,.20),rgba(2,8,18,.02) 38%,rgba(2,8,18,.52))}
+#globeViz{position:absolute;inset:0;width:100%;height:100%}#globeViz canvas{display:block;outline:none}
+header{position:fixed;z-index:5;top:8px;left:8px;display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid rgba(190,231,255,.22);border-radius:13px;background:rgba(3,18,32,.48);backdrop-filter:blur(12px);box-shadow:0 7px 22px #0003}
+header img{width:27px;height:27px;object-fit:contain}header strong{display:block;font-size:13px}header strong span{color:#55d9bb}header small{display:block;margin-top:2px;color:#c5dce8;font-size:8px;letter-spacing:.8px}
+.stats{position:fixed;z-index:5;top:8px;right:8px;display:grid;grid-template-columns:repeat(4,minmax(60px,1fr));gap:5px;width:min(430px,62vw)}
+.stat{min-width:0;padding:7px 8px;border:1px solid rgba(190,231,255,.19);border-radius:10px;background:rgba(3,18,32,.52);backdrop-filter:blur(12px);box-shadow:0 6px 18px #0002}
+.stat small{display:block;color:#c1d6e4;font-size:8px;font-weight:700;line-height:1.2}.stat strong{display:block;margin-top:3px;color:#8df1dc;font-size:17px;overflow-wrap:anywhere}
+.map-label{position:fixed;z-index:4;top:64px;left:50%;transform:translateX(-50%);padding:5px 9px;border:1px solid rgba(190,231,255,.18);border-radius:20px;background:rgba(3,18,32,.38);color:#d9edff;font-size:9px;white-space:nowrap;backdrop-filter:blur(10px)}
+.legend{position:fixed;z-index:5;right:9px;top:70px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;max-width:230px}
+.legend span{display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid rgba(190,231,255,.15);border-radius:7px;background:rgba(3,18,32,.45);font-size:8px;color:#e8f5ff;backdrop-filter:blur(8px)}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 7px;box-shadow:0 0 7px currentColor}.yellow{background:#ffd54a;color:#ffd54a}.green{background:#20d98a;color:#20d98a}.white{background:#fff;color:#fff}.purple{background:#c58bff;color:#c58bff}
+.panels{position:fixed;z-index:6;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:7px;align-items:stretch}
+.panel{min-width:0;max-height:35vh;overflow:auto;padding:9px 10px;border:1px solid rgba(177,220,255,.24);border-radius:13px;background:rgba(3,18,32,.55);backdrop-filter:blur(12px);box-shadow:0 8px 24px #0003}
+.panel h2{position:sticky;top:-9px;z-index:2;margin:-1px 0 6px;padding:2px 0 7px;border-bottom:1px solid rgba(190,220,245,.16);background:rgba(3,18,32,.90);font-size:11px}
+.panel h2 small{float:right;color:#a9c4d7;font-size:8px;font-weight:400}
+.activity{display:grid;grid-template-columns:8px minmax(0,1fr);gap:7px;padding:7px 0;border-bottom:1px solid rgba(190,220,245,.12);font-size:9px;line-height:1.35}
+.activity:last-child{border-bottom:0}.activity .dot{margin-top:3px}.activity strong{display:block;color:#fff;font-size:9px;overflow-wrap:anywhere}.activity .meta{color:#bfd2df;overflow-wrap:anywhere}.activity time{display:block;margin-top:2px;color:#8ea8ba;font-size:8px}
+.ip-row{display:grid;grid-template-columns:8px minmax(0,1fr);gap:7px;padding:7px 0;border-bottom:1px solid rgba(190,220,245,.12);font-size:9px}.ip-row:last-child{border-bottom:0}.ip-row strong{display:block;color:#fff;font-size:9px;overflow-wrap:anywhere}.ip-row small{display:block;margin-top:2px;color:#bfd2df;font-size:8px}
+.empty{padding:12px 3px;color:#b8cbd7;font-size:9px;line-height:1.4}.status{position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(420px,90vw);padding:13px 16px;border:1px solid rgba(190,231,255,.22);border-radius:12px;background:rgba(3,18,32,.88);color:#eaf8ff;font-size:12px;text-align:center;backdrop-filter:blur(15px)}.status.error{border-color:#ff6878;color:#ffe8ec}
+.refresh{position:fixed;z-index:7;right:10px;bottom:calc(35vh + 18px);padding:7px 10px;border:1px solid rgba(190,231,255,.22);border-radius:9px;background:rgba(3,18,32,.58);color:#fff;font-size:9px;font-weight:700;cursor:pointer;backdrop-filter:blur(10px)}
+@media(max-width:650px){
+ header{top:6px;left:6px;padding:6px 8px;gap:6px}header img{width:22px;height:22px}header strong{font-size:11px}header small{font-size:7px}
+ .stats{top:6px;right:6px;width:min(210px,57vw);grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.stat{padding:5px 6px}.stat small{font-size:7px}.stat strong{font-size:13px}
+ .map-label{top:61px;font-size:8px}.legend{top:86px;right:6px;max-width:135px;gap:3px}.legend span{font-size:7px;padding:3px 4px}
+ .panels{left:5px;right:5px;bottom:5px;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .panel{max-height:32vh;padding:6px 6px;border-radius:10px}.panel h2{font-size:8px;margin-top:-1px}.panel h2 small{font-size:7px}
+ .activity,.ip-row{grid-template-columns:7px minmax(0,1fr);gap:4px;padding:5px 0;font-size:7px}.activity strong,.ip-row strong{font-size:7px}.activity .meta,.ip-row small{font-size:6px}.activity time{font-size:6px}.dot{width:6px;height:6px;flex-basis:6px}
+ .refresh{right:6px;bottom:calc(32vh + 14px);font-size:8px;padding:6px 8px}
 }
 </style>
 </head>
 <body>
-<div id="globeWrap" aria-label="Interactive Earth background"><div id="globeViz"></div></div><div class="earth-zoom" aria-label="Earth zoom controls"><button id="zoomIn" type="button" aria-label="Zoom in">+</button><button id="zoomOut" type="button" aria-label="Zoom out">−</button><button id="zoomReset" type="button" aria-label="Reset Earth view">⌖</button></div>
-<header class="game-topbar">
- <div class="header-row">
-  <div class="brand">
-   <img src="./p2p-logo.svg" alt="">
-   <div class="text"><h1>P2P Social Game</h1></div>
-  </div>
-  <button class="back" onclick="location.href='profile.html'" aria-label="Back">‹</button>
- </div>
- <div class="game-heading-row">
-  <div class="hero"><h1>P2P Social Game</h1><p>100 taps = 1 point. Claim a place on Earth.</p></div>
-  <div class="stats" aria-label="Game statistics">
-  <button class="stat stat-action" id="statsModalButton" type="button"><small>AVAILABLE POINTS</small><strong id="availablePoints">—</strong></button>
-  <button class="stat stat-action" id="statsModalButton2" type="button"><small>TOTAL POINTS EARNED</small><strong id="totalPoints">—</strong></button>
-  <button class="stat stat-action" id="statsModalButton3" type="button"><small>TOTAL EARTH TAPS</small><strong id="totalTaps">—</strong></button>
-  <button class="stat stat-action" id="statsModalButton4" type="button"><small>RANK</small><strong id="playerRank">—</strong></button>
- </div>
- </div>
-</header>
-<main>
-<section class="game-card">
-  <div class="map-head"><strong>Earth map</strong><small id="mapCount">0 claimed locations</small></div>
-  <div class="map-tip">Tap Earth to earn points · Tap a dot to view a claim.</div>
-  <div class="controls">
-   <button class="buy-point-btn" id="adminAddPlayerButton" type="button" hidden>＋ Add game username</button>
-   <button class="buy-point-btn" id="adminPlayAsButton" type="button" hidden>Play as admin</button>
-   <button class="buy-point-btn" id="adminDeletePlayerButton" type="button" hidden style="background:rgba(125,30,42,.82);border-color:rgba(255,150,160,.45)">Delete username</button>
-   <button class="tap-btn" id="tapButton" type="button">Tap Earth · +1 tap</button>
-   <button class="buy-point-btn" id="buyPointButton" type="button">Buy point</button>
-   <button class="place-btn" id="retryButton" type="button" hidden>Submit 100 taps</button>
-  </div>
-  <div class="tap-progress">
-   <div class="progress-top"><span id="tapProgressText">0 / 100 taps</span><span id="pendingText">0 pending</span></div>
-   <div class="progress"><i id="tapProgress"></i></div>
-  </div>
-  <div class="location-box">
-   <div class="location-title">Search Earth coordinates</div>
-   <div class="coordinate-search"><input id="coordinateSearch" type="text" inputmode="text" autocomplete="off" placeholder="12°34'56.7&quot;N 8°12'23.4&quot;W" aria-label="Latitude and longitude in DMS or decimal format"><button type="button" class="coordinate-search-btn" id="coordinateSearchButton">Search</button></div><div class="location-detail">Examples: 12°34'56.7&quot;N 8°12'23.4&quot;W<br>12.345678,-9.123456</div>
-   <div class="location-title">Selected Earth location</div>
-   <div class="location-detail" id="selectedLocation">Tap any land or ocean area to choose a place.</div>
-   <div class="place-row"><label for="placePoints">Points to place</label><input id="placePoints" type="number" min="1" step="1" value="1" inputmode="numeric"><button class="place-btn" id="placeButton" type="button" disabled>Place points here</button></div>
-   <div class="location-detail" id="claimRule">Choose any open land or ocean location. To replace a claim, place more points than its current total.</div>
-  </div>
-  <div id="gameStatus" class="status" role="status" aria-live="polite">Connecting to P2P Social Game…</div>
- </section>
- <div class="columns">
-  <section class="panel"><button class="leaderboard-open" id="leaderboardModalButton" type="button">Earth leaderboard <span>View all ›</span></button><div id="leaderboard"><div class="muted">Loading players…</div></div></section>
-  
- </div>
- <div class="notice" style="margin-top:6px;padding:6px 8px;font-size:9px;line-height:1.25">100 taps = 1 point · Higher claim points take the location · Game points are separate from wallet balance.</div>
-</main>
-<div class="game-modal" id="gameModal" hidden>
- <div class="game-modal-backdrop" data-modal-close="true"></div>
- <section class="game-modal-card" role="dialog" aria-modal="true" aria-labelledby="gameModalTitle">
-  <button class="game-modal-close" id="gameModalClose" type="button" aria-label="Close">×</button>
-  <h2 id="gameModalTitle">Game details</h2>
-  <div id="gameModalContent"></div>
- </section>
+<div id="globeWrap"><div id="globeViz"></div></div>
+<header><img src="./p2p-logo.svg" alt="P2P Social"><div><strong>P2P <span>Social</span></strong><small>VISITOR ANALYTICS</small></div></header>
+<div class="stats">
+ <div class="stat"><small>WEBSITE VISITS</small><strong id="websiteTotal">—</strong></div>
+ <div class="stat"><small>LOGGED-IN VISITS</small><strong id="loggedTotal">—</strong></div>
+ <div class="stat"><small>APP DOWNLOAD EVENTS</small><strong id="downloadTotal">—</strong></div>
+ <div class="stat"><small>ACTIVE NOW · 5 MIN</small><strong id="activeTotal">—</strong></div>
 </div>
-<footer>P2P Social · Earth Game</footer>
+<div class="map-label">LIVE ACTIVITY MAP · APPROXIMATE IP LOCATION</div>
+<div class="legend">
+ <span><i class="dot yellow"></i>Website visitor</span>
+ <span><i class="dot green"></i>Logged-in user</span>
+ <span><i class="dot white"></i>App download</span>
+ <span><i class="dot purple"></i>Download + login</span>
+</div>
+<button class="refresh" id="refreshButton" type="button">Refresh data</button>
+<div class="panels">
+ <section class="panel"><h2>Website visitors <small>OLDEST → NEWEST</small></h2><div id="websiteList" class="empty">Loading activity…</div></section>
+ <section class="panel"><h2>App downloaders <small>OLDEST → NEWEST</small></h2><div id="downloadList" class="empty">Loading activity…</div></section>
+ <section class="panel"><h2>IP address history <small>OLDEST → NEWEST</small></h2><div id="ipList" class="empty">Loading activity…</div></section>
+</div>
+<div class="status" id="statusBox">Verifying administrator access…</div>
 <script>
-document.addEventListener("DOMContentLoaded",()=>{
 const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let globe=null,activityRecords=[],refreshTimer=null;
 const $=id=>document.getElementById(id);
-let session=null,profile=null,player=null,claims=[],selected=null,pendingTaps=0,submitting=false,globe=null,playerRank=null,leaderboardRows=[],customPlayers=[],activeCustom=null,adminMode=false;
-
-const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const setStatus=(message,type="")=>{$("gameStatus").textContent=message;$("gameStatus").className="status"+(type?" "+type:"")};
-const cellKey=(lat,lng)=>Number(lat).toFixed(1)+":"+Number(lng).toFixed(1);
-function renderProgress(){
- const remainder=pendingTaps%100;
- $("tapProgressText").textContent=remainder+" / 100 taps";
- $("pendingText").textContent=pendingTaps+" pending";
- $("tapProgress").style.width=remainder+"%";
- $("retryButton").hidden=pendingTaps<100;
- $("retryButton").disabled=submitting;
- $("tapButton").disabled=!session;
- if($("adminPlayAsButton"))$("tapButton").textContent=activeCustom?"Tap Earth · @"+activeCustom.username:"Tap Earth · +1 tap";
+const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const fmt=value=>{if(!value)return"—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString();};
+const loc=r=>[r.city,r.region,r.country].filter(Boolean).join(", ")||"Location unavailable";
+const active=r=>Date.now()-new Date(r.last_seen_at).getTime()<5*60*1000;
+const dotClass=r=>r.event_type==="app_download"?(r.user_id?"purple":"white"):(r.user_id?"green":"yellow");
+const label=r=>r.event_type==="app_download"?(r.username?"App download · @"+r.username:"App download"):(r.username?"@"+r.username:"Website visitor");
+function setStatus(message,error=false){const el=$("statusBox");el.textContent=message;el.classList.toggle("error",error);el.hidden=!message;}
+function itemHtml(r){const who=r.username?"@"+r.username:(r.event_type==="app_download"?"Anonymous downloader":"Anonymous visitor");return '<div class="activity"><i class="dot '+dotClass(r)+'"></i><div><strong>'+esc(who)+(active(r)?' <span style="color:#35e49a">● ACTIVE</span>':'')+'</strong><div class="meta">'+esc(r.ip_address)+' · '+esc(loc(r))+'</div><div class="meta">'+esc(r.page_path||"")+'</div><time>First seen: '+esc(fmt(r.first_seen_at))+' · Last seen: '+esc(fmt(r.last_seen_at))+'</time></div></div>';}
+function renderList(target,rows,empty){const el=$(target);el.className=rows.length?"":"empty";el.innerHTML=rows.length?rows.map(itemHtml).join(""):empty;}
+function uniqueIps(rows){const map=new Map();for(const r of rows){const old=map.get(r.ip_address);if(!old||new Date(r.first_seen_at)<new Date(old.first_seen_at))map.set(r.ip_address,r);}return [...map.values()].sort((a,b)=>new Date(a.first_seen_at)-new Date(b.first_seen_at));}
+function renderIps(rows){const el=$("ipList");const ips=uniqueIps(rows);el.className=ips.length?"":"empty";el.innerHTML=ips.length?ips.map(r=>'<div class="ip-row"><i class="dot '+dotClass(r)+'"></i><div><strong>'+esc(r.ip_address)+'</strong><small>'+esc(loc(r))+' · '+esc(fmt(r.first_seen_at))+'</small></div></div>').join(""):"No IP records yet.";}
+function renderMap(rows){
+ const points=rows.filter(r=>Number.isFinite(Number(r.latitude))&&Number.isFinite(Number(r.longitude))).map(r=>({...r,lat:Number(r.latitude),lng:Number(r.longitude),color:({yellow:"#ffd54a",green:"#20d98a",white:"#ffffff",purple:"#c58bff"})[dotClass(r)]}));
+ if(!globe&&typeof Globe==="function"){
+  globe=Globe()(document.getElementById("globeViz")).backgroundColor("rgba(0,0,0,0)").globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg").bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png").showAtmosphere(true).atmosphereColor("#42c9d8").atmosphereAltitude(.16).pointOfView({lat:15,lng:12,altitude:2.15}).pointsData(points).pointLat("lat").pointLng("lng").pointColor("color").pointRadius(.22).pointAltitude(.012).pointLabel(r=>esc(label(r)+" · "+r.ip_address+" · "+loc(r))).pointsMerge(false);
+  const controls=globe.controls();controls.autoRotate=true;controls.autoRotateSpeed=.28;controls.enableRotate=true;controls.enableZoom=true;controls.minDistance=130;controls.maxDistance=550;
+  window.addEventListener("resize",()=>globe.width(innerWidth).height(innerHeight),{passive:true});
+ }else if(globe){globe.pointsData(points);}
 }
-function updateStats(){
- $("availablePoints").textContent=player?Number(player.available_points||0).toLocaleString():"0";
- $("totalPoints").textContent=player?Number(player.total_points||0).toLocaleString():"0";
- $("totalTaps").textContent=player?Number(player.total_taps||0).toLocaleString():"0";
- $("playerRank").textContent=playerRank?("#"+playerRank):"—";
-}
-async function loadCountryBorders(){
- if(!globe)return;
+async function loadData(){
+ $("refreshButton").disabled=true;
  try{
-  let data=null,lastError=null;
-  for(const url of [
-   "https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_admin_0_countries.geojson",
-   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson"
-  ]){
-   try{
-    const response=await fetch(url);
-    if(!response.ok)throw new Error("Country data HTTP "+response.status);
-    const candidate=await response.json();
-    if(!Array.isArray(candidate.features))throw new Error("Invalid country GeoJSON");
-    data=candidate;break;
-   }catch(error){lastError=error;console.warn("Country border source failed:",url,error);}
-  }
-  if(!data)throw lastError||new Error("Country borders unavailable");
-  const features=data.features.filter(f=>f&&f.geometry);
-  const countryLabels=features.map(feature=>{
-   const p=feature.properties||{};let minLng=180,maxLng=-180,minLat=90,maxLat=-90;
-   const visit=value=>{
-    if(!Array.isArray(value))return;
-    if(value.length>=2&&typeof value[0]==="number"&&typeof value[1]==="number"){
-     minLng=Math.min(minLng,value[0]);maxLng=Math.max(maxLng,value[0]);
-     minLat=Math.min(minLat,value[1]);maxLat=Math.max(maxLat,value[1]);return;
-    }
-    value.forEach(visit);
-   };
-   visit(feature.geometry.coordinates);
-   const name=p.ADMIN||p.NAME_EN||p.NAME||p.name||p.NAME_LONG||p.NAMEASCII;
-   if(!name||minLng>maxLng||minLat>maxLat)return null;
-   return {latitude:(minLat+maxLat)/2,longitude:(minLng+maxLng)/2,name:String(name),isCountry:true};
-  }).filter(Boolean);
-  if(!globe)return;
-  globe.polygonsData(features)
-   .polygonGeoJsonGeometry(f=>f.geometry)
-   .polygonAltitude(0.0015)
-   .polygonCapColor(()=>"rgba(0,0,0,0)")
-   .polygonSideColor(()=>"rgba(0,0,0,0)")
-   .polygonStrokeColor(()=>"rgba(235,250,255,0.92)")
-   .onPolygonClick((feature,event,coords)=>{
-    if(event&&typeof event.stopPropagation==="function")event.stopPropagation();
-    const lat=Number(coords?.lat),lng=Number(coords?.lng);
-    if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
-    selectLocation(lat,lng,null);
-    addTap();
-   })
-   .labelsData(countryLabels)
-   .labelLat(d=>d.latitude).labelLng(d=>d.longitude).labelText(d=>d.name)
-   .labelSize(0.48)
-   .labelDotRadius(0.035)
-   .labelColor(() => "#f4fbff")
-   .labelResolution(1);
-  console.info("Earth borders and country names loaded:",features.length,"countries.");
- }catch(error){console.error("Earth country borders/names failed:",error);}
-}
-function drawGlobe(){
- if(globe)return;
- if(typeof Globe!=="function"){if(!window.__earthGlobeRetry){window.__earthGlobeRetry=true;let attempts=0;const retry=()=>{if(globe)return;if(typeof Globe==="function"){drawGlobe();return;}if(++attempts<40)window.setTimeout(retry,250);else setStatus("Earth map library did not load. Check your connection and reload.","error");};window.setTimeout(retry,100);}return;}
- const width=Math.max(1,document.getElementById("globeViz").clientWidth||window.innerWidth);
- globe=Globe()(document.getElementById("globeViz"))
-  .width(width).height(window.innerHeight)
-  .backgroundColor("rgba(0,0,0,0)")
-  .globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
-  .showAtmosphere(true).atmosphereColor("#42c9b0").atmosphereAltitude(0.16)
-  .pointsData([]).pointLat(d=>d.latitude).pointLng(d=>d.longitude)
-  .pointAltitude(d=>0.012+Math.min(0.085,Math.log10(Number(d.points||1)+1)*0.028)).pointRadius(d=>0.14+Math.min(1.05,Math.log10(Number(d.points||1)+1)*0.34)).pointColor(d=>d.user_id===session?.user?.id?"#27e58b":"#ff4b55")
-  .pointsMerge(false).onPointClick(d=>selectLocation(d.latitude,d.longitude,d))
-  .htmlElementsData([]).htmlLat(d=>d.latitude).htmlLng(d=>d.longitude).htmlAltitude(0.018)
-  .htmlElement(d=>{
-   const el=document.createElement("div");
-   if(d.isSelectionMarker){
-    el.className="earth-selection-marker "+(d.claim?"replace":"add");
-    el.innerHTML='<i class="claim-dot"></i><span>'+(d.claim?"REPLACE":"ADD")+'</span>';
-   }else{
-    el.className="earth-claim-tag"+(d.user_id===session?.user?.id?" own":"");
-    const pointValue=Math.max(0,Number(d.points||0));
-     const pointScale=1+Math.min(0.55,Math.log10(pointValue+1)*0.16);
-     el.style.transform="translate(-50%,-50%) scale("+pointScale.toFixed(2)+")";
-     el.style.zIndex=String(Math.min(999,10+Math.floor(Math.log10(pointValue+1)*100)));
-     el.style.borderColor=pointValue>=100?"rgba(255,211,112,.9)":"";
-     el.innerHTML='<i class="claim-dot"></i><span class="claim-name">'+escapeHtml(d.username||"Player")+'</span><span class="claim-points">'+pointValue.toLocaleString()+' pts</span>';
-    let holdTimer=null,longPressed=false;
-    const cancelHold=()=>{if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null;}};
-    el.addEventListener("pointerdown",ev=>{
-     if(ev.pointerType==="mouse"&&ev.button!==0)return;
-     longPressed=false;cancelHold();
-     holdTimer=setTimeout(()=>{
-      longPressed=true;
-      const profileId=d.user_id;
-      if(profileId)location.href="user_profile.html?user_id="+encodeURIComponent(profileId);
-     },5000);
-    });
-    ["pointerup","pointercancel","pointerleave"].forEach(type=>el.addEventListener(type,cancelHold));
-    el.addEventListener("click",ev=>{
-     ev.stopPropagation();
-     if(longPressed){longPressed=false;return;}
-     selectLocation(d.latitude,d.longitude,d);
-    });
-   }
-   return el;
-  })
-  .onGlobeClick(({lat,lng})=>{selectLocation(lat,lng,null);addTap();});
- const startCountryBorders=()=>loadCountryBorders();
- if("requestIdleCallback" in window)requestIdleCallback(startCountryBorders,{timeout:1800});
- else window.setTimeout(startCountryBorders,700);
- const controls=globe.controls();
- controls.autoRotate=false;controls.enableRotate=true;controls.enableZoom=true;controls.enableDamping=true;controls.dampingFactor=.075;controls.rotateSpeed=.7;controls.zoomSpeed=.85;controls.enablePan=false;
- controls.minDistance=globe.getGlobeRadius()*1.12;controls.maxDistance=globe.getGlobeRadius()*12;
- globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio||1,1));globe.renderer().setClearColor(0x000000,0);
- globe.pointOfView({lat:15,lng:12,altitude:4.2},0);
- const zoomEarth=factor=>{if(!globe)return;const pov=globe.pointOfView();const altitude=Math.max(1.15,Math.min(12,pov.altitude*factor));globe.pointOfView({lat:pov.lat,lng:pov.lng,altitude},450)};
- $("zoomIn").addEventListener("click",()=>zoomEarth(.72));$("zoomOut").addEventListener("click",()=>zoomEarth(1.55));$("zoomReset").addEventListener("click",()=>globe&&globe.pointOfView({lat:15,lng:12,altitude:4.2},650));
- const syncEarthTheme=()=>globe.globeImageUrl(document.body.classList.contains("night-mode")?"https://unpkg.com/three-globe/example/img/earth-night.jpg":"https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg");
- new MutationObserver(syncEarthTheme).observe(document.body,{attributes:true,attributeFilter:["class"]});
- let resizeFrame=0;window.addEventListener("resize",()=>{if(!globe)return;cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{const el=$("globeViz");if(el&&globe)globe.width(Math.max(1,el.clientWidth||window.innerWidth)).height(Math.max(1,el.clientHeight||window.innerHeight));});},{passive:true});
- renderClaimsOnGlobe();
-}
-function renderClaimsOnGlobe(){
- if(!globe)return;
- globe.pointsData(claims);renderEarthTags();
- $("mapCount").textContent=claims.length+" claimed locations";
- renderClaimsList();
-}
-function renderEarthTags(){
- if(!globe)return;
- const tags=claims.slice();
- if(selected){
-  const current=selected.claim||claims.find(c=>c.cell_key===selected.cell_key)||null;
-  tags.push({latitude:selected.latitude,longitude:selected.longitude,isSelectionMarker:true,claim:current});
- }
- globe.htmlElementsData(tags);
-}
-function renderClaimsList(){ /* Latest Earth places panel is intentionally hidden. */ }
-function renderAdminPlayerSelect(){const button=$("adminPlayAsButton");if(!button)return;button.textContent=activeCustom?"Playing as @"+activeCustom.username:"Play as admin · "+(profile?.username||"admin");}
-function openAdminPlayAsModal(){
- if(!adminMode){setStatus("Admin permission required to switch game usernames.","error");return;}
- const activeId=activeCustom?.id||"";
- const adminName=escapeHtml(profile?.username||"admin");
- const customRows=customPlayers.length?customPlayers.map(p=>'<button type="button" class="modal-action play-as-choice" data-player-id="'+escapeHtml(p.id)+'" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-top:7px;background:'+(p.id===activeId?'#087f73':'rgba(255,255,255,.08)')+'"><span>@'+escapeHtml(p.username)+'</span><small>'+Number(p.total_points||0).toLocaleString()+' pts</small></button>').join(""):'<p class="modal-note">No custom game usernames yet. Add a username first.</p>';
- openGameModal("Play as",'<p class="modal-note">Choose which game character the admin controls. Each character keeps its own points, taps and Earth claims.</p><button type="button" class="modal-action play-as-choice" data-player-id="" style="display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;margin-top:7px;background:'+(activeCustom?'rgba(255,255,255,.08)':'#087f73')+'"><span>@'+adminName+' · Admin</span><small>Admin game balance</small></button>'+customRows);
- $$(".play-as-choice").forEach(button=>button.addEventListener("click",async()=>{
-  const id=button.dataset.playerId||"";
-  if(id){
-   const chosen=customPlayers.find(p=>p.id===id);
-   if(!chosen){setStatus("That game username could not be found. Refresh and try again.","error");closeGameModal();return;}
-   activeCustom=chosen;player=chosen;
-   playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>Number(chosen.total_points||0)).length+1;
-   updateStats();renderProgress();renderAdminPlayerSelect();closeGameModal();
-   setStatus("Playing as @"+chosen.username+". Earn taps and claim Earth locations.","good");
-  }else{
-   activeCustom=null;await refreshGameData();
-   renderProgress();renderAdminPlayerSelect();closeGameModal();
-   setStatus("Playing as admin @"+(profile?.username||"admin")+".","good");
-  }
- }));
-}
-function openAdminDeletePlayers(){
- if(!adminMode){setStatus("Admin permission required to delete game usernames.","error");return;}
- if(!customPlayers.length){setStatus("There are no added game usernames to delete.","error");return;}
- const rows=customPlayers.map(p=>'<label style="display:flex;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid rgba(190,231,255,.14);font-size:12px"><input class="delete-game-player" type="checkbox" value="'+escapeHtml(p.id)+'" style="width:17px;height:17px;accent-color:#087f73"><span>'+escapeHtml(p.username)+'</span><small style="margin-left:auto;color:#a9c4d7">'+Number(p.total_points||0).toLocaleString()+' pts</small></label>').join("");
- openGameModal("Delete game usernames",'<p class="modal-note">Select one username or select all. This removes game usernames from the admin list only. Existing Earth claims and their displayed names remain on Earth.</p><label style="display:flex;align-items:center;gap:9px;padding:10px 2px;font-size:12px;font-weight:800"><input id="deleteAllGamePlayers" type="checkbox" style="width:17px;height:17px;accent-color:#087f73"> Select all usernames ('+customPlayers.length+')</label><div id="deleteGamePlayerList" style="max-height:38vh;overflow:auto">'+rows+'</div><p id="deleteGamePlayerError" class="modal-note" style="color:#ffb6bd"></p><button class="modal-action" id="confirmDeleteGamePlayers" type="button" style="background:#8f2636">Delete selected usernames</button>');
- $("deleteAllGamePlayers").addEventListener("change",e=>{$$(".delete-game-player").forEach(box=>box.checked=e.target.checked);});
- $("confirmDeleteGamePlayers").addEventListener("click",async()=>{
-  const all=$("deleteAllGamePlayers").checked;
-  const ids=$$(".delete-game-player:checked").map(box=>box.value);
-  if(!all&&!ids.length){$("deleteGamePlayerError").textContent="Select one username or choose Select all.";return;}
-  const count=all?customPlayers.length:ids.length;
-  if(!window.confirm("Delete "+count+" game username"+(count===1?"":"s")+"? Earth claims will remain unchanged."))return;
-  const button=$("confirmDeleteGamePlayers");button.disabled=true;button.textContent="Deleting…";
-  try{
-   const {data,error}=await db.rpc("p2p_game_admin_delete_custom_players",{p_player_ids:all?null:ids,p_delete_all:all});
-   if(error)throw error;
-   const deletedIds=all?customPlayers.map(p=>p.id):ids;
-   if(activeCustom&&deletedIds.includes(activeCustom.id)){activeCustom=null;player=null;playerRank=null;}
-   await refreshGameData();
-   renderAdminPlayerSelect();closeGameModal();
-   setStatus((data?.deleted_count??count)+" game username(s) deleted. Existing Earth claims were preserved.","good");
-  }catch(error){
-   $("deleteGamePlayerError").textContent=error.message||"Could not delete usernames.";
-   button.disabled=false;button.textContent="Delete selected usernames";
-  }
- });
-}
-function $$(selector){return Array.from(document.querySelectorAll(selector));}
-function openAdminAddPlayer(){openGameModal("Add game username",'<p class="modal-note">Create a game character. It can earn points and claim Earth locations independently. This does not create a P2P Social login account.</p><input id="newGameUsername" maxlength="24" autocomplete="off" placeholder="Enter username" style="width:100%;padding:11px;border-radius:9px;border:1px solid #547080;background:#10283a;color:#fff"><button class="modal-action" id="saveGameUsername" type="button">Add username</button>');$("saveGameUsername").addEventListener("click",async()=>{const name=$("newGameUsername").value.trim();$("saveGameUsername").disabled=true;try{const {data,error}=await db.rpc("p2p_game_admin_add_custom_player",{p_username:name});if(error)throw error;await refreshGameData();activeCustom=customPlayers.find(p=>p.id===data.id)||data;player=activeCustom;playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>0).length+1;updateStats();renderAdminPlayerSelect();closeGameModal();setStatus("@"+data.username+" added. You can now play as this username.","good");}catch(e){$("saveGameUsername").disabled=false;setStatus(e.message||"Could not add username.","error");}});}
-function renderLeaderboard(rows){
- leaderboardRows=rows||[];
- $("leaderboard").innerHTML=leaderboardRows.length?leaderboardRows.slice(0,3).map((r,i)=>'<div class="row-item"><span><b class="rank">#'+(i+1)+'</b> '+escapeHtml(r.username)+'</span><strong>'+Number(r.total_points).toLocaleString()+' pts</strong></div>').join(''):'<div class="muted">No players yet. Be the first.</div>';
-}
-function searchEarthCoordinates(){
- const raw=String($("coordinateSearch")?.value||"").trim();
- let lat,lng;
- if(raw.includes(",")){
-  const parts=raw.split(",").map(value=>value.trim());
-  if(parts.length!==2){setStatus("Use latitude, longitude. Example: 12.345678,-9.123456","error");return;}
-  lat=Number(parts[0]);lng=Number(parts[1]);
- }else{
-  const dmsPattern=/([+-]?\d{1,3})\s*°\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:\.\d+)?)\s*["″”]?\s*([NSEW])/gi;
-  const matches=Array.from(raw.matchAll(dmsPattern));
-  if(matches.length!==2){setStatus("Enter DMS like 12°34'56.7\"N 8°12'23.4\"W, or decimal like 12.345678,-9.123456.","error");return;}
-  const values=matches.map(match=>{
-   const degrees=Number(match[1]),minutes=Number(match[2]),seconds=Number(match[3]),hemisphere=match[4].toUpperCase();
-   if(minutes>=60||seconds>=60)return NaN;
-   const absolute=Math.abs(degrees)+minutes/60+seconds/3600;
-   if((hemisphere==="N"||hemisphere==="S")&&absolute>90)return NaN;
-   if((hemisphere==="E"||hemisphere==="W")&&absolute>180)return NaN;
-   return (hemisphere==="S"||hemisphere==="W")?-absolute:absolute;
-  });
-  if(!Number.isFinite(values[0])||!Number.isFinite(values[1])){setStatus("Invalid DMS coordinates. Minutes and seconds must be below 60; latitude must be within 90° and longitude within 180°.","error");return;}
-  const firstHemisphere=matches[0][4].toUpperCase(),secondHemisphere=matches[1][4].toUpperCase();
-  if(!"NS".includes(firstHemisphere)||!"EW".includes(secondHemisphere)){setStatus("Enter latitude first (N/S), then longitude (E/W).","error");return;}
-  [lat,lng]=values;
- }
- if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180){setStatus("Invalid coordinates. Latitude must be -90 to 90 and longitude -180 to 180.","error");return;}
- selectLocation(lat,lng,null);
- if(globe)globe.pointOfView({lat:lat,lng:lng,altitude:1.65},900);
- setStatus("Location found. Choose how many points to place, then press Place points here.","good");
-}
-function selectLocation(lat,lng,claim){
- const key=cellKey(lat,lng);
- selected={latitude:Number(lat),longitude:Number(lng),cell_key:key,claim:claim||claims.find(c=>c.cell_key===key)||null};
- const c=selected.claim;
- $("selectedLocation").textContent=Number(lat).toFixed(2)+"° latitude, "+Number(lng).toFixed(2)+"° longitude"+(c?" · Current: @"+c.username+" ("+c.points+" points)":" · Unclaimed");
- const minimum=c?Number(c.points)+1:1;
- $("placePoints").min=minimum;
- $("placePoints").value=minimum;
- $("placeButton").disabled=!session;
- $("claimRule").textContent=c?"To replace @"+c.username+", place at least "+minimum+" points.":"This location is open. Place at least 1 point here.";
- renderEarthTags();
-}
-function savePending(){try{localStorage.setItem("p2p-earth-pending-"+session.user.id,String(pendingTaps));}catch(e){}}
-function addTap(){
- if(!session){setStatus("Please sign in to tap Earth.","error");return;}
- pendingTaps+=1;savePending();renderProgress();
- if(pendingTaps>=100)submitTapBatch();
-}
-async function submitTapBatch(){
- if(submitting||pendingTaps<100||!session)return;
- submitting=true;renderProgress();setStatus("Saving your 100 Earth taps…");
- try{
-  const {data,error}=activeCustom?await db.rpc("p2p_game_admin_custom_taps",{p_player_id:activeCustom.id,p_taps:100}):await db.rpc("p2p_game_record_taps",{p_taps:100});
+  const {data:{session},error:sessionError}=await client.auth.getSession();
+  if(sessionError||!session){setStatus("Administrator sign-in required. Redirecting to login…",true);setTimeout(()=>location.replace("login.html"),1400);return;}
+  const {data,error}=await client.functions.invoke("visitor-analytics",{body:{action:"list"}});
   if(error)throw error;
-  pendingTaps-=100;savePending();player=data;if(activeCustom)activeCustom=data;updateStats();renderProgress();
-  setStatus("You earned 1 Earth point. Choose a location to place it.","good");
-  // The tap RPC returns the authoritative player row; do not block the next tap batch on leaderboard/map reads.
-  refreshGameData().catch(refreshError=>console.warn("Background game refresh after saved taps:",refreshError));
-  if(pendingTaps>=100)submitTapBatch();
- }catch(error){setStatus(error.message||"Could not save taps. Your taps are still waiting; try again.","error");}
- finally{submitting=false;renderProgress();if(pendingTaps>=100)window.setTimeout(submitTapBatch,250);}
+  if(!data?.ok)throw new Error(data?.error||"Access denied.");
+  activityRecords=data.records||[];
+  $("websiteTotal").textContent=Number(data.totals?.website_visits||0).toLocaleString();
+  $("loggedTotal").textContent=activityRecords.filter(r=>r.event_type==="website_visit"&&r.user_id).length.toLocaleString();
+  $("downloadTotal").textContent=Number(data.totals?.app_downloads||0).toLocaleString();
+  $("activeTotal").textContent=Number(data.totals?.active_now||0).toLocaleString();
+  const website=activityRecords.filter(r=>r.event_type==="website_visit");
+  const downloads=activityRecords.filter(r=>r.event_type==="app_download");
+  renderList("websiteList",website,"No website visits recorded yet.");
+  renderList("downloadList",downloads,"No app download events recorded yet.");
+  renderIps(activityRecords);
+  renderMap(activityRecords);
+  setStatus(activityRecords.length?"Live records loaded · "+fmt(new Date().toISOString()):"No activity recorded yet. New visits will appear here.");
+ }catch(error){
+  console.error("Visitor analytics:",error);
+  setStatus(error?.message||"Could not load visitor analytics.",true);
+ }finally{$("refreshButton").disabled=false;}
 }
-async function placePoints(){
- if(!selected||!session)return;
- const amount=Number($("placePoints").value);
- const minimum=selected.claim?Number(selected.claim.points)+1:1;
- if(!Number.isInteger(amount)||amount<minimum){setStatus("Enter at least "+minimum+" whole point"+(minimum===1?"":"s")+" for this location.","error");return;}
- $("placeButton").disabled=true;setStatus("Placing points on Earth…");
- try{
-  const {data,error}=activeCustom?await db.rpc("p2p_game_admin_custom_place",{p_player_id:activeCustom.id,p_latitude:selected.latitude,p_longitude:selected.longitude,p_points:amount}):await db.rpc("p2p_game_place_points",{p_latitude:selected.latitude,p_longitude:selected.longitude,p_points:amount});
-  if(error)throw error;
-  const savedClaim={...data,cell_key:data.cell_key||cellKey(data.latitude,data.longitude)};
-  claims=claims.filter(c=>c.cell_key!==savedClaim.cell_key);
-  claims.push(savedClaim);
-  renderGlobeData();
-  selectLocation(data.latitude,data.longitude,savedClaim);
-  setStatus("@"+data.username+" now holds this location with "+data.points+" points.","good");
-  // Refresh balances, leaderboard and the complete claim list without delaying the successful placement.
-  refreshGameData().catch(refreshError=>console.warn("Background refresh after placing points:",refreshError));
- }catch(error){setStatus(error.message||"Could not place points.","error");}
- finally{$("placeButton").disabled=!selected||!session;}
-}
-async function refreshGameData(){
- const customQuery=adminMode?db.from("p2p_game_custom_players").select("id,username,total_taps,total_points,available_points").order("created_at",{ascending:true}):Promise.resolve({data:[],error:null});
- const [playerRes,claimsRes,leadersRes,customRes]=await Promise.all([
-  db.from("p2p_game_players").select("user_id,username,total_taps,total_points,available_points").eq("user_id",session.user.id).maybeSingle(),
-  db.from("p2p_game_earth_claims").select("cell_key,latitude,longitude,user_id,username,points").order("updated_at",{ascending:false}).limit(500),
-  db.from("p2p_game_players").select("user_id,username,total_points,available_points").order("total_points",{ascending:false}).limit(20),
-  customQuery
- ]);
- if(playerRes.error)throw playerRes.error;
- if(claimsRes.error)throw claimsRes.error;
- if(leadersRes.error)throw leadersRes.error;
- if(customRes.error&&adminMode)throw customRes.error;
- player=playerRes.data;claims=claimsRes.data||[];customPlayers=customRes.data||[];
- leaderboardRows=[...(leadersRes.data||[]),...customPlayers].sort((a,b)=>Number(b.total_points||0)-Number(a.total_points||0)).slice(0,20);
- if(activeCustom){player=customPlayers.find(p=>p.id===activeCustom.id)||activeCustom;activeCustom=player;playerRank=leaderboardRows.filter(p=>Number(p.total_points||0)>Number(player.total_points||0)).length+1;}
- else if(player){playerRank=null;}else{playerRank=null;}
- updateStats();renderLeaderboard(leaderboardRows);renderGlobeData();
- if(selected){const match=claims.find(c=>c.cell_key===selected.cell_key);if(match)selected.claim=match;}
- if(!activeCustom&&player){
-  const rankedPlayer=player;
-  db.from("p2p_game_players").select("user_id",{count:"exact",head:true}).gt("total_points",Number(rankedPlayer.total_points||0)).then(({count,error})=>{
-   if(error){console.warn("Game rank lookup:",error);return;}
-   if(player===rankedPlayer&&!activeCustom){playerRank=(count||0)+1;updateStats();}
-  });
- }
-}
-function renderGlobeData(){if(globe){globe.pointsData(claims);renderEarthTags();$("mapCount").textContent=claims.length+" claimed locations";}renderClaimsList();}
-async function init(){
- // Keep the public Earth map visible even before sign-in.
- drawGlobe();
- const {data:{session:active},error}=await db.auth.getSession();
- if(error)throw error;
- session=active;
- if(!session){setStatus("Sign in to P2P Social to play the Earth Game.","error");$("tapButton").disabled=true;return;}
- const {data:profileData,error:profileError}=await db.from("profiles").select("username,display_name,is_admin,role").eq("id",session.user.id).maybeSingle();
- if(profileError)throw profileError;
- profile=profileData;
- if(!profile||!(profile.username||profile.display_name)){setStatus("Set your P2P Social username before playing.","error");$("tapButton").disabled=true;return;}
- try{pendingTaps=Math.max(0,Number(localStorage.getItem("p2p-earth-pending-"+session.user.id)||0));}catch(e){}
- renderProgress();$("tapButton").disabled=false;
- // Earth is already visible; game data loads independently.
- setStatus("Earth map ready. Connecting your game data…");
- try{
-  adminMode=!!(profileData.is_admin||["admin","owner"].includes(profileData.role));
-  $("adminAddPlayerButton").hidden=!adminMode;$("adminPlayAsButton").hidden=!adminMode;$("adminDeletePlayerButton").hidden=!adminMode;
-  await refreshGameData();
-  if(adminMode)renderAdminPlayerSelect();
-  setStatus("Welcome, @"+(profile.username||profile.display_name)+". Tap Earth 100 times to earn your first point.","good");
- }catch(dataError){
-  console.error("Earth game data:",dataError);
-  setStatus("Earth is ready, but game data could not load: "+(dataError.message||"connection error"),"error");
- }
- // No automatic polling or realtime refresh. Users can refresh the page manually.
-
-}
-function openGameModal(title,html){
- $("gameModalTitle").textContent=title;
- $("gameModalContent").innerHTML=html;
- $("gameModal").hidden=false;
- $("gameModalClose").focus();
-}
-function closeGameModal(){$("gameModal").hidden=true;}
-function openStatsModal(){
- openGameModal("Your Earth game stats",'<div class="modal-stat-grid">'+
-  '<div class="modal-stat"><small>AVAILABLE POINTS</small><strong>'+escapeHtml($("availablePoints").textContent)+'</strong></div>'+
-  '<div class="modal-stat"><small>TOTAL POINTS EARNED</small><strong>'+escapeHtml($("totalPoints").textContent)+'</strong></div>'+
-  '<div class="modal-stat"><small>TOTAL EARTH TAPS</small><strong>'+escapeHtml($("totalTaps").textContent)+'</strong></div>'+
-  '<div class="modal-stat"><small>GLOBAL RANK</small><strong>'+escapeHtml($("playerRank").textContent)+'</strong></div></div>');
-}
-function openLeaderboardModal(){
- const html=leaderboardRows.length?leaderboardRows.map((r,i)=>'<div class="modal-leader-row"><span><b class="rank">#'+(i+1)+'</b> '+escapeHtml(r.username)+'</span><strong>'+Number(r.total_points||0).toLocaleString()+' pts</strong></div>').join(''):'<p class="modal-note">No leaderboard players yet.</p>';
- openGameModal("Earth leaderboard",html);
-}
-function openBuyPointModal(){
- openGameModal("Buy Earth points",'<p class="modal-note">Point purchases are not enabled yet. No payment will be taken.</p><p class="modal-note">You can earn 1 Earth point for every 100 taps. Earned points are added to your available balance and can be placed on the Earth map.</p><button class="modal-action" type="button" id="buyPointGotIt">Got it</button>');
- $("buyPointGotIt").addEventListener("click",closeGameModal);
-}
-$("statsModalButton").addEventListener("click",openStatsModal);
-$("statsModalButton2").addEventListener("click",openStatsModal);
-$("statsModalButton3").addEventListener("click",openStatsModal);
-$("statsModalButton4").addEventListener("click",openStatsModal);
-$("leaderboardModalButton").addEventListener("click",openLeaderboardModal);
-$("buyPointButton").addEventListener("click",openBuyPointModal);
-$("adminAddPlayerButton").addEventListener("click",()=>{
- if(!adminMode){setStatus("Admin permission required to add game usernames.","error");return;}
- openAdminAddPlayer();
-});
-$("adminDeletePlayerButton").addEventListener("click",openAdminDeletePlayers);
-$("adminPlayAsButton").addEventListener("click",openAdminPlayAsModal);
-$("gameModalClose").addEventListener("click",closeGameModal);
-$("gameModal").addEventListener("click",e=>{if(e.target.dataset.modalClose==="true")closeGameModal();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&& !$("gameModal").hidden)closeGameModal();});
-$("tapButton").addEventListener("click",addTap);
-$("retryButton").addEventListener("click",submitTapBatch);
-$("placeButton").addEventListener("click",placePoints);
-$("coordinateSearchButton").addEventListener("click",searchEarthCoordinates);
-$("coordinateSearch").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();searchEarthCoordinates();}});
-$("placePoints").addEventListener("input",()=>{if(selected&&selected.claim){const n=Number($("placePoints").value);$("placeButton").disabled=!session||!Number.isInteger(n)||n<=Number(selected.claim.points);}});
-init().catch(error=>setStatus(error.message||"Game could not connect. Please reload.","error"));
-});
+$("refreshButton").addEventListener("click",loadData);
+loadData();
+refreshTimer=setInterval(loadData,60000);
 </script>
 <script src="./js/theme.js" defer></script>
 <script src="./js/theme-preferences.js" defer></script>

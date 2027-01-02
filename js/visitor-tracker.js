@@ -48,8 +48,7 @@
       action: "record",
       event_type: eventType,
       session_id: sessionId,
-      page_path: location.pathname + location.search.slice(0, 80),
-      referrer: document.referrer || ""
+      page_path: location.pathname
     };
     const headers = { "Content-Type": "application/json", "apikey": API_KEY };
     const token = getAccessToken();

@@ -68,16 +68,19 @@ body.night-mode .map-label{border-color:rgba(171,155,255,.28)}
 </div>
 <button class="refresh" id="refreshButton" type="button">Refresh data</button>
 <div class="panels">
- <section class="panel"><h2>Website visitors <small>OLDEST → NEWEST</small></h2><div id="websiteList" class="empty">Loading activity…</div></section>
+ <section class="panel"><h2>Website visitors <small>OLDEST → NEWEST</small></h2><div id="websiteList" class="empty">No records loaded yet.</div></section>
  <section class="panel"><h2>App downloaders <small>OLDEST → NEWEST</small></h2><div id="downloadList" class="empty">Loading activity…</div></section>
  <section class="panel"><h2>IP address history <small>OLDEST → NEWEST</small></h2><div id="ipList" class="empty">Loading activity…</div></section>
 </div>
-<div class="status" id="statusBox">Verifying administrator access…</div>
+<div class="status" id="statusBox" hidden></div>
 <script>
 const SUPABASE_URL="https://mbsvuwrgigqfporxwpfr.supabase.co";
 const SUPABASE_KEY="sb_publishable_iclqtQHDwK5IEve0cNjrgQ_CdUDCuBa";
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let globe=null,activityRecords=[],refreshTimer=null;\nconst DAY_TEXTURE="https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg";\nconst NIGHT_TEXTURE="https://unpkg.com/three-globe/example/img/earth-night.jpg";\nlet nightMode=false;\nfunction setDayNight(night){nightMode=!!night;document.body.classList.toggle("night-mode",nightMode);const b=$("dayNightToggle");if(b){b.setAttribute("aria-label",nightMode?"Switch to day mode":"Switch to night mode");b.title=nightMode?"Switch to day mode":"Switch to night mode";}if(globe)globe.globeImageUrl(nightMode?NIGHT_TEXTURE:DAY_TEXTURE);try{localStorage.setItem("p2p-visitor-day-night",nightMode?"night":"day");}catch(_){}}
+let globe=null,activityRecords=[],refreshTimer=null;
+const DAY_TEXTURE="https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg";
+const NIGHT_TEXTURE="https://unpkg.com/three-globe/example/img/earth-night.jpg";
+let nightMode=false;
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const fmt=value=>{if(!value)return"—";const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString();};
@@ -85,11 +88,33 @@ const loc=r=>[r.city,r.region,r.country].filter(Boolean).join(", ")||"Location u
 const active=r=>Date.now()-new Date(r.last_seen_at).getTime()<5*60*1000;
 const dotClass=r=>r.event_type==="app_download"?(r.user_id?"purple":"white"):(r.user_id?"green":"yellow");
 const label=r=>r.event_type==="app_download"?(r.username?"App download · @"+r.username:"App download"):(r.username?"@"+r.username:"Website visitor");
-function setStatus(message,error=false){const el=$("statusBox");el.textContent=message;el.classList.toggle("error",error);el.hidden=!message;}
-function itemHtml(r){const who=r.username?"@"+r.username:(r.event_type==="app_download"?"Anonymous downloader":"Anonymous visitor");return '<div class="activity"><i class="dot '+dotClass(r)+'"></i><div><strong>'+esc(who)+(active(r)?' <span style="color:#35e49a">● ACTIVE</span>':'')+'</strong><div class="meta">'+esc(r.ip_address)+' · '+esc(loc(r))+'</div><div class="meta">'+esc(r.page_path||"")+'</div><time>First seen: '+esc(fmt(r.first_seen_at))+' · Last seen: '+esc(fmt(r.last_seen_at))+'</time></div></div>';}
-function renderList(target,rows,empty){const el=$(target);el.className=rows.length?"":"empty";el.innerHTML=rows.length?rows.map(itemHtml).join(""):empty;}
-function uniqueIps(rows){const map=new Map();for(const r of rows){const old=map.get(r.ip_address);if(!old||new Date(r.first_seen_at)<new Date(old.first_seen_at))map.set(r.ip_address,r);}return [...map.values()].sort((a,b)=>new Date(a.first_seen_at)-new Date(b.first_seen_at));}
-function renderIps(rows){const el=$("ipList");const ips=uniqueIps(rows);el.className=ips.length?"":"empty";el.innerHTML=ips.length?ips.map(r=>'<div class="ip-row"><i class="dot '+dotClass(r)+'"></i><div><strong>'+esc(r.ip_address)+'</strong><small>'+esc(loc(r))+' · '+esc(fmt(r.first_seen_at))+'</small></div></div>').join(""):"No IP records yet.";}
+function setDayNight(night){
+ nightMode=!!night;
+ document.body.classList.toggle("night-mode",nightMode);
+ const b=$("dayNightToggle");
+ if(b){b.setAttribute("aria-label",nightMode?"Switch to day mode":"Switch to night mode");b.title=nightMode?"Switch to day mode":"Switch to night mode";}
+ if(globe)globe.globeImageUrl(nightMode?NIGHT_TEXTURE:DAY_TEXTURE);
+ try{localStorage.setItem("p2p-visitor-day-night",nightMode?"night":"day");}catch(_){}
+}
+function setStatus(message,error=false){
+ const el=$("statusBox");el.textContent=message;el.classList.toggle("error",error);el.hidden=!message;
+}
+function itemHtml(r){
+ const who=r.username?"@"+r.username:(r.event_type==="app_download"?"Anonymous downloader":"Anonymous visitor");
+ return '<div class="activity"><i class="dot '+dotClass(r)+'"></i><div><strong>'+esc(who)+(active(r)?' <span style="color:#35e49a">● ACTIVE</span>':'')+'</strong><div class="meta">'+esc(r.ip_address)+' · '+esc(loc(r))+'</div><div class="meta">'+esc(r.page_path||"")+'</div><time>First seen: '+esc(fmt(r.first_seen_at))+' · Last seen: '+esc(fmt(r.last_seen_at))+'</time></div></div>';
+}
+function renderList(target,rows,empty){
+ const el=$(target);el.className=rows.length?"":"empty";el.innerHTML=rows.length?rows.map(itemHtml).join(""):empty;
+}
+function uniqueIps(rows){
+ const map=new Map();
+ for(const r of rows){const old=map.get(r.ip_address);if(!old||new Date(r.first_seen_at)<new Date(old.first_seen_at))map.set(r.ip_address,r);}
+ return [...map.values()].sort((a,b)=>new Date(a.first_seen_at)-new Date(b.first_seen_at));
+}
+function renderIps(rows){
+ const el=$("ipList"),ips=uniqueIps(rows);el.className=ips.length?"":"empty";
+ el.innerHTML=ips.length?ips.map(r=>'<div class="ip-row"><i class="dot '+dotClass(r)+'"></i><div><strong>'+esc(r.ip_address)+'</strong><small>'+esc(loc(r))+' · '+esc(fmt(r.first_seen_at))+'</small></div></div>').join(""):"No IP records yet.";
+}
 function renderMap(rows){
  const points=rows.filter(r=>r.latitude!==null&&r.longitude!==null&&r.latitude!==undefined&&r.longitude!==undefined&&Number.isFinite(Number(r.latitude))&&Number.isFinite(Number(r.longitude))).map(r=>({...r,lat:Number(r.latitude),lng:Number(r.longitude),color:({yellow:"#ffd54a",green:"#20d98a",white:"#ffffff",purple:"#c58bff"})[dotClass(r)]}));
  if(!globe&&typeof Globe==="function"){
@@ -98,32 +123,47 @@ function renderMap(rows){
   window.addEventListener("resize",()=>globe.width(innerWidth).height(innerHeight),{passive:true});
  }else if(globe){globe.pointsData(points);}
 }
+async function fetchAllActivity(){
+ const columns="id,session_id,event_type,user_id,username,ip_address,country,region,city,latitude,longitude,page_path,first_seen_at,last_seen_at";
+ const rows=[];const pageSize=1000;
+ for(let offset=0;;offset+=pageSize){
+  const {data,error}=await client.from("visitor_activity").select(columns).order("first_seen_at",{ascending:true}).range(offset,offset+pageSize-1);
+  if(error)throw error;
+  rows.push(...(data||[]));
+  if(!data||data.length<pageSize)break;
+ }
+ return rows;
+}
 async function loadData(){
  $("refreshButton").disabled=true;
+ setStatus("");
  try{
-  const {data:{session},error:sessionError}=await client.auth.getSession();
-  if(sessionError||!session){setStatus("Administrator sign-in required. Redirecting to login…",true);setTimeout(()=>location.replace("login.html"),1400);return;}
-  const {data,error}=await client.functions.invoke("visitor-analytics",{body:{action:"list"}});
-  if(error)throw error;
-  if(!data?.ok)throw new Error(data?.error||"Access denied.");
-  activityRecords=data.records||[];
-  $("websiteTotal").textContent=Number(data.totals?.website_visits||0).toLocaleString();
-  $("loggedTotal").textContent=Number(data.totals?.logged_in_visits||0).toLocaleString();
-  $("downloadTotal").textContent=Number(data.totals?.app_downloads||0).toLocaleString();
-  $("activeTotal").textContent=Number(data.totals?.active_now||0).toLocaleString();
+  const {data:{user},error:userError}=await client.auth.getUser();
+  if(userError||!user)throw new Error("Sign in with an administrator account to view visitor analytics.");
+  const {data:profile,error:profileError}=await client.from("profiles").select("is_admin,role").eq("user_id",user.id).maybeSingle();
+  if(profileError)throw profileError;
+  const role=String(profile?.role||"").toLowerCase();
+  if(!(profile?.is_admin===true||["admin","administrator","super_admin","superadmin","owner"].includes(role)))throw new Error("Administrator access is required.");
+  activityRecords=await fetchAllActivity();
   const website=activityRecords.filter(r=>r.event_type==="website_visit");
   const downloads=activityRecords.filter(r=>r.event_type==="app_download");
+  $("websiteTotal").textContent=website.length.toLocaleString();
+  $("loggedTotal").textContent=activityRecords.filter(r=>r.event_type==="website_visit"&&!!r.user_id).length.toLocaleString();
+  $("downloadTotal").textContent=downloads.length.toLocaleString();
+  $("activeTotal").textContent=new Set(website.filter(active).map(r=>r.session_id)).size.toLocaleString();
   renderList("websiteList",website,"No website visits recorded yet.");
   renderList("downloadList",downloads,"No app download events recorded yet.");
   renderIps(activityRecords);
   renderMap(activityRecords);
-  setStatus("");
  }catch(error){
-  console.error("Visitor analytics:",error);
-  setStatus(error?.message||"Could not load visitor analytics.",true);
+  console.error("Visitor analytics SQL read:",error);
+  setStatus(error?.message||"Could not read visitor analytics from the database.",true);
  }finally{$("refreshButton").disabled=false;}
 }
-try{nightMode=localStorage.getItem("p2p-visitor-day-night")==="night";}catch(_){}\nsetDayNight(nightMode);\n$("dayNightToggle").addEventListener("click",()=>setDayNight(!nightMode));\n$("refreshButton").addEventListener("click",loadData);
+try{nightMode=localStorage.getItem("p2p-visitor-day-night")==="night";}catch(_){}
+setDayNight(nightMode);
+$("dayNightToggle").addEventListener("click",()=>setDayNight(!nightMode));
+$("refreshButton").addEventListener("click",loadData);
 loadData();
 refreshTimer=setInterval(loadData,60000);
 </script>

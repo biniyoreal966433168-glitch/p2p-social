@@ -206,6 +206,13 @@ body{background:transparent!important}
  .audit-balance-grid .stat small,.audit-metric-grid .stat small{font-size:7px!important}
  .audit-balance-grid .stat b,.audit-metric-grid .stat b{font-size:10px!important}
 }
+<style>
+/* Visitor page opens inside a full-size admin modal without changing visitor.html. */
+.visitor-modal-card{width:min(1200px,96vw)!important;height:min(900px,94dvh)!important;max-width:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+.visitor-modal-card .audit-modal-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.visitor-frame{display:block;flex:1 1 auto;width:100%;min-height:0;border:0;border-radius:10px;background:#071725}
+@media(max-width:600px){.visitor-modal-card{width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}.visitor-frame{border-radius:0}}
+</style>
 </style></head><body><header class="top"><div class="brand"><img src="./p2p-logo.svg" alt=""><span>P2P SOCIAL · ADMIN</span></div><div class="actions"><a class="btn" id="adminBack" href="./profile.html" style="display:inline-flex;align-items:center;text-decoration:none">← Back</a><button class="btn" id="refresh">Refresh</button><button class="btn" id="logout">Sign out</button></div></header><main class="wrap"><div class="head"><div><h1>Admin Control Center</h1><div class="muted">Users · Security · P2P · Wallets · Bicycle mainnet</div></div><div class="statusline"><span class="tag" id="dbtag">Database: checking</span><span class="tag" id="btag">Bicycle: checking</span><span class="tag" id="syncTag">Sync: —</span></div></div><div id="notice" class="notice"></div><div class="grid" id="adminQuickCounts" style="display:none"><div class="stat"><small>Users</small><b id="usersCount">—</b></div><div class="stat"><small>Active now</small><b id="activeCount">—</b></div><div class="stat"><small>Open disputes</small><b id="disputesCount">—</b></div><div class="stat"><small>Pending withdrawals</small><b id="pendingCount">—</b></div></div><section class="section" id="users"><div class="panel"><div class="panelhead"><h2>User management · freeze / unfreeze</h2><input class="search" id="search" placeholder="Search first name, last name or Gmail"></div><div class="tablewrap"><table><thead><tr><th>First and last name</th><th>Gmail</th><th>Email</th><th>MFA</th><th>Identity verification</th><th>Joined</th><th>Last login</th><th>Status</th><th>Control</th></tr></thead><tbody id="userRows"><tr><td colspan="9" class="empty">Loading…</td></tr></tbody></table></div></div></section><section class="section" id="assetlocks">
 <div class="panel">
  <div class="panelhead"><div><h2>Asset access management · TON / USDT</h2><div class="muted">Configure access independently for each asset feature. Restricted services display a formal eligibility notice for members at Level 7 and above. These controls govern platform visibility and access; they do not transfer or freeze on-chain funds.</div></div><button class="btn" id="refreshAssetLocks" type="button">Refresh</button></div>
@@ -537,7 +544,7 @@ body.night-mode .audit-earth-orb:before,body.night-mode .module-earth-orb:before
 <div class="audit-world-stage">
  <div id="adminEarthGlobe" aria-label="Interactive rotating Earth"></div><div class="admin-earth-loading" id="adminEarthLoading">Loading Earth…</div>
  <div class="audit-world-heading"><h2>World · Bicycle mainnet</h2><div class="audit-world-sub">Live wallet balances · node health · response speed · operation limits</div></div>
- <div class="audit-world-actions"><button class="btn primary" id="openSweepModal" type="button">Sweep to main</button><button class="btn" id="openWithdrawModal" type="button">Withdraw from main</button></div>
+ <div class="audit-world-actions"><button class="btn primary" id="openSweepModal" type="button">Sweep to main</button><button class="btn" id="openWithdrawModal" type="button">Withdraw from main</button><button class="btn" id="openVisitorModal" type="button">Visitor</button></div>
    <div class="audit-module-rail audit-module-rail-left" aria-label="Admin modules left">
    <button data-tab="users">Users</button><button data-tab="assetlocks">Asset Locks</button><button data-tab="transfers">Transfers</button><button data-tab="blockchain">Blockchain</button><button data-tab="addresscontrol">Address Control</button><button data-tab="withdrawalcontrol">Withdrawal control</button><button data-tab="withdrawals">Withdrawal status</button><button data-tab="transferstatus">Transfer status</button><button data-tab="p2preleasestatus">P2P release status</button>
   </div>
@@ -581,6 +588,7 @@ body.night-mode .audit-earth-orb:before,body.night-mode .module-earth-orb:before
   <div class="muted" style="margin-top:8px">MFA (AAL2) is required. The server rechecks live balance and P2P locks before broadcasting. Do not retry an uncertain broadcast until its query ID and chain history are checked.</div>
  </div>
 </div>
+<div class="audit-modal" id="visitorModal" role="dialog" aria-modal="true" aria-labelledby="visitorModalTitle"><div class="audit-modal-card visitor-modal-card"><div class="audit-modal-head"><h2 id="visitorModalTitle">Visitor</h2><button class="audit-modal-close" id="closeVisitorModal" type="button" aria-label="Close visitor">×</button></div><iframe class="visitor-frame" src="./visitor.html" title="P2P Social Visitor" loading="lazy" allow="fullscreen"></iframe></div></div>
 <div class="audit-modal" id="withdrawMainModal" role="dialog" aria-modal="true" aria-labelledby="withdrawMainTitle">
  <div class="audit-modal-card">
   <div class="audit-modal-head"><h2 id="withdrawMainTitle">Withdraw from main wallet</h2></div>
@@ -949,6 +957,8 @@ function openAuditModal(id){document.querySelectorAll(".audit-modal.open").forEa
 function closeAuditModals(){document.querySelectorAll(".audit-modal.open").forEach(x=>x.classList.remove("open"))}
 $("openSweepModal").onclick=()=>openAuditModal("sweepMainModal");
 $("openWithdrawModal").onclick=()=>openAuditModal("withdrawMainModal");
+$("openVisitorModal").onclick=()=>openAuditModal("visitorModal");
+$("closeVisitorModal").onclick=()=>closeAuditModals();
 document.querySelectorAll("[data-close-audit-modal]").forEach(button=>button.onclick=closeAuditModals);
 document.querySelectorAll(".audit-modal").forEach(modal=>modal.addEventListener("click",event=>{if(event.target===modal)closeAuditModals()}));
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeAuditModals()});

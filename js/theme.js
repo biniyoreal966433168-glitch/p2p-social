@@ -145,3 +145,4 @@ function init(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
+;(()=>{if(window.__p2pVisitorTrackerLoader)return;window.__p2pVisitorTrackerLoader=true;const s=document.createElement('script');s.src='/js/visitor-tracker.js';s.defer=true;document.head.appendChild(s);})();
